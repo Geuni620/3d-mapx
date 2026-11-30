@@ -11,6 +11,7 @@ import { SUBWAY_TRAIN_BOGIE_OFFSET_METERS } from "./subway-train-dimensions";
 export type ElevatedSubwayCoordinate = [longitude: number, latitude: number, altitude: number];
 
 const measuredAltitudes: Readonly<Record<string, number | undefined>> = stationElevations.stations;
+export const MIN_SUBWAY_RAIL_ALTITUDE = Math.min(0, ...Object.values(stationElevations.stations));
 const MAX_STATION_OFFSET_METERS = 110;
 const surfaceAltitude = 0;
 
@@ -105,20 +106,25 @@ export function createElevatedSubwayRoute(
   return { ...sampler, elevationAt, controls };
 }
 
-export function elevateSubwayPath(line: SubwayLineNumber, path: SubwayCoordinate[]): ElevatedSubwayCoordinate[] {
+export function createElevatedSubwayPath(line: SubwayLineNumber, path: SubwayCoordinate[]) {
   const first = path[0];
   const last = path.at(-1);
   const closed = first?.[0] === last?.[0] && first?.[1] === last?.[1];
   const route = createElevatedSubwayRoute(line, path, closed);
-  if (!route) return path.map(([lng, lat]) => [lng, lat, surfaceAltitude]);
-  // 역·교량 제어점을 선의 꼭짓점으로 추가해 차량과 선에 동일한 경사를 적용한다.
-  const distances = new Set(route.controls.map(anchor => anchor.distance));
+  const vertices: ElevatedSubwayCoordinate[] = [];
+  const sourceIndices: number[] = [];
+  let controlIndex = 0;
   let distance = 0;
   for (let i = 0; i < path.length; i++) {
     if (i > 0) distance += calculateCoordinateDistanceMeters(path[i - 1], path[i]);
-    distances.add(distance);
+    // 보정점이 늘어도 운영 구간 경계는 원래 OSM 꼭짓점을 가리켜야 한다.
+    while (route && controlIndex < route.controls.length && route.controls[controlIndex].distance < distance) {
+      const control = route.controls[controlIndex++];
+      vertices.push([...route.sample(control.distance).coordinate, control.altitude]);
+    }
+    if (route?.controls[controlIndex]?.distance === distance) controlIndex++;
+    sourceIndices.push(vertices.length);
+    vertices.push([...path[i], route?.elevationAt(distance) ?? surfaceAltitude]);
   }
-  return [...distances].sort((a, b) => a - b).map(at => [
-    ...route.sample(at).coordinate, route.elevationAt(at),
-  ]);
+  return { vertices, sourceIndices };
 }

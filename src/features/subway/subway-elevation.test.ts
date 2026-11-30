@@ -3,7 +3,8 @@ import { bridgeCenter } from "../dangsan/bridge-alignment";
 import { getScheduledFleet } from "./line-2-timetable";
 import { SEOUL_SUBWAY_OSM_NETWORK, type SubwayCoordinate } from "./osm-subway-network";
 import { SUBWAY_LINES, type SubwayLineNumber } from "./subway-constants";
-import { createElevatedSubwayRoute, elevateSubwayPath, getSubwayStationAltitude } from "./subway-elevation";
+import { createElevatedSubwayRoute, createElevatedSubwayPath, getSubwayStationAltitude } from "./subway-elevation";
+import { createSubwayRoutePaths } from "./subway-paths";
 import { getActiveSubwayTrips, getSubwayServiceSecond, sampleSubwayTrip } from "./subway-timetable";
 
 const hapjeongCrossing: SubwayCoordinate = [126.9135143, 37.5492270];
@@ -51,7 +52,7 @@ describe("서울 지하철 선로의 상대 고도", () => {
     expect(stationAltitude(8, "암사역사공원")).toBeCloseTo(-18.38);
     for (const line of SUBWAY_LINES) {
       const route = SEOUL_SUBWAY_OSM_NETWORK.routes.find(route => route.lineNumber === line)!;
-      const coordinates = route.pathSegments.flatMap(path => elevateSubwayPath(line, path));
+      const coordinates = route.pathSegments.flatMap(path => createElevatedSubwayPath(line, path).vertices);
       expect(coordinates.every(point => point.every(Number.isFinite))).toBe(true);
       expect(coordinates.some(([, , z]) => z < 0)).toBe(true);
     }
@@ -60,5 +61,12 @@ describe("서울 지하철 선로의 상대 고도", () => {
       path.some(([lng, lat]) => lng === station.longitude && lat === station.latitude))!;
     const sampler = createElevatedSubwayRoute(1, path, false)!;
     expect(sampler.elevationAt(sampler.project([station.longitude, station.latitude]).distanceMeters)).toBe(0);
+  });
+
+  it("고도 보정점이 추가되어도 모든 표시 구간이 원본 선로의 시작과 끝에 닿는다", () => {
+    for (const { path, elevatedPath } of createSubwayRoutePaths(SUBWAY_LINES)) {
+      expect(elevatedPath[0].slice(0, 2)).toEqual(path[0]);
+      expect(elevatedPath.at(-1)!.slice(0, 2)).toEqual(path.at(-1));
+    }
   });
 });

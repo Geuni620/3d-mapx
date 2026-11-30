@@ -14,10 +14,10 @@ export function Line1SectionKey({ details = false }: { details?: boolean }) {
   );
 }
 
-export function Line1MapLegend() {
+export function Line1SectionDetails() {
   return (
     <details className="line1-map-legend">
-      <summary><span className="line1-chip" aria-hidden="true">1</span>1호선 구간</summary>
+      <summary>1호선 구간</summary>
       <Line1SectionKey details />
       <dl>
         {LINE_1_SECTIONS.filter(({ id }) => id !== "metro").map(({ id, name, from, to }) => (

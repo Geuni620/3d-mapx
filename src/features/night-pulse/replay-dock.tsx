@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { countScheduledTrains, getReplayProfile } from "./day-profile";
 import { formatSeoulClock, REPLAY_DAYS, REPLAY_END, REPLAY_START, useTrainClockStore, useTrainTime } from "./train-clock";
 import "./replay-dock.css";
@@ -11,7 +11,26 @@ const CHART_HEIGHT = 52;
 
 export function ReplayDock() {
   const clock = useTrainClockStore();
-  const { time, mode, day, dayType, playing, rate } = useTrainTime();
+  const { time, playing } = useTrainTime();
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <section className="replay-dock" aria-label="하루 운행 리플레이">
+      <button type="button" className="replay-play" onClick={clock.togglePlaying}
+        aria-label={playing ? "일시정지" : "재생"}>{playing ? "Ⅱ" : "▶"}</button>
+      <button type="button" className="replay-clock" popoverTarget="replay-controls">
+        시간표 <time>{formatSeoulClock(time)}</time>
+      </button>
+      <div id="replay-controls" className="replay-controls" popover="auto"
+        onToggle={event => setExpanded(event.newState === "open")}>
+        {expanded && <ReplayControls />}
+      </div>
+    </section>
+  );
+}
+
+function ReplayControls() {
+  const clock = useTrainClockStore();
+  const { time, mode, day, dayType, rate } = useTrainTime();
   const reference = REPLAY_DAYS.find(item => item.id === dayType)!;
   const profile = getReplayProfile(reference.reference);
   const offset = Math.max(REPLAY_START, Math.min(REPLAY_END, time - day));
@@ -58,10 +77,8 @@ export function ReplayDock() {
   }, [curve, progress]);
 
   return (
-    <section className="replay-dock" aria-label="하루 운행 리플레이">
+    <>
       <div className="replay-dock-top">
-        <button type="button" className="replay-play" onClick={clock.togglePlaying}
-          aria-label={playing ? "일시정지" : "재생"}>{playing ? "Ⅱ" : "▶"}</button>
         <div className="replay-segments" role="group" aria-label="재생 배속">
           {([1, 10, 60] as const).map(speed =>
             <button key={speed} type="button" aria-pressed={rate === speed} onClick={() => clock.setRate(speed)}>×{speed}</button>)}
@@ -69,13 +86,13 @@ export function ReplayDock() {
         <div className="replay-segments replay-days" role="group" aria-label="시간표 요일">
           {REPLAY_DAYS.map(item => (
             <button key={item.id} type="button" aria-pressed={dayType === item.id} onClick={() => clock.selectDay(item)}>
-              {item.label}<small>최다 {getReplayProfile(item.reference).peak.count}</small>
+              {item.label}
             </button>
           ))}
         </div>
         <div className="replay-dock-status">
           <output aria-label="현재 시각과 운행 편성 추정">{timeText} <small>KST</small> · {count}편성</output>
-          <button type="button" className="replay-live" onClick={clock.live} disabled={mode === "live"}>● 실시간으로</button>
+          <button type="button" className="replay-live" onClick={clock.live} disabled={mode === "live"}>현재 시각</button>
         </div>
       </div>
       <div className="replay-dock-track" style={{ "--replay-progress": `${progress}%`, "--replay-peak": `${peak}%` } as CSSProperties}>
@@ -90,6 +107,6 @@ export function ReplayDock() {
         </div>
       </div>
       <p className="replay-attribution">서울교통공사 2026-09-01 공표 시간표 기준 · 10분 간격 운행 편성 수</p>
-    </section>
+    </>
   );
 }

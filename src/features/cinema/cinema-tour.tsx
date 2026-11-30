@@ -108,7 +108,7 @@ export function CinemaTour({ direct, shot, onShot, blocked, trainInput }: {
 
     function schedule() {
       clearTimeout(idleTimer);
-      if (!ready || document.hidden || running || reduced.matches) return;
+      if (!ready || document.hidden || running || reduced.matches || map?.getContainer().parentElement?.querySelector(":popover-open")) return;
       const idle = performance.now() - lastInput;
       if (shouldStartCinema(idle, reduced.matches, !document.hidden)) start();
       else idleTimer = window.setTimeout(schedule, CINEMA_IDLE_MS - idle);
@@ -137,6 +137,12 @@ export function CinemaTour({ direct, shot, onShot, blocked, trainInput }: {
       schedule();
     }
 
+    function controlToggled(event: Event) {
+      if (!(event.target instanceof HTMLElement) || !event.target.matches(".subway-map [popover]")) return;
+      lastInput = performance.now();
+      schedule();
+    }
+
     function visibility() {
       lastInput = performance.now();
       if (document.hidden) stop();
@@ -153,6 +159,7 @@ export function CinemaTour({ direct, shot, onShot, blocked, trainInput }: {
     input.restoreBeforeFocus = restore;
     for (const event of activityEvents) window.addEventListener(event, activity, true);
     document.addEventListener("visibilitychange", visibility);
+    document.addEventListener("toggle", controlToggled, true);
     reduced.addEventListener("change", motionPreference);
     map.once("load", loaded);
     map.once("idle", loaded);
@@ -167,6 +174,7 @@ export function CinemaTour({ direct, shot, onShot, blocked, trainInput }: {
       map.off("idle", loaded);
       for (const event of activityEvents) window.removeEventListener(event, activity, true);
       document.removeEventListener("visibilitychange", visibility);
+      document.removeEventListener("toggle", controlToggled, true);
       reduced.removeEventListener("change", motionPreference);
     };
   }, [mapRef, blocked, clock, onShot, trainInput]);

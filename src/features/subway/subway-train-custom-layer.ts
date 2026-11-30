@@ -13,11 +13,12 @@ import {
   WebGLRenderer,
 } from "three";
 import type { ScheduledTrain } from "./line-2-timetable";
+import type { TimetableTrip } from "./subway-timetable";
 import { detailBlend } from "./line-2-main-simulation";
 import { SUBWAY_TRAIN_LAYER_ID } from "./subway-layer-ids";
 import { getPlatformSide } from "./line-2-platform-side";
 import { getDoorCycle } from "./line-2-door-cycle";
-import { getSubwayCarElevation } from "./subway-elevation";
+import { getSubwayCarElevation, MIN_SUBWAY_RAIL_ALTITUDE } from "./subway-elevation";
 import {
   createSubwayTrainModel,
   applyTrainDoors,
@@ -38,9 +39,12 @@ export interface TrainLayerContent {
   dispose(): void;
 }
 
+export type RenderedTrains = Set<ScheduledTrain | TimetableTrip>;
+
 interface SubwayTrainCustomLayerOptions {
   now: () => number;
   pulse: boolean;
+  renderedTrains: RenderedTrains;
   getLine2: (timestamp: number) => { trains: readonly ScheduledTrain[]; timestamp: number } | null;
   createContent: (scene: Scene, map: MapLibreMap) => TrainLayerContent;
 }
@@ -49,6 +53,7 @@ interface SubwayTrainCustomLayerOptions {
 export function createSubwayTrainCustomLayer({
   now,
   pulse,
+  renderedTrains,
   getLine2,
   createContent,
 }: SubwayTrainCustomLayerOptions): CustomLayerInterface {
@@ -92,6 +97,7 @@ export function createSubwayTrainCustomLayer({
     )
       return;
     const timestamp = now();
+    renderedTrains.clear();
     // 모든 편성을 한 장면에서 그려 교차하는 열차의 가림 순서를 깊이로 결정한다.
     const fleetVisible = content?.update(timestamp, origin, { south, north, west, east }) ?? false;
     const line2Visible = updateLine2(getLine2(timestamp), origin);
@@ -147,6 +153,7 @@ export function createSubwayTrainCustomLayer({
         car.rotation.set(pitch, 0, -pose.headingRadians, "ZXY");
         car.scale.setScalar(meterScale);
       });
+      renderedTrains.add(train);
     }
     for (let i = visible; i < pool.length; i++) pool[i].visible = false;
     return visible > 0;
@@ -181,6 +188,7 @@ export function createSubwayTrainCustomLayer({
   }
   function lost() {
     contextAvailable = false;
+    renderedTrains.clear();
     pause();
   }
   function restored() {
@@ -196,7 +204,7 @@ export function createSubwayTrainCustomLayer({
       map = nextMap;
       // 타일·라벨·건물이 정지한 동안에는 투명 열차 캔버스만 갱신한다.
       const overlay = document.createElement("canvas");
-      overlay.className = "line2-train-surface";
+      overlay.className = pulse ? "line2-train-surface night-pulse-detail" : "line2-train-surface";
       overlay.dataset.trainLayer = SUBWAY_TRAIN_LAYER_ID;
       overlay.setAttribute("aria-hidden", "true");
       renderer = new WebGLRenderer({ canvas: overlay, alpha: true, antialias: true });
@@ -213,11 +221,12 @@ export function createSubwayTrainCustomLayer({
       overlay.addEventListener("webglcontextrestored", restored);
       document.addEventListener("visibilitychange", visibilityChanged);
     },
-    render(_gl, { defaultProjectionData }) {
+    render(_gl, { defaultProjectionData, nearZ, farZ }) {
       if (!map || !renderer) return;
       detailOpacity = detailBlend(map.getZoom(), pulse);
       renderer.domElement.style.opacity = String(detailOpacity);
       if (!detailOpacity) {
+        renderedTrains.clear();
         if (prototype && !getLine2(now())) releaseLine2();
         pause();
         return;
@@ -234,6 +243,14 @@ export function createSubwayTrainCustomLayer({
       west = bounds.getWest() - 0.0028;
       east = bounds.getEast() + 0.0028;
       camera.projectionMatrix.fromArray(defaultProjectionData.mainMatrix).multiply(localToMercator);
+      // 지표를 기준으로 잡힌 원거리 평면을 가장 깊은 선로까지 확장한다. 화면 위치와 차체 간 깊이 순서는 유지한다.
+      const railFar = farZ - MIN_SUBWAY_RAIL_ALTITUDE * map.transform.pixelsPerMeter / Math.cos(map.transform.pitchInRadians);
+      const depthScale = (railFar + nearZ) / (railFar - nearZ);
+      const m = camera.projectionMatrix.elements;
+      m[2] = depthScale * m[3];
+      m[6] = depthScale * m[7];
+      m[10] = depthScale * m[11];
+      m[14] = depthScale * m[15] - (depthScale + 1) * nearZ;
       projectionReady = true;
       // 고정된 카메라에서는 단 하나의 RAF가 열차를 그린다. 타일 로드 알림에 중복 그리지 않는다.
       if (!frame || map.isMoving()) draw();
@@ -241,6 +258,7 @@ export function createSubwayTrainCustomLayer({
     },
     onRemove() {
       pause();
+      renderedTrains.clear();
       content?.dispose();
       content = undefined;
       releaseLine2();

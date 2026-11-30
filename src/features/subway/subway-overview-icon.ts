@@ -15,6 +15,11 @@ const MAX_LENGTH = 10 * CAR_PIXELS + CAB_PIXELS + 2;
 const SIZE_BLEND_START = 14.3;
 const CAR_HALF_METERS = 9.5;
 const CAR_HALF_WIDTH_METERS = 1.56;
+export const PULSE_CAR_ZOOM = 13.6;
+
+export function pulseHeadRadius(zoom: number, viewport: Viewport) {
+  return Math.min(8, Math.max(3.1, (zoom - 9.5) * 1.25)) * (viewport.width <= 560 ? .75 : 1);
+}
 
 export interface OverviewTrainIcon {
   front: Pixel;
@@ -24,7 +29,43 @@ export interface OverviewTrainIcon {
   bodyLength: number;
   bodyWidth: number;
   frontOverhang: number;
+  symbolDetail?: number;
   cars?: CarSegment[];
+}
+
+export function trainIconSegments(icon: OverviewTrainIcon): CarSegment[] {
+  if (icon.cars?.length) return icon.cars;
+  return [{
+    rear: icon.rear,
+    front: {
+      x: icon.front.x + Math.cos(icon.angle) * icon.frontOverhang,
+      y: icon.front.y + Math.sin(icon.angle) * icon.frontOverhang,
+    },
+  }];
+}
+
+function distanceToSegment(point: Pixel, start: Pixel, end: Pixel) {
+  const dx = end.x - start.x;
+  const dy = end.y - start.y;
+  const lengthSquared = dx * dx + dy * dy;
+  const x = point.x - start.x;
+  const y = point.y - start.y;
+  const along = lengthSquared ? Math.max(0, Math.min(1, (x * dx + y * dy) / lengthSquared)) : 0;
+  return Math.hypot(x - along * dx, y - along * dy);
+}
+
+// 화면 픽셀 기준으로 차체 양 끝과 연결부까지 잡는다. 경계에서는 기존 편성에 작은 여유를 준다.
+export function trainHitScore(point: Pixel, icon: OverviewTrainIcon, retained: boolean) {
+  let distance = Infinity;
+  let previousRear: Pixel | undefined;
+  for (const { front, rear } of trainIconSegments(icon)) {
+    distance = Math.min(distance, distanceToSegment(point, front, rear));
+    if (previousRear) distance = Math.min(distance, distanceToSegment(point, previousRear, front));
+    previousRear = rear;
+  }
+  const radius = Math.max(14, icon.bodyWidth / 2 + 8);
+  if (distance > radius + (retained ? 4 : 0)) return Infinity;
+  return distance - (retained ? 2 : 0);
 }
 
 // 축소 시 편성 기호를 쓰고, 3D 전환 전에 지도에 투영한 차체 크기에 맞춘다.
@@ -36,7 +77,7 @@ export function sampleOverviewTrainIcon(
   viewport: Viewport,
   zoom = 13,
   coordinate = sampler.sample(frontDistanceMeters).coordinate,
-  { physical = false }: { physical?: boolean } = {},
+  { pulse = false }: { pulse?: boolean } = {},
 ): OverviewTrainIcon | undefined {
   const heightAt = sampler.elevationAt;
   const projectAt = (distance: number) => project(sampler.sample(distance).coordinate, heightAt?.(distance));
@@ -47,19 +88,24 @@ export function sampleOverviewTrainIcon(
       front.x > viewport.width + margin || front.y > viewport.height + margin) {
     return undefined;
   }
+  if (pulse && zoom < PULSE_CAR_ZOOM) {
+    const diameter = pulseHeadRadius(zoom, viewport) * 2;
+    return { front, rear: front, angle: 0, carCount, bodyLength: 0, bodyWidth: diameter, frontOverhang: 0 };
+  }
   const behind = projectAt(frontDistanceMeters - 10);
   const ahead = projectAt(frontDistanceMeters + 10);
   const tangent = Math.atan2(ahead.y - behind.y, ahead.x - behind.x);
   let angle = tangent;
   const compactScale = viewport.width <= 560 ? .72 : 1;
-  const carPixels = CAR_PIXELS * compactScale;
-  const cabPixels = CAB_PIXELS * compactScale;
+  const symbolDetail = Math.max(0, Math.min(1, (zoom - 11.5) / 1.5));
+  const carPixels = (0.8 + (CAR_PIXELS - 0.8) * symbolDetail) * compactScale;
+  const cabPixels = (2 + (CAB_PIXELS - 2) * symbolDetail) * compactScale;
   let tail = carCount * carPixels;
   let frontOverhang = cabPixels;
-  let bodyWidth = BODY_WIDTH * compactScale;
+  let bodyWidth = (3.6 + (BODY_WIDTH - 3.6) * symbolDetail) * compactScale;
   let cars: CarSegment[] | undefined;
-  if (physical || zoom > SIZE_BLEND_START) {
-    const t = physical ? 1 : Math.min(1, (zoom - SIZE_BLEND_START) / (DETAIL_START - SIZE_BLEND_START));
+  if (pulse || zoom > SIZE_BLEND_START) {
+    const t = pulse ? 1 : Math.min(1, (zoom - SIZE_BLEND_START) / (DETAIL_START - SIZE_BLEND_START));
     const blend = t * t * (3 - 2 * t);
     const nose = projectAt(frontDistanceMeters + CAR_HALF_METERS);
     const end = projectAt(
@@ -111,6 +157,7 @@ export function sampleOverviewTrainIcon(
     bodyLength: tail + frontOverhang,
     bodyWidth,
     frontOverhang,
+    symbolDetail,
     cars,
   };
 }
@@ -134,6 +181,21 @@ export function drawOverviewTrainIcon(
   context.scale(1, icon.bodyWidth / BODY_WIDTH);
   context.beginPath();
   context.roundRect(tail, -BODY_WIDTH / 2, icon.bodyLength, BODY_WIDTH, 2);
+  const detail = icon.symbolDetail ?? 1;
+  if (detail < 1) {
+    context.strokeStyle = selected ? "#ffdfa1" : "#14251f";
+    context.lineWidth = 1.5;
+    context.stroke();
+    context.fillStyle = color;
+    context.fill();
+    context.fillStyle = dwelling ? "#ffd394" : "#e2eee8";
+    context.fillRect(icon.frontOverhang - 2.2, -1.8, 1.4, 3.6);
+    if (detail === 0) {
+      context.restore();
+      return;
+    }
+    context.globalAlpha = opacity * detail;
+  }
   context.strokeStyle = selected ? "#ffdfa1" : "#1a2028";
   context.lineWidth = 2;
   context.stroke();

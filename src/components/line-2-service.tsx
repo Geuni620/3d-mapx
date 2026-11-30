@@ -1,14 +1,12 @@
 import { useTrainClockStore, useTrainTime } from "../features/night-pulse/train-clock";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LngLatBounds } from "maplibre-gl";
+import { createPortal } from "react-dom";
 import { Marker, useMap } from "react-map-gl/maplibre";
 import { SEOUL_SUBWAY_OSM_NETWORK } from "../features/subway/osm-subway-network";
 import { getScheduledFleet, type ScheduledTrain } from "../features/subway/line-2-timetable";
 import { createSubwayScreenProjector, subwayCameraOffset } from "../features/subway/subway-screen-projection";
-import {
-  detailBlend,
-  DETAIL_END,
-} from "../features/subway/line-2-main-simulation";
+import type { RenderedTrains } from "../features/subway/subway-train-custom-layer";
 import { Line2FleetOverview } from "./line-2-fleet-overview";
 import { Line2FollowCard } from "./line-2-follow-card";
 import { Line2TrainMarker } from "./line-2-train-marker";
@@ -29,7 +27,9 @@ const bounds = SEOUL_SUBWAY_OSM_NETWORK.serviceRoutes
   .reduce((box, p) => box.extend(p), new LngLatBounds());
 DEPOTS.forEach((d) => bounds.extend([d.longitude, d.latitude]));
 
-export function Line2Service({ zoom, requestedTrain, pulse, boardOpen, onInspect, followOnMount, selectedId, select }: {
+export function Line2Service({ zoom, requestedTrain, pulse, renderedTrains, boardOpen, onInspect, followOnMount, selectedId, select, controlsHost }: {
+  controlsHost: HTMLDivElement | null;
+  renderedTrains: RenderedTrains;
   zoom: number; pulse: boolean; requestedTrain: { id: string | null } | null;
   selectedId: string | null; select: (id: string | null) => void;
   boardOpen: boolean; onInspect: () => void; followOnMount: boolean;
@@ -40,7 +40,6 @@ export function Line2Service({ zoom, requestedTrain, pulse, boardOpen, onInspect
   const fleet = getScheduledFleet(time);
   const [following, setFollowing] = useState(false);
   const [depot, setDepot] = useState<string | null>(null);
-  const overviewSurface = useRef<HTMLDivElement>(null);
   const selected = fleet.find((t) => t.id === selectedId);
   useEffect(() => {
     if (!requestedTrain) return;
@@ -53,19 +52,6 @@ export function Line2Service({ zoom, requestedTrain, pulse, boardOpen, onInspect
     select(null);
     setFollowing(false);
   }, [selectedId, selected, select]);
-  useEffect(() => {
-    const map = mapRef?.getMap();
-    if (!map) return;
-    function fade() {
-      if (overviewSurface.current)
-        overviewSurface.current.style.opacity = String(1 - detailBlend(map!.getZoom()));
-    }
-    fade();
-    map.on("zoom", fade);
-    return () => {
-      map.off("zoom", fade);
-    };
-  }, [mapRef, zoom]);
   const inspect = useCallback(
     (train: ScheduledTrain, animate = true) => {
       const map = mapRef?.getMap();
@@ -190,14 +176,11 @@ export function Line2Service({ zoom, requestedTrain, pulse, boardOpen, onInspect
   const outer = fleet.filter((t) => t.direction === "outer-loop").length;
   return (
     <>
-      {!pulse && zoom < DETAIL_END && (
-        <div
-          ref={overviewSurface}
-          className="line2-symbol-plane"
-          style={{ opacity: 1 - detailBlend(zoom) }}
-        >
+      {!pulse && (
+        <div className="line2-symbol-plane">
           <Line2FleetOverview
             trains={fleet}
+            renderedTrains={renderedTrains}
             selectedId={boardOpen ? null : selected?.id ?? null}
           />
         </div>
@@ -230,7 +213,7 @@ export function Line2Service({ zoom, requestedTrain, pulse, boardOpen, onInspect
           }
         }} />
       </>}
-      <section className="line2-service-panel" aria-label="2호선 본선">
+      {controlsHost && createPortal(<section className="line2-service-panel" aria-label="2호선 본선">
         <header className="line2-service-header">
           <h2>2호선 본선</h2>
           <span className="line2-service-counts">{fleet.length
@@ -244,7 +227,10 @@ export function Line2Service({ zoom, requestedTrain, pulse, boardOpen, onInspect
             value={selected?.id ?? ""}
             onChange={(e) => {
               const t = fleet.find((t) => t.id === e.target.value);
-              if (t) inspect(t);
+              if (t) {
+                controlsHost.closest<HTMLElement>("[popover]")?.hidePopover();
+                inspect(t);
+              }
               else { select(null); setFollowing(false); mapRef?.getMap().stop(); }
             }}
           >
@@ -262,11 +248,17 @@ export function Line2Service({ zoom, requestedTrain, pulse, boardOpen, onInspect
             ))}
           </select>
           {selected && (
-            <button type="button" className="line2-service-focus" onClick={() => inspect(selected)}>
+            <button type="button" className="line2-service-focus" onClick={() => {
+              controlsHost.closest<HTMLElement>("[popover]")?.hidePopover();
+              inspect(selected);
+            }}>
               열차 위치
             </button>
           )}
-          <button type="button" onClick={() => overview()}>
+          <button type="button" onClick={() => {
+            controlsHost.closest<HTMLElement>("[popover]")?.hidePopover();
+            overview();
+          }}>
             순환선 전체
           </button>
         </div>
@@ -278,7 +270,7 @@ export function Line2Service({ zoom, requestedTrain, pulse, boardOpen, onInspect
             차량 에셋
           </a>
         </footer>
-      </section>
+      </section>, controlsHost)}
     </>
   );
 }

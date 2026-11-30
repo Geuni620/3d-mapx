@@ -15,7 +15,7 @@
 
 .subway-map[data-cinema-clean] :is(
   .cinema-shot-status, .subway-theme-switch, .cinema-inspector,
-  .night-pulse-hud, .replay-dock, .line2-service-panel, .line2-depot,
+  .replay-dock, .line2-service-panel, .line2-depot,
   .subway-train-hover-area, .subway-train-hover-tooltip
 ) { display: none; }
 

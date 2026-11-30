@@ -11,18 +11,19 @@ import {
 } from "../features/subway/subway-timetable";
 import { DETAIL_START, PULSE_DETAIL_START, detailBlend } from "../features/subway/line-2-main-simulation";
 import { SUBWAY_STATION_LABEL_LAYER_ID, SUBWAY_TRAIN_LAYER_ID } from "../features/subway/subway-layer-ids";
-import { createSubwayTrainCustomLayer } from "../features/subway/subway-train-custom-layer";
+import { createSubwayTrainCustomLayer, type RenderedTrains } from "../features/subway/subway-train-custom-layer";
 import { getScheduledFleet } from "../features/subway/line-2-timetable";
 import { createSubwayRollingStock } from "../features/subway/subway-rolling-stock";
 import { drawOverviewTrainIcon, sampleOverviewTrainIcon, type Viewport } from "../features/subway/subway-overview-icon";
 import { createSubwayScreenProjector } from "../features/subway/subway-screen-projection";
 import { SubwayTrainHover } from "./subway-train-hover";
 
-export default function SubwayFleetOverview({ cinemaInput, selectedLines, onLine2Focus, pulse }: {
+export default function SubwayFleetOverview({ cinemaInput, selectedLines, onLine2Focus, pulse, renderedTrains }: {
   cinemaInput: RefObject<CinemaTrainInput>;
   selectedLines: readonly SubwayLineNumber[];
   onLine2Focus: (train: { id: string | null; clearStation?: boolean }) => void;
   pulse: boolean;
+  renderedTrains: RenderedTrains;
 }) {
   const now = useTrainClock();
   const { current: mapRef } = useMap();
@@ -43,13 +44,13 @@ export default function SubwayFleetOverview({ cinemaInput, selectedLines, onLine
           !map.getLayer(SUBWAY_STATION_LABEL_LAYER_ID)) return;
       try {
         map.addLayer(createSubwayTrainCustomLayer({
-          now, pulse,
+          now, pulse, renderedTrains,
           getLine2: (frameTime) => {
             if (!lines.current.includes(2)) return null;
             return { trains: getScheduledFleet(frameTime), timestamp: frameTime };
           },
           createContent: (scene, instance) =>
-            createSubwayRollingStock(scene, instance, () => lines.current, ready.current),
+            createSubwayRollingStock(scene, instance, () => lines.current, ready.current, renderedTrains),
         }), SUBWAY_STATION_LABEL_LAYER_ID);
       } catch (error) {
         console.error("Three.js 열차 레이어를 초기화하지 못했습니다.", error);
@@ -63,7 +64,7 @@ export default function SubwayFleetOverview({ cinemaInput, selectedLines, onLine
       map.off("styledata", attach);
       if (map.getLayer(SUBWAY_TRAIN_LAYER_ID)) map.removeLayer(SUBWAY_TRAIN_LAYER_ID);
     };
-  }, [mapRef, now, pulse]);
+  }, [mapRef, now, pulse, renderedTrains]);
 
   useEffect(() => {
     const map = mapRef?.getMap();
@@ -103,7 +104,7 @@ export default function SubwayFleetOverview({ cinemaInput, selectedLines, onLine
       for (const trip of trips) {
         const pose = sampleSubwayTrip(trip, seconds);
         if (!pose) continue;
-        const alpha = ready.current.has(pose.line) ? 1 - detail : 1;
+        const alpha = renderedTrains.has(trip) ? 1 - detail : 1;
         if (alpha <= 0) continue;
         const icon = sampleOverviewTrainIcon(
           pose.sampler, pose.frontDistanceMeters, pose.carCount, project, viewport, zoom, pose.front,
@@ -121,11 +122,11 @@ export default function SubwayFleetOverview({ cinemaInput, selectedLines, onLine
       cancelAnimationFrame(frame);
       map.off("resize", resize);
     };
-  }, [mapRef, now, pulse]);
+  }, [mapRef, now, pulse, renderedTrains]);
 
   return <>
     {!pulse && <canvas ref={canvasRef} role="img" aria-label="시간표 기준 열차 위치"
       className="pointer-events-none absolute inset-0 z-2 h-full w-full" />}
-    <SubwayTrainHover cinemaInput={cinemaInput} selectedLines={selectedLines} onLine2Focus={onLine2Focus} />
+    <SubwayTrainHover pulse={pulse} cinemaInput={cinemaInput} selectedLines={selectedLines} onLine2Focus={onLine2Focus} />
   </>;
 }
