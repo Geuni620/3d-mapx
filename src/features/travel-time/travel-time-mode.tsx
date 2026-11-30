@@ -15,11 +15,6 @@ import "./travel-time.css";
 
 const STATION_PICK_RADIUS_PX = 18;
 
-function endpointKey(endpoint: TravelEndpoint | null) {
-  if (!endpoint) return "";
-  return endpoint.kind === "station" ? endpoint.complex : endpoint.coordinate.join();
-}
-
 export default function TravelTimeMode({ theme, onClose }: { theme: MapTheme; onClose: () => void }) {
   const { current: mapRef } = useMap();
   const [initial] = useState(() => readTravelUrl(location.search));
@@ -81,13 +76,10 @@ export default function TravelTimeMode({ theme, onClose }: { theme: MapTheme; on
     };
   }, [mapRef]);
 
-  // 출발·도착이 바뀔 때만 카메라를 옮긴다. 연도를 넘길 때는 같은 화면에서 비교되도록 그대로 둔다.
-  const odKey = `${endpointKey(od.origin)}|${endpointKey(od.destination)}`;
-  const fittedKey = useRef("");
+  // 세 연도의 경로를 같은 범위에서 비교하고, 패널이 차지하는 실제 공간을 비운다.
   useEffect(() => {
     const map = mapRef?.getMap();
-    if (!map || !od.origin || !od.destination || fittedKey.current === odKey) return;
-    fittedKey.current = odKey;
+    if (!map || !od.origin || !od.destination) return;
     const latest = networks.at(-1)!;
     const extra = [endpointCoordinate(od.origin, latest), endpointCoordinate(od.destination, latest)].filter(Boolean) as [number, number][];
     const bounds = results.reduce<ReturnType<typeof routeBounds>>((all, result) => {
@@ -99,16 +91,27 @@ export default function TravelTimeMode({ theme, onClose }: { theme: MapTheme; on
       ];
     }, null);
     if (!bounds) return;
-    const mobile = map.getContainer().clientWidth <= 640;
-    map.fitBounds(bounds, {
-      padding: mobile
-        ? { top: 70, bottom: Math.round(map.getContainer().clientHeight * 0.42), left: 28, right: 28 }
-        : { top: 90, bottom: 48, left: 48, right: 430 },
-      maxZoom: 14,
-      pitch: mobile ? 30 : 42,
-      duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 700,
-    });
-  }, [mapRef, odKey, od, networks, results]);
+    const container = map.getContainer();
+    const panel = container.querySelector<HTMLElement>(".travel-panel");
+    let lastLayout = "";
+    const fit = () => {
+      const mobile = container.clientWidth <= 640;
+      const bottom = mobile ? (panel?.offsetHeight ?? 0) + 22 : 48;
+      const right = mobile ? 30 : (panel?.offsetWidth ?? 0) + 40;
+      const layout = [container.clientWidth, container.clientHeight, bottom, right].join(",");
+      if (layout === lastLayout) return;
+      lastLayout = layout;
+      map.fitBounds(bounds, {
+        padding: { top: 86, bottom, left: mobile ? 30 : 48, right },
+        maxZoom: 14, bearing: 0, pitch: 0, duration: 0,
+      });
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(container);
+    if (panel) observer.observe(panel);
+    return () => observer.disconnect();
+  }, [mapRef, od, networks, results]);
 
   const picking = !od.origin ? "origin" : !od.destination ? "destination" : null;
 
