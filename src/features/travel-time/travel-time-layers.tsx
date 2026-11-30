@@ -31,14 +31,14 @@ function lineFeatures(lines: FutureLine[], year: TravelYear, showReference: bool
   };
 }
 
-function stationFeatures(lines: FutureLine[], year: TravelYear, showReference: boolean) {
+function stationFeatures(lines: FutureLine[], year: TravelYear, showReference: boolean, stops?: Set<string>) {
   const seen = new Set<string>();
   return {
     type: "FeatureCollection" as const,
     features: lines
       .filter(line => line.included || showReference)
       .flatMap(line => line.stations
-        .filter(station => station.coordinate)
+        .filter(station => station.coordinate && (!stops || stops.has(station.id)))
         .filter(station => {
           const key = `${station.name}:${station.coordinate!.join()}`;
           if (seen.has(key)) return false;
@@ -129,6 +129,8 @@ export function TravelTimeLayers({ lines, year, showReference, route, network, t
   const destinationCoordinate = endpointCoordinate(destination, network);
 
   const regional = regionalFeatures(network);
+  const routeStops = new Set((route?.legs ?? []).flatMap(leg =>
+    leg.kind === "ride" ? [leg.fromPlatform, leg.toPlatform] : []));
 
   return <>
     <Source id="travel-regional-lines" type="geojson" data={regional.lines}>
@@ -165,6 +167,9 @@ export function TravelTimeLayers({ lines, year, showReference, route, network, t
           "circle-opacity": ["case", ["==", ["get", "state"], "reference"], 0.55, 1],
           "circle-stroke-opacity": ["case", ["==", ["get", "state"], "reference"], 0.55, 1],
         }} />
+    </Source>
+    <Source id="travel-route-future-stops" type="geojson"
+      data={stationFeatures(network.openFutureLines, year, false, routeStops)}>
       <Layer id="travel-future-station-label" type="symbol" minzoom={10.6}
         layout={{
           "text-field": ["format", ["get", "name"], { "font-scale": 1 }, "\n", {}, ["get", "opening"], { "font-scale": 0.82 }],

@@ -33,6 +33,8 @@ export type RouteLeg =
     fromPlatform: string;
     toPlatform: string;
     waitSeconds: number;
+    assumedWait: boolean;
+    assumedRide: boolean;
     seconds: number;
     stops: number;
     approxMeters: number;
@@ -298,6 +300,8 @@ function summarizeRoute(
           fromPlatform: run.from,
           toPlatform: run.to,
           waitSeconds: pendingWait,
+          assumedWait: Boolean(run.assumedHeadway),
+          assumedRide: Boolean(run.assumedSpeed),
           seconds: run.seconds,
           stops: 1,
           approxMeters: run.approxMeters,
@@ -312,6 +316,7 @@ function summarizeRoute(
         const leg = legs.at(-1);
         if (leg?.kind === "ride") {
           leg.toPlatform = run.to;
+          leg.assumedRide ||= Boolean(run.assumedSpeed);
           if (!leg.services.includes(run.service)) leg.services.push(run.service);
           leg.seconds += edge.cost;
           leg.stops += 1;

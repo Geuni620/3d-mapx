@@ -10,6 +10,10 @@
 .line2-board-columns ol { list-style: none; padding: 0; margin: 0; }
 .line2-board-columns li { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--replay-border); }
 .line2-board-columns li:last-child { border-bottom: 0; }
+.line2-board-follow { width: 100%; min-height: 36px; display: flex; align-items: center; justify-content: space-between; gap: 4px; text-align: left; border-radius: 4px; }
+.line2-board-follow:enabled { cursor: pointer; }
+.line2-board-follow:enabled:hover { background: var(--map-control-surface); }
+.line2-board-follow:focus-visible { outline: 2px solid var(--map-control-accent); }
 .line2-board-train b { display: inline-block; border-radius: 5px; padding: 2px 6px; color: #d2ffeb; background: #265944; }
 .line2-board-train small, .line2-board-time small { display: block; color: var(--replay-muted); font-size: 9px; }
 .line2-board-time { text-align: right; white-space: nowrap; }
@@ -18,5 +22,5 @@
 .subway-map[data-map-theme="light"] .line2-board-columns li:first-child strong { color: #895918; }
 @media (max-width: 560px) {
   .line2-station-board { top: auto; bottom: calc(61px + env(safe-area-inset-bottom, 0px)); right: 10px; width: calc(100% - 20px); padding: 12px; }
-  .subway-map:has(.line2-station-board) :is(.night-pulse-hud, .line2-service-panel, .replay-dock) { display: none; }
+  .subway-map:has(.line2-station-board) .replay-dock { display: none; }
 }

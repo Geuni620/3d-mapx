@@ -163,6 +163,10 @@ function YearSegments({ year, onYear, results }: {
   );
 }
 
+function assumedTransfer(rule: TransferRule) {
+  return rule === "future" || rule === "fallback" || rule === "same";
+}
+
 function LegList({ route, network }: { route: TravelRoute; network: TravelNetwork }) {
   return (
     <ol className="travel-legs">
@@ -172,9 +176,9 @@ function LegList({ route, network }: { route: TravelRoute; network: TravelNetwor
             <span className="travel-leg-chip" aria-hidden="true">도보</span>
             <div>
               <b>{leg.role === "access" ? `${leg.name}역까지` : leg.role === "egress" ? `${leg.name}역에서` : "목적지까지 걷기"}</b>
-              <small>직선 {Math.round(leg.meters)}m × 우회 {TRAVEL_PARAMETERS.walkDetour.value}</small>
+              <small>직선 {Math.round(leg.meters)}m</small>
             </div>
-            <span className="travel-leg-time">{minutesText(leg.seconds)}분</span>
+            <span className="travel-leg-time">{minutesText(leg.seconds)}분 <StatusBadge status="가정값" /></span>
           </li>
         );
         if (leg.kind === "transfer") return (
@@ -182,9 +186,9 @@ function LegList({ route, network }: { route: TravelRoute; network: TravelNetwor
             <span className="travel-leg-chip" aria-hidden="true">환승</span>
             <div>
               <b>{leg.at} 환승</b>
-              <small>{TRANSFER_RULE_LABELS[leg.rule]}</small>
+              {!assumedTransfer(leg.rule) && <small>{TRANSFER_RULE_LABELS[leg.rule]}</small>}
             </div>
-            <span className="travel-leg-time">{minutesText(leg.seconds)}분</span>
+            <span className="travel-leg-time">{minutesText(leg.seconds)}분 {assumedTransfer(leg.rule) && <StatusBadge status="가정값" />}</span>
           </li>
         );
         const service = network.services.get(leg.service)!;
@@ -195,11 +199,12 @@ function LegList({ route, network }: { route: TravelRoute; network: TravelNetwor
               <b>{platformName(network, leg.fromPlatform)} → {platformName(network, leg.toPlatform)}</b>
               <small>
                 {service.label} · {leg.stops}구간 · 대기 {minutesText(leg.waitSeconds)}분
+                {leg.assumedWait && <> <StatusBadge status="가정값" /></>}
                 {service.future && " · 장래선"}
                 {leg.approxMeters > 0 && ` · 개략선형 ${(leg.approxMeters / 1000).toFixed(1)}km`}
               </small>
             </div>
-            <span className="travel-leg-time">{minutesText(leg.seconds)}분</span>
+            <span className="travel-leg-time">{minutesText(leg.seconds)}분 {leg.assumedRide && <StatusBadge status="가정값" />}</span>
           </li>
         );
       })}
@@ -239,7 +244,10 @@ function FutureLineBasis({ line, open }: { line: FutureLine; open: boolean }) {
 
 export function TravelTimePanel({
   results, year, onYear, band, onBand, origin, destination, onPreset, onSwap, onReset, onClose, picking,
+  showReference, onShowReference,
 }: {
+  showReference: boolean;
+  onShowReference: (show: boolean) => void;
   results: YearResult[];
   year: TravelYear;
   onYear: (year: TravelYear) => void;
@@ -254,22 +262,14 @@ export function TravelTimePanel({
   picking: "origin" | "destination" | null;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [tab, setTab] = useState<"route" | "basis">("route");
   const current = results.find(item => item.year === year)!;
   const baseline = results[0];
   const labelNetwork = results.at(-1)!.network;
   const { route, network } = current;
   const total = route?.totalSeconds ?? 0;
-  const usedFuture = futureServicesUsed(route, network);
-  const openLines = FUTURE_LINES.lines.filter(line => isLineOpen(line, year));
-  const parameters = Object.values(TRAVEL_PARAMETERS) as TravelParameter[];
-  const futureParameters: TravelParameter[] = [
-    FUTURE_SERVICE.gtx.speed,
-    FUTURE_SERVICE.gtx.headway as TravelParameter,
-    network.assumptions.metroSpeed,
-    network.assumptions.metroHeadway,
-    ...Object.values(FUTURE_SERVICE_OVERRIDES).flatMap(override => [override.speed, override.timing?.parameter].filter((row): row is TravelParameter => Boolean(row))),
-    ...[...network.futureSpeeds.values()].filter(speed => speed.status !== "가정값"),
-  ];
+  const usesAssumption = route?.legs.some(leg => leg.kind === "walk" ||
+    (leg.kind === "transfer" ? assumedTransfer(leg.rule) : leg.assumedRide || leg.assumedWait));
 
   return (
     <section className="travel-panel" data-expanded={expanded ? "" : undefined} aria-label="연도별 지하철 소요시간 예측">
@@ -304,6 +304,7 @@ export function TravelTimePanel({
         {route ? (
           <div className="travel-total" aria-live="polite">
             <strong><AnimatedMinutes seconds={total} /><span>분</span></strong>
+            {usesAssumption && <StatusBadge status="가정값" />}
             <div>
               <b>{year}{year === 2026 ? " 현재" : ""}</b>
               <small>{year === 2026 ? "기준망" : `2026 대비 ${baseline.route ? deltaText(total - baseline.route.totalSeconds) : "비교 불가"}`}</small>
@@ -315,157 +316,162 @@ export function TravelTimePanel({
         <YearSegments year={year} onYear={onYear} results={results} />
       </div>
 
-      <div className="travel-panel-body">
-        <div className="travel-presets" aria-label="예시 구간">
-          {TRAVEL_PRESETS.map(preset => (
-            <button key={preset.id} type="button"
-              aria-pressed={origin?.kind === "station" && destination?.kind === "station" && origin.complex === preset.origin && destination.complex === preset.destination}
-              onClick={() => onPreset(preset.origin, preset.destination)}>{preset.label}</button>
-          ))}
-        </div>
-
-        {route && <>
-          <div className="travel-bar" role="img" aria-label={BREAKDOWN_KEYS.filter(key => route.breakdown[key] > 0)
-            .map(key => `${BREAKDOWN_LABELS[key]} ${minutesText(route.breakdown[key])}분`).join(", ")}>
-            {BREAKDOWN_KEYS.filter(key => route.breakdown[key] > 0).map(key => (
-              <span key={key} data-tone={BREAKDOWN_TONES[key]} style={{ flexGrow: route.breakdown[key] }} title={`${BREAKDOWN_LABELS[key]} ${minutesText(route.breakdown[key])}분`} />
+      <div className="travel-tabs" role="tablist" aria-label="소요시간 상세">
+        {(["route", "basis"] as const).map(id => (
+          <button key={id} id={`travel-tab-${id}`} type="button" role="tab" tabIndex={id === tab ? 0 : -1}
+            aria-selected={id === tab} aria-controls={`travel-view-${id}`} onClick={() => setTab(id)}
+            onKeyDown={event => {
+              if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+              event.preventDefault();
+              const next = event.key === "Home" ? "route" : event.key === "End" ? "basis" : id === "route" ? "basis" : "route";
+              setTab(next);
+              document.getElementById(`travel-tab-${next}`)?.focus();
+            }}>
+            {id === "route" ? "경로" : "계산 근거"}
+          </button>
+        ))}
+      </div>
+      <div className="travel-panel-body" id="travel-view-route" role="tabpanel" aria-labelledby="travel-tab-route" hidden={tab !== "route"}>
+        <details className="travel-examples" open={!origin && !destination}>
+          <summary>예시 구간</summary>
+          <div className="travel-presets" aria-label="예시 구간">
+            {TRAVEL_PRESETS.map(preset => (
+              <button key={preset.id} type="button"
+                aria-pressed={origin?.kind === "station" && destination?.kind === "station" && origin.complex === preset.origin && destination.complex === preset.destination}
+                onClick={() => onPreset(preset.origin, preset.destination)}>{preset.label}</button>
             ))}
           </div>
-          <ul className="travel-bar-legend">
-            {BREAKDOWN_KEYS.filter(key => route.breakdown[key] > 0).map(key => (
-              <li key={key} data-tone={BREAKDOWN_TONES[key]}>
-                <span aria-hidden="true" />{BREAKDOWN_LABELS[key]}<b>{minutesText(route.breakdown[key])}</b>
-              </li>
-            ))}
-          </ul>
-          <LegList route={route} network={network} />
-        </>}
-
-        {origin && destination && (
-          <table className="travel-compare">
-            <caption>같은 구간 연도 비교</caption>
-            <thead><tr><th scope="col">연도</th><th scope="col">소요</th><th scope="col">2026 대비</th><th scope="col">새로 쓰는 노선</th></tr></thead>
-            <tbody>
-              {results.map(item => {
-                const used = futureServicesUsed(item.route, item.network);
-                return (
-                  <tr key={item.year} aria-selected={item.year === year} onClick={() => onYear(item.year)}>
-                    <th scope="row">{item.year}</th>
-                    <td>{item.route ? `${minutesText(item.route.totalSeconds)}분` : "–"}</td>
-                    <td>{item.route && baseline.route ? (item.year === 2026 ? "기준" : deltaText(item.route.totalSeconds - baseline.route.totalSeconds)) : "–"}</td>
-                    <td>{used.length ? used.map(id => item.network.services.get(id)!.label).join(", ") : "–"}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        )}
-
-        <div className="travel-included">
-          <h3>계산에 포함된 노선 <small>{year}</small></h3>
-          <ul>
-            {[1, 2, 3, 4, 5, 6, 7, 8].map(line => {
-              const service = network.services.get(String(line))!;
-              return <li key={line} style={{ "--leg-color": service.color } as CSSProperties}>{service.label}</li>;
-            })}
-            {network.regionalLines.map(line => {
-              const basis = network.regionalParameters.get(line.id)!;
-              return (
-                <li key={line.id} style={{ "--leg-color": line.color } as CSSProperties}
-                  data-assumed={basis.status === "가정값" ? "" : undefined}
-                  title={basis.kind === "timetable" ? `공표 시간표 ${basis.timing.source.dataDate}` : `노선별 출처값 · ${basis.status}`}>
-                  {line.shortName}
-                </li>
-              );
-            })}
-            {openLines.map(line => (
-              <li key={line.id} style={{ "--leg-color": line.color } as CSSProperties}
-                data-future="" data-unrouted={line.routing.enabled ? undefined : ""}
-                data-used={usedFuture.includes(line.id) ? "" : undefined}
-                title={line.routing.enabled ? describeOpening(line).label : `지도 표시만 — ${line.routing.reason}`}>
-                {line.shortName}{line.routing.enabled ? "" : " (표시만)"}
-              </li>
-            ))}
-          </ul>
-          <p className="travel-limit">{limitNote(network)}</p>
-        </div>
-
-        <details className="travel-basis">
-          <summary>계산 근거</summary>
-          <p className="travel-formula">T = 보행접근 + 진입 + 대기 + Σ차내 + Σ(환승보행 + 환승대기) + 진출 + 보행이탈</p>
-          <p>
-            경로는 연도별 그래프(역·승강장·구간)에서 총 시간이 가장 짧은 것을 고릅니다. 기존선 차내시간은
-            서울교통공사 운행시각표({BASE_GRAPH.edition}) 역간 시간의 중앙값, 대기는 선택한 시간대 배차간격의 절반입니다.
-            장래선 차내시간은 선형 길이 ÷ 표정속도입니다.
-          </p>
-          <ul className="travel-basis-list">
-            {parameters.map(parameter => <ParameterRow key={parameter.label} parameter={parameter} />)}
-          </ul>
-          <h4>장래선 운행 가정 <small>{band.label}</small></h4>
-          <ul className="travel-basis-list">
-            {futureParameters.map(parameter => <ParameterRow key={parameter.label} parameter={parameter} />)}
-          </ul>
-          <h4>기준망 노선별 출처 <small>1~8호선 밖</small></h4>
-          <p>1~8호선은 서울교통공사 운행시각표({BASE_GRAPH.edition})로 역간 시간·시간대별 배차를 계산합니다. 아래 노선은 OSM 선로 거리에 노선별 표정속도·배차를 적용합니다.</p>
-          <ul className="travel-basis-list">
-            {network.regionalLines.map(line => <RegionalLineBasis key={line.id} network={network} id={line.id} />)}
-          </ul>
-          <h4>보행속도 민감도 (참고)</h4>
-          <ul className="travel-basis-list">
-            {WALK_SENSITIVITY.map(item => (
-              <li key={item.value}><div className="travel-basis-head"><span>{item.sourceLabel}</span><b>{item.value} m/s</b><StatusBadge status={item.status} /></div></li>
-            ))}
-          </ul>
-          <h4>장래 노선 반영 기준</h4>
-          <p>
-            실시계획(철도)·사업계획(도시철도) 승인·고시 이후 단계인 <b>착공</b> 사업만 반영합니다. 2030은 개통 목표·보도 연도가
-            2030 이하인 노선, 2040은 반영 대상 전부입니다. 기본계획·예타 단계는 계산하지 않고 "조건부 시나리오(참고)"로만 지도에 표시합니다.
-          </p>
-          <ul className="travel-basis-list">
-            {FUTURE_LINES.lines.filter(line => line.included).map(line => (
-              <FutureLineBasis key={line.id} line={line} open={isLineOpen(line, year)} />
-            ))}
-          </ul>
-          <h4>위치 미확정</h4>
-          <p>{FUTURE_LINES.pending.noCoordinates.join(", ")} — 좌표를 확보하지 못해 지도와 계산에서 뺐습니다.</p>
-          <h4>자료</h4>
-          <p>
-            <a href={BASE_GRAPH.source} target="_blank" rel="noreferrer">서울교통공사 운행시각표 {BASE_GRAPH.edition}</a> ·
-            {" "}노선·역 좌표 © OpenStreetMap contributors (ODbL) · 장래 노선 조사 자료 {FUTURE_LINES.sourceGenerated} (선형은 OSM 매핑·개략, 공식 선형 아님)
-          </p>
         </details>
+
+        {route && <>
+          <LegList route={route} network={network} />
+          <details className="travel-breakdown">
+            <summary>시간 구성</summary>
+            <div className="travel-bar" role="img" aria-label={BREAKDOWN_KEYS.filter(key => route.breakdown[key] > 0)
+              .map(key => `${BREAKDOWN_LABELS[key]} ${minutesText(route.breakdown[key])}분`).join(", ")}>
+              {BREAKDOWN_KEYS.filter(key => route.breakdown[key] > 0).map(key => (
+                <span key={key} data-tone={BREAKDOWN_TONES[key]} style={{ flexGrow: route.breakdown[key] }} title={`${BREAKDOWN_LABELS[key]} ${minutesText(route.breakdown[key])}분`} />
+              ))}
+            </div>
+            <ul className="travel-bar-legend">
+              {BREAKDOWN_KEYS.filter(key => route.breakdown[key] > 0).map(key => (
+                <li key={key} data-tone={BREAKDOWN_TONES[key]}>
+                  <span aria-hidden="true" />{BREAKDOWN_LABELS[key]}<b>{minutesText(route.breakdown[key])}</b>
+                </li>
+              ))}
+            </ul>
+          </details>
+        </>}
+      </div>
+      <div className="travel-panel-body travel-basis" id="travel-view-basis" role="tabpanel" aria-labelledby="travel-tab-basis" hidden={tab !== "basis"}>
+        {tab === "basis" && <TravelBasis network={network} route={route}
+          showReference={showReference} onShowReference={onShowReference} />}
       </div>
     </section>
   );
 }
 
-export function TravelYearDock({ year, onYear, showReference, onShowReference }: {
-  year: TravelYear;
-  onYear: (year: TravelYear) => void;
+function TravelBasis({ network, route, showReference, onShowReference }: {
+  network: TravelNetwork;
+  route: TravelRoute | null;
   showReference: boolean;
   onShowReference: (show: boolean) => void;
 }) {
+  const { year, band } = network;
   const openLines = FUTURE_LINES.lines.filter(line => isLineOpen(line, year));
-  const index = TRAVEL_YEARS.indexOf(year);
-  return (
-    <div className="travel-year-dock">
-      <div className="travel-year-track" style={{ "--year-progress": `${(index / (TRAVEL_YEARS.length - 1)) * 100}%` } as CSSProperties}>
-        <YearSegments year={year} onYear={onYear} />
-      </div>
-      <div className="travel-year-lines">
-        {openLines.length ? openLines.map(line => {
-          const opening = describeOpening(line);
+  const usedFuture = futureServicesUsed(route, network);
+  const parameters = Object.values(TRAVEL_PARAMETERS) as TravelParameter[];
+  const futureParameters: TravelParameter[] = [
+    FUTURE_SERVICE.gtx.speed,
+    FUTURE_SERVICE.gtx.headway as TravelParameter,
+    network.assumptions.metroSpeed,
+    network.assumptions.metroHeadway,
+    ...Object.values(FUTURE_SERVICE_OVERRIDES).flatMap(override => [override.speed, override.timing?.parameter].filter((row): row is TravelParameter => Boolean(row))),
+    ...[...network.futureSpeeds.values()].filter(speed => speed.status !== "가정값"),
+  ];
+
+  return <>
+    <p>승차·대기·환승·도보를 합친 예상 시간입니다. 평균 대기는 배차 간격의 절반으로 계산합니다.</p>
+    <label className="travel-reference-toggle">
+      <input type="checkbox" checked={showReference} onChange={event => onShowReference(event.target.checked)} />
+      조건부 시나리오를 지도에 표시
+    </label>
+    <details className="travel-included">
+      <summary>{year}년 반영 노선</summary>
+      <ul>
+        {[1, 2, 3, 4, 5, 6, 7, 8].map(line => {
+          const service = network.services.get(String(line))!;
+          return <li key={line} style={{ "--leg-color": service.color } as CSSProperties}>{service.label}</li>;
+        })}
+        {network.regionalLines.map(line => {
+          const basis = network.regionalParameters.get(line.id)!;
           return (
-            <span key={line.id} style={{ "--leg-color": line.color } as CSSProperties} title={`${opening.label} · ${line.opening.kind}`}>
-              {line.shortName}<small data-badge={opening.badge}>{opening.badge === "목표" ? line.opening.year : opening.badge === "보도 기준" ? `보도 ${line.opening.reportedYear}` : "미정"}</small>
-            </span>
+            <li key={line.id} style={{ "--leg-color": line.color } as CSSProperties}
+              data-assumed={basis.status === "가정값" ? "" : undefined}
+              title={basis.kind === "timetable" ? `공표 시간표 ${basis.timing.source.dataDate}` : `노선별 출처값 · ${basis.status}`}>
+              {line.shortName}
+            </li>
           );
-        }) : <span className="travel-year-none">현재 운행 기준망(1~9호선·광역·도시철도)</span>}
-      </div>
-      <label className="travel-reference-toggle">
-        <input type="checkbox" checked={showReference} onChange={event => onShowReference(event.target.checked)} />
-        조건부 시나리오(참고)
-      </label>
-    </div>
-  );
+        })}
+        {openLines.map(line => (
+          <li key={line.id} style={{ "--leg-color": line.color } as CSSProperties}
+            data-future="" data-unrouted={line.routing.enabled ? undefined : ""}
+            data-used={usedFuture.includes(line.id) ? "" : undefined}
+            title={line.routing.enabled ? describeOpening(line).label : `지도 표시만 — ${line.routing.reason}`}>
+            {line.shortName} · {describeOpening(line).label}{line.routing.enabled ? "" : " (표시만)"}
+          </li>
+        ))}
+      </ul>
+      <p className="travel-limit">{limitNote(network)}</p>
+    </details>
+
+    <details>
+      <summary>계산식과 가정값</summary>
+      <p className="travel-formula">T = 보행접근 + 진입 + 대기 + Σ차내 + Σ(환승보행 + 환승대기) + 진출 + 보행이탈</p>
+      <p>
+        경로는 연도별 그래프(역·승강장·구간)에서 총 시간이 가장 짧은 것을 고릅니다. 기존선 차내시간은
+        서울교통공사 운행시각표({BASE_GRAPH.edition}) 역간 시간의 중앙값, 대기는 선택한 시간대 배차간격의 절반입니다.
+        장래선 차내시간은 선형 길이 ÷ 표정속도입니다.
+      </p>
+      <ul className="travel-basis-list">
+        {parameters.map(parameter => <ParameterRow key={parameter.label} parameter={parameter} />)}
+      </ul>
+      <h4>장래선 운행 가정 <small>{band.label}</small></h4>
+      <ul className="travel-basis-list">
+        {futureParameters.map(parameter => <ParameterRow key={parameter.label} parameter={parameter} />)}
+      </ul>
+    </details>
+    <details>
+      <summary>현재 노선의 자료와 출처</summary>
+      <p>1~8호선은 서울교통공사 운행시각표({BASE_GRAPH.edition})를 사용합니다. 광역·도시철도의 자료는 노선별로 확인할 수 있습니다.</p>
+      <ul className="travel-basis-list">
+        {network.regionalLines.map(line => <RegionalLineBasis key={line.id} network={network} id={line.id} />)}
+      </ul>
+      <h4>보행속도 민감도 (참고)</h4>
+      <ul className="travel-basis-list">
+        {WALK_SENSITIVITY.map(item => (
+          <li key={item.value}><div className="travel-basis-head"><span>{item.sourceLabel}</span><b>{item.value} m/s</b><StatusBadge status={item.status} /></div></li>
+        ))}
+      </ul>
+    </details>
+    <details>
+      <summary>장래 노선 반영 기준</summary>
+      <p>
+        실시계획(철도)·사업계획(도시철도) 승인·고시 이후 단계인 <b>착공</b> 사업만 반영합니다. 2030은 개통 목표·보도 연도가
+        2030 이하인 노선, 2040은 반영 대상 전부입니다. 기본계획·예타 단계는 계산하지 않고 "조건부 시나리오(참고)"로만 지도에 표시합니다.
+      </p>
+      <ul className="travel-basis-list">
+        {FUTURE_LINES.lines.filter(line => line.included).map(line => (
+          <FutureLineBasis key={line.id} line={line} open={isLineOpen(line, year)} />
+        ))}
+      </ul>
+      <h4>위치 미확정</h4>
+      <p>{FUTURE_LINES.pending.noCoordinates.join(", ")} — 좌표를 확보하지 못해 지도와 계산에서 뺐습니다.</p>
+      <h4>자료</h4>
+      <p>
+        <a href={BASE_GRAPH.source} target="_blank" rel="noreferrer">서울교통공사 운행시각표 {BASE_GRAPH.edition}</a> ·
+        {" "}노선·역 좌표 © OpenStreetMap contributors (ODbL) · 장래 노선 조사 자료 {FUTURE_LINES.sourceGenerated} (선형은 OSM 매핑·개략, 공식 선형 아님)
+      </p>
+    </details>
+  </>;
 }

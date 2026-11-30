@@ -151,6 +151,8 @@ describe("실데이터 연도별 경로", () => {
     const [now, , later] = networks.map(network => findTravelRoute(network, station("별내"), station("상봉"))!);
     expect(now.legs.filter(leg => leg.kind === "ride").map(leg => leg.kind === "ride" && leg.service)).toEqual(["GC"]);
     expect(later.legs.some(leg => leg.kind === "ride" && leg.service === "GTXB")).toBe(true);
+    expect(now.legs.find(leg => leg.kind === "ride")).toMatchObject({ assumedWait: false, assumedRide: false });
+    expect(later.legs.find(leg => leg.kind === "ride")).toMatchObject({ assumedWait: true, assumedRide: false });
     expect(later.totalSeconds).toBeLessThan(now.totalSeconds);
   });
 });

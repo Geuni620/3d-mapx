@@ -5,7 +5,6 @@ import { lazy, Suspense, useEffect, useMemo, useReducer, useState } from "react"
 import { INITIAL_VIEW_STATE } from "../../app/map-config";
 import { getSeoulDaylightTheme, type MapThemePreference } from "../../app/seoul-daylight";
 import { SeoulSubwayMap } from "../../components/seoul-subway-map";
-import { Line1MapLegend } from "../../components/line-1-section-key";
 import { SubwayLineInspector } from "../../components/subway-line-inspector";
 import { createSubwayVisualLevel } from "./subway-paths";
 import {
@@ -70,6 +69,7 @@ export function SeoulSubwayExplorer() {
   const [preference, setPreference] = useState<MapThemePreference>(() => pulseRequested() ? "dark" : readThemePreference());
   const [pulseEnabled, setPulseEnabled] = useState(readPulsePreference);
   const [travelActive, setTravelActive] = useState(() => readTravelUrl(location.search).active);
+  const [trainControlsHost, setTrainControlsHost] = useState<HTMLDivElement | null>(null);
   const [clock] = useState(() => createTrainClock());
   useEffect(() => clock.start(), [clock]);
   const [daylightTheme, setDaylightTheme] = useState(() => getSeoulDaylightTheme(Date.now()));
@@ -151,6 +151,7 @@ export function SeoulSubwayExplorer() {
       data-travel={travelActive ? "" : undefined}>
       <TrainClock.Provider value={clock}>
         <SeoulSubwayMap
+          trainControlsHost={trainControlsHost}
           selectedLineNumbers={selectedLineNumbers}
           layerVisibility={travelActive ? { ...layerVisibility, isTrainLayerVisible: false } : layerVisibility}
           visualLevel={visualLevel}
@@ -171,23 +172,25 @@ export function SeoulSubwayExplorer() {
         {!travelActive && <ReplayDock />}
       </TrainClock.Provider>
       <div className="subway-theme-switch">
-        {preference === "auto" && (
-          <span className="subway-theme-status" role="status">서울 {theme === "light" ? "낮" : "밤"}</span>
-        )}
-        <div className="subway-theme-options" role="group" aria-label="지도 테마">
-          {themeOptions.map(({ value, label }) => (
-            <button key={value} type="button" data-mode={value} aria-pressed={preference === value}
-              title={value === "auto" ? "서울 일출·일몰 기준" : undefined}
-              onClick={() => selectTheme(value)}>{label}</button>
-          ))}
-        </div>
-        <button type="button" className="subway-pulse-toggle" disabled={theme === "light" || travelActive} aria-pressed={pulse}
-          title={theme === "light" ? "다크 테마에서 사용" : travelActive ? "소요시간 모드에서는 꺼집니다" : undefined}
-          onClick={togglePulse}>야간 맥박</button>
         <button type="button" className="subway-pulse-toggle subway-travel-toggle" aria-pressed={travelActive}
           onClick={() => setTravelActive(!travelActive)}>소요시간</button>
+        <button type="button" className="subway-pulse-toggle" popoverTarget="map-settings">지도 설정</button>
+        <section id="map-settings" className="map-settings" popover="auto" aria-label="지도 설정">
+          <div className="subway-theme-options" role="group" aria-label="지도 테마">
+            {themeOptions.map(({ value, label }) => (
+              <button key={value} type="button" data-mode={value} aria-pressed={preference === value}
+                title={value === "auto" ? "서울 일출·일몰 기준" : undefined}
+                onClick={() => selectTheme(value)}>{label}
+                {value === "auto" && preference === "auto" && <small>서울 {theme === "light" ? "낮" : "밤"}</small>}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="subway-pulse-toggle" disabled={theme === "light" || travelActive} aria-pressed={pulse}
+            title={theme === "light" ? "다크 테마에서 사용" : travelActive ? "소요시간 모드에서는 꺼집니다" : undefined}
+            onClick={togglePulse}>야간 맥박</button>
+          <div ref={setTrainControlsHost} />
+        </section>
       </div>
-      {selectedLineNumberSet.has(1) && layerVisibility.isRouteLayerVisible && <Line1MapLegend />}
       {debug && <SubwayLineInspector
         className="cinema-inspector absolute left-4 top-4 z-10"
         selectedLineNumberSet={selectedLineNumberSet}

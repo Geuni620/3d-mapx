@@ -1,3 +1,5 @@
+.maplibregl-canvas[data-train-hover] { cursor: pointer; }
+
 .subway-train-hover-area {
   position: absolute;
   z-index: 3;

@@ -12,7 +12,7 @@ import { SUBWAY_TRAIN_BOGIE_OFFSET_METERS, SUBWAY_TRAIN_CAR_SPACING_METERS } fro
 import { createRunningGear } from "./subway-train-equipment";
 import { getDoorCycle } from "./line-2-door-cycle";
 import type { PlatformSide } from "./line-2-platform-side";
-import type { TrainLayerContent } from "./subway-train-custom-layer";
+import type { RenderedTrains, TrainLayerContent } from "./subway-train-custom-layer";
 
 type CarPart = "cab" | "trailer";
 type LampCoordinate = [number, number, number];
@@ -36,6 +36,7 @@ export function createSubwayRollingStock(
   map: MapLibreMap,
   selectedLines: () => readonly SubwayLineNumber[],
   readyLines: Set<SubwayLineNumber>,
+  renderedTrains: RenderedTrains,
 ): TrainLayerContent {
   const models = new Map<SubwayLineNumber, Record<CarPart, CarAsset>>();
   const requested = new Set<SubwayLineNumber>();
@@ -189,6 +190,7 @@ export function createSubwayRollingStock(
           }
           visible = true;
         }
+        renderedTrains.add(trip);
       }
       return visible;
     },

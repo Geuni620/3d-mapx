@@ -1,0 +1,5 @@
+.night-pulse-surface { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.night-pulse-routes { z-index: 1; }
+.night-pulse-trails { z-index: 2; }
+.night-pulse-detail,
+.night-pulse-trains { z-index: 3; }

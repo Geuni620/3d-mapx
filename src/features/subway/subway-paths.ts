@@ -1,6 +1,6 @@
 import { getLine1SectionColor, splitLine1Path } from "./line-1-sections";
 import { PathLayer, ScatterplotLayer } from "@deck.gl/layers";
-import type { LayersList } from "@deck.gl/core";
+import { LayerExtension, type LayersList } from "@deck.gl/core";
 import {
   SEOUL_SUBWAY_OSM_NETWORK,
   type SubwayCoordinate,
@@ -9,7 +9,7 @@ import { SUBWAY_STATION_LABEL_LAYER_ID } from "./subway-layer-ids";
 import type { SubwayStationMapPoint } from "./subway-geojson";
 import type { SubwayLayerVisibility } from "./subway-layer-visibility";
 import { SUBWAY_LINE_COLORS, type SubwayLineNumber } from "./subway-constants";
-import { elevateSubwayPath, getSubwayStationAltitude, type ElevatedSubwayCoordinate } from "./subway-elevation";
+import { createElevatedSubwayPath, getSubwayStationAltitude, type ElevatedSubwayCoordinate } from "./subway-elevation";
 
 interface SubwayRoutePath {
   id: string;
@@ -165,19 +165,29 @@ export function createSubwayDisplayStations(
   });
 }
 
+// 지하 선로와 역은 깊이 버퍼에 쓰지 않는 지도 오버레이다. 지표 기준 원거리 평면에서 잘리지 않게 한다.
+class SubwayDepthExtension extends LayerExtension {
+  static extensionName = "SubwayDepthExtension";
+
+  getShaders() {
+    return { inject: { "vs:#main-end": "gl_Position.z = min(gl_Position.z, gl_Position.w);" } };
+  }
+}
+
+const trackLayerProps = {
+  beforeId: SUBWAY_STATION_LABEL_LAYER_ID,
+  extensions: [new SubwayDepthExtension()],
+  parameters: { depthWriteEnabled: false, depthCompare: "always" as const },
+};
+
 function createSubwayRoutePathLayers(
   routePaths: SubwayRoutePath[],
   visualStyle: SubwayRouteVisualStyle,
 ): LayersList {
-  const lineParameters = {
-    depthWriteEnabled: false,
-    depthCompare: "always" as const,
-  };
-
   return [
     new PathLayer<SubwayRoutePath, SubwayRouteLayerProps>({
       id: "seoul-subway-route-glow",
-      beforeId: SUBWAY_STATION_LABEL_LAYER_ID,
+      ...trackLayerProps,
       data: routePaths,
       getPath: (route) => route.elevatedPath,
       getColor: (route) => withAlpha(route.color, visualStyle.glow.alpha),
@@ -191,11 +201,10 @@ function createSubwayRoutePathLayers(
       billboard: true,
       positionFormat: "XYZ",
       pickable: false,
-      parameters: lineParameters,
     }),
     new PathLayer<SubwayRoutePath, SubwayRouteLayerProps>({
       id: "seoul-subway-route-aura",
-      beforeId: SUBWAY_STATION_LABEL_LAYER_ID,
+      ...trackLayerProps,
       data: routePaths,
       getPath: (route) => route.elevatedPath,
       getColor: (route) => withAlpha(route.color, visualStyle.aura.alpha),
@@ -209,11 +218,10 @@ function createSubwayRoutePathLayers(
       billboard: true,
       positionFormat: "XYZ",
       pickable: false,
-      parameters: lineParameters,
     }),
     new PathLayer<SubwayRoutePath, SubwayRouteLayerProps>({
       id: "seoul-subway-route-body",
-      beforeId: SUBWAY_STATION_LABEL_LAYER_ID,
+      ...trackLayerProps,
       data: routePaths,
       getPath: (route) => route.elevatedPath,
       getColor: (route) => withAlpha(route.color, visualStyle.body.alpha),
@@ -227,11 +235,10 @@ function createSubwayRoutePathLayers(
       billboard: true,
       positionFormat: "XYZ",
       pickable: false,
-      parameters: lineParameters,
     }),
     new PathLayer<SubwayRoutePath, SubwayRouteLayerProps>({
       id: "seoul-subway-route-highlight",
-      beforeId: SUBWAY_STATION_LABEL_LAYER_ID,
+      ...trackLayerProps,
       data: routePaths,
       getPath: (route) => route.elevatedPath,
       getColor: (route) =>
@@ -246,7 +253,6 @@ function createSubwayRoutePathLayers(
       billboard: true,
       positionFormat: "XYZ",
       pickable: false,
-      parameters: lineParameters,
     }),
   ];
 }
@@ -259,15 +265,10 @@ function createSubwayStationCircleLayers(
     return [];
   }
 
-  const circleParameters = {
-    depthWriteEnabled: false,
-    depthCompare: "always" as const,
-  };
-
   return [
     new ScatterplotLayer<SubwayStationCircle, SubwayStationCircleLayerProps>({
       id: "seoul-subway-station-glow",
-      beforeId: SUBWAY_STATION_LABEL_LAYER_ID,
+      ...trackLayerProps,
       data: stationCircles,
       getPosition: (station) => [station.longitude, station.latitude, station.altitude],
       getFillColor: (station) =>
@@ -280,11 +281,10 @@ function createSubwayStationCircleLayers(
       stroked: false,
       filled: true,
       pickable: false,
-      parameters: circleParameters,
     }),
     new ScatterplotLayer<SubwayStationCircle, SubwayStationCircleLayerProps>({
       id: "seoul-subway-station-border",
-      beforeId: SUBWAY_STATION_LABEL_LAYER_ID,
+      ...trackLayerProps,
       data: stationCircles,
       getPosition: (station) => [station.longitude, station.latitude, station.altitude],
       getFillColor: (station) =>
@@ -297,11 +297,10 @@ function createSubwayStationCircleLayers(
       stroked: false,
       filled: true,
       pickable: false,
-      parameters: circleParameters,
     }),
     new ScatterplotLayer<SubwayStationCircle, SubwayStationCircleLayerProps>({
       id: "seoul-subway-station-gap",
-      beforeId: SUBWAY_STATION_LABEL_LAYER_ID,
+      ...trackLayerProps,
       data: stationCircles,
       getPosition: (station) => [station.longitude, station.latitude, station.altitude],
       getFillColor: [3, 16, 10, visualStyle.gap.alpha],
@@ -312,11 +311,10 @@ function createSubwayStationCircleLayers(
       stroked: false,
       filled: true,
       pickable: false,
-      parameters: circleParameters,
     }),
     new ScatterplotLayer<SubwayStationCircle, SubwayStationCircleLayerProps>({
       id: "seoul-subway-station-core",
-      beforeId: SUBWAY_STATION_LABEL_LAYER_ID,
+      ...trackLayerProps,
       data: stationCircles,
       getPosition: (station) => [station.longitude, station.latitude, station.altitude],
       getFillColor: [245, 255, 249, visualStyle.core.alpha],
@@ -327,11 +325,10 @@ function createSubwayStationCircleLayers(
       stroked: false,
       filled: true,
       pickable: false,
-      parameters: circleParameters,
     }),
     new ScatterplotLayer<SubwayStationCircle, SubwayStationCircleLayerProps>({
       id: "seoul-subway-station-highlight",
-      beforeId: SUBWAY_STATION_LABEL_LAYER_ID,
+      ...trackLayerProps,
       data: stationCircles,
       getPosition: (station) => [station.longitude, station.latitude, station.altitude],
       getFillColor: [255, 255, 255, visualStyle.highlight.alpha],
@@ -342,7 +339,6 @@ function createSubwayStationCircleLayers(
       stroked: false,
       filled: true,
       pickable: false,
-      parameters: circleParameters,
     }),
   ];
 }
@@ -358,10 +354,10 @@ export function createSubwayStationCircles(stations: SubwayStationMapPoint[]): S
   }));
 }
 
-const elevatedPaths = new WeakMap<SubwayCoordinate[], ElevatedSubwayCoordinate[]>();
+const elevatedPaths = new WeakMap<SubwayCoordinate[], ReturnType<typeof createElevatedSubwayPath>>();
 
 export function createSubwayRoutePaths(
-  selectedLineNumbers: SubwayLineNumber[],
+  selectedLineNumbers: readonly SubwayLineNumber[],
   splitSections = true,
 ): SubwayRoutePath[] {
   return selectedLineNumbers.flatMap((lineNumber) => {
@@ -373,7 +369,7 @@ export function createSubwayRoutePaths(
       route.pathSegments.flatMap((pathSegment, index) => {
         let elevatedPath = elevatedPaths.get(pathSegment);
         if (!elevatedPath) {
-          elevatedPath = elevateSubwayPath(lineNumber, pathSegment);
+          elevatedPath = createElevatedSubwayPath(lineNumber, pathSegment);
           elevatedPaths.set(pathSegment, elevatedPath);
         }
         const parts = lineNumber === 1 && splitSections ? splitLine1Path(pathSegment, index) : [{ path: pathSegment }];
@@ -383,17 +379,18 @@ export function createSubwayRoutePaths(
             ? getLine1SectionColor(part.section)
             : SUBWAY_LINE_COLORS[lineNumber];
           const color = hexToRgb(strokeColor);
-          const end = start + part.path.length;
+          const end = start + part.path.length - 1;
           const result = {
             id: `${route.id}-${index}-${partIndex}`,
             lineNumber,
             path: part.path,
-            elevatedPath: elevatedPath.slice(start, end),
+            elevatedPath: parts.length === 1 ? elevatedPath.vertices
+              : elevatedPath.vertices.slice(elevatedPath.sourceIndices[start], elevatedPath.sourceIndices[end] + 1),
             strokeColor,
             color,
             highlightColor: brightenRgb(color, 72),
           };
-          start = end - 1;
+          start = end;
           return result;
         });
       }),

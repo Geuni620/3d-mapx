@@ -29,12 +29,14 @@ import { Line2StationBoard } from "./line-2-station-board";
 import { line2StationName } from "../features/subway/line-2-station-board";
 import { getLine2StationDirections } from "../features/subway/line-2-timetable";
 import type { PulseStationRegion } from "../features/night-pulse/night-pulse-layer";
+import type { RenderedTrains } from "../features/subway/subway-train-custom-layer";
 
 const NightPulse = lazy(() => import("../features/night-pulse/night-pulse"));
 const EMPTY_LAYERS: LayersList = [];
 const SubwayFleetOverview = lazy(() => import("./subway-fleet-overview"));
 
 interface SeoulSubwayMapProps {
+  trainControlsHost: HTMLDivElement | null;
   selectedLineNumbers: SubwayLineNumber[];
   layerVisibility: SubwayLayerVisibility;
   visualLevel: SubwayVisualLevel;
@@ -51,6 +53,7 @@ interface SeoulSubwayMapProps {
 }
 
 export function SeoulSubwayMap({
+  trainControlsHost,
   selectedLineNumbers,
   layerVisibility,
   visualLevel,
@@ -67,6 +70,7 @@ export function SeoulSubwayMap({
   const [requestedTrain, setRequestedTrain] = useState<{ id: string | null } | null>(null);
   const [selectedTrainId, selectTrain] = useState<string | null>(null);
   const cinemaInput = useRef<CinemaTrainInput>({});
+  const [renderedTrains] = useState<RenderedTrains>(() => new Set());
   const canShowLine2Trains = selectedLineNumbers.includes(2) && layerVisibility.isTrainLayerVisible;
   useEffect(() => {
     if (!canShowLine2Trains) {
@@ -160,10 +164,11 @@ export function SeoulSubwayMap({
       }}
     >
       <MapThemeColors theme={theme} pulse={pulse} />
-      <SeoulSubwayLayers stations={displayStations} theme={theme} showRouteLabels={layerVisibility.isRouteLayerVisible} />
+      <SeoulSubwayLayers stations={displayStations} theme={theme} showRouteLabels={layerVisibility.isRouteLayerVisible &&
+        (visibleBoard?.lineNumber === 1 || (selectedLineNumbers.length === 1 && selectedLineNumbers[0] === 1))} />
       <DeckRouteOverlay layers={subwayDeckLayers} />
       {pulse && <Suspense fallback={null}>
-        <NightPulse onStationRegions={onStationRegions} lines={selectedLineNumbers} stations={displayStations}
+        <NightPulse renderedTrains={renderedTrains} onStationRegions={onStationRegions} lines={selectedLineNumbers} stations={displayStations}
           routes={routePaths}
           showRoutes={layerVisibility.isRouteLayerVisible}
           showStations={layerVisibility.isStationCircleLayerVisible}
@@ -171,17 +176,17 @@ export function SeoulSubwayMap({
       </Suspense>}
       {selectedLineNumbers.length > 0 && layerVisibility.isTrainLayerVisible && (
         <Suspense fallback={null}>
-          <SubwayFleetOverview cinemaInput={cinemaInput} selectedLines={selectedLineNumbers} onLine2Focus={focusTrain} pulse={pulse} />
+          <SubwayFleetOverview renderedTrains={renderedTrains} cinemaInput={cinemaInput} selectedLines={selectedLineNumbers} onLine2Focus={focusTrain} pulse={pulse} />
         </Suspense>
       )}
       {canShowLine2Trains && (
-        <Line2Service zoom={zoom} requestedTrain={requestedTrain} pulse={pulse}
+        <Line2Service controlsHost={trainControlsHost} zoom={zoom} renderedTrains={renderedTrains} requestedTrain={requestedTrain} pulse={pulse}
           selectedId={selectedTrainId} select={selectTrain}
           boardOpen={visibleBoard !== null} onInspect={closeStation} followOnMount={followOnMount} />
       )}
       {visibleBoard?.lineNumber === 1 && <Line1StationBoard station={visibleBoard} onClose={closeStation} />}
       {visibleBoard?.lineNumber === 2 && <Line2StationBoard station={visibleBoard} name={line2StationName(visibleBoard.name)}
-        showTrains={layerVisibility.isTrainLayerVisible} onClose={closeStation} />}
+        showTrains={layerVisibility.isTrainLayerVisible} onFollow={id => focusTrain({ id })} onClose={closeStation} />}
       {travelTime}
       <CinemaTour direct={cinemaDirect} shot={cinemaShot} onShot={onCinemaShot} trainInput={cinemaInput}
         blocked={travelActive || (canShowLine2Trains && selectedTrainId !== null) || visibleBoard !== null} />
@@ -216,7 +221,8 @@ interface DeckRouteOverlayProps {
 function DeckRouteOverlay({ layers }: DeckRouteOverlayProps) {
   const { current: mapReference } = useMap();
   const overlay = useControl(
-    () => new MapboxOverlay({ interleaved: true, layers: [] }),
+    // 공유 캔버스의 커서는 MapLibre의 드래그 상태와 지도의 선택 상태가 CSS로 결정한다.
+    () => new MapboxOverlay({ interleaved: true, layers: [], getCursor: () => "" }),
   );
   // 재마운트 시 역 라벨이 준비되기 전 이전 레이어가 붙는 것을 막는다.
   useEffect(() => () => overlay.setProps({ layers: [] }), [overlay]);

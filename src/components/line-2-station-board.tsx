@@ -9,10 +9,11 @@ import { Line2TrainMarker } from "./line-2-train-marker";
 import "./line-2-follow-card.css";
 import "./line-2-station-board.css";
 
-export function Line2StationBoard({ station, name, showTrains, onClose }: {
+export function Line2StationBoard({ station, name, showTrains, onFollow, onClose }: {
   station: SubwayStationMapPoint;
   name: string;
   showTrains: boolean;
+  onFollow: (trainId: string) => void;
   onClose: () => void;
 }) {
   const { time } = useTrainTime();
@@ -56,10 +57,15 @@ export function Line2StationBoard({ station, name, showTrains, onClose }: {
             <ol>
               {board[direction].map(({ train, stop, scheduledMs, dwelling }) => (
                 <li key={`${train.id}/${scheduledMs}`}>
-                  <span className="line2-board-train"><b>{train.number}</b><small>{line2Headsign(train)}</small></span>
-                  <span className="line2-board-time"><strong>{dwelling ? "정차 중" : describeArrival(scheduledMs, time)}</strong>
-                    <small>{stop.arrivalMs === null ? "출발 예정" : "예정"} {formatSeoulClock(scheduledMs)}</small>
-                  </span>
+                  <button type="button" className="line2-board-follow"
+                    aria-label={`${train.number} ${line2Headsign(train)} 따라가기`}
+                    disabled={!showTrains || time < train.departureMs || time >= train.arrivalMs}
+                    onClick={() => onFollow(train.id)}>
+                    <span className="line2-board-train"><b>{train.number}</b><small>{line2Headsign(train)}</small></span>
+                    <span className="line2-board-time"><strong>{dwelling ? "정차 중" : describeArrival(scheduledMs, time)}</strong>
+                      <small>{stop.arrivalMs === null ? "출발 예정" : "예정"} {formatSeoulClock(scheduledMs)}</small>
+                    </span>
+                  </button>
                 </li>
               ))}
             </ol>
@@ -67,7 +73,7 @@ export function Line2StationBoard({ station, name, showTrains, onClose }: {
           </section>
         ))}
       </div>
-      <footer className="line2-detail-note">지도에서는 이 역으로 다가오는 열차만 강조 · 공표 시간표 기준 예정 시각</footer>
+      <footer className="line2-detail-note">공표 시간표 기준{showTrains && " · 운행 중인 열차를 누르면 따라갑니다"}</footer>
     </section>
   </>;
 }

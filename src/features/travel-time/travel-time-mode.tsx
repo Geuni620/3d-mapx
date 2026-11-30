@@ -7,7 +7,7 @@ import { REGIONAL_LINES, REGIONAL_TIMINGS } from "./travel-regional";
 import { endpointCoordinate, routeBounds, routeFailure } from "./travel-time-format";
 import { TravelTimeLayers } from "./travel-time-layers";
 import { buildTravelNetwork, TIME_BANDS, type TimeBand, type TravelNetwork } from "./travel-network";
-import { TravelTimePanel, TravelYearDock, type YearResult } from "./travel-time-panel";
+import { TravelTimePanel, type YearResult } from "./travel-time-panel";
 import { findTravelRoute, type TravelEndpoint } from "./travel-route";
 import { readTravelUrl, writeTravelUrl } from "./travel-url";
 import { TRAVEL_YEARS, type TravelYear } from "./travel-years";
@@ -60,7 +60,7 @@ export default function TravelTimeMode({ theme, onClose }: { theme: MapTheme; on
     const map = mapRef?.getMap();
     if (!map) return;
     const onClick = (event: MapLayerMouseEvent) => {
-      if ((event.originalEvent.target as HTMLElement | null)?.closest?.(".travel-panel, .travel-year-dock")) return;
+      if ((event.originalEvent.target as HTMLElement | null)?.closest?.(".travel-panel")) return;
       let picked: string | null = null;
       let best = STATION_PICK_RADIUS_PX;
       for (const complex of networkRef.current.complexes.values()) {
@@ -76,11 +76,8 @@ export default function TravelTimeMode({ theme, onClose }: { theme: MapTheme; on
         : { origin: endpoint, destination: null });
     };
     map.on("click", onClick);
-    const canvas = map.getCanvas();
-    canvas.style.cursor = "crosshair";
     return () => {
       map.off("click", onClick);
-      canvas.style.cursor = "";
     };
   }, [mapRef]);
 
@@ -106,7 +103,7 @@ export default function TravelTimeMode({ theme, onClose }: { theme: MapTheme; on
     map.fitBounds(bounds, {
       padding: mobile
         ? { top: 70, bottom: Math.round(map.getContainer().clientHeight * 0.42), left: 28, right: 28 }
-        : { top: 90, bottom: 170, left: 70, right: 470 },
+        : { top: 90, bottom: 48, left: 48, right: 430 },
       maxZoom: 14,
       pitch: mobile ? 30 : 42,
       duration: matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 700,
@@ -120,6 +117,8 @@ export default function TravelTimeMode({ theme, onClose }: { theme: MapTheme; on
       route={current.route} network={current.network} theme={theme} origin={od.origin} destination={od.destination} />
     <TravelTimePanel
       results={results}
+      showReference={showReference}
+      onShowReference={setShowReference}
       year={year}
       onYear={setYear}
       band={band}
@@ -135,6 +134,5 @@ export default function TravelTimeMode({ theme, onClose }: { theme: MapTheme; on
       onReset={() => setOd({ origin: null, destination: null })}
       onClose={onClose}
     />
-    <TravelYearDock year={year} onYear={setYear} showReference={showReference} onShowReference={setShowReference} />
   </>;
 }

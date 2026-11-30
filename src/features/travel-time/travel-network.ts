@@ -60,6 +60,8 @@ export type RegionalBasis =
   | { kind: "parameters"; status: ParameterStatus; groups: ServiceGroupBasis[] };
 
 export interface ServiceRun {
+  assumedSpeed?: boolean;
+  assumedHeadway?: boolean;
   index: number;
   service: string;
   from: string;
@@ -390,6 +392,8 @@ export function buildTravelNetwork(
             from: meta.from,
             to: meta.to,
             seconds: meta.meters / (resolved.speed.value / 3.6),
+            assumedSpeed: resolved.speed.status === "가정값",
+            assumedHeadway: headway.status === "가정값",
             dwellSeconds: 0,
             headwaySeconds: headway.value * 60,
             meters: meta.meters,
@@ -450,7 +454,9 @@ export function buildTravelNetwork(
     const backward: number[] = [];
     for (const segment of line.routing.segments) {
       const seconds = segment.meters / (speed.value / 3.6);
-      const common = { service: line.id, seconds, dwellSeconds: 0, headwaySeconds: headway.value * 60, meters: segment.meters, approxMeters: segment.approxMeters };
+      const common = { service: line.id, seconds, dwellSeconds: 0, headwaySeconds: headway.value * 60,
+        assumedSpeed: speed.status === "가정값", assumedHeadway: headway.status === "가정값",
+        meters: segment.meters, approxMeters: segment.approxMeters };
       forward.push(addRun({ ...common, from: segment.from, to: segment.to, path: segment.path }));
       backward.unshift(addRun({ ...common, from: segment.to, to: segment.from, path: segment.path.toReversed() }));
     }
