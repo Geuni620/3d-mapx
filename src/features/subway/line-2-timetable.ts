@@ -116,6 +116,11 @@ export interface ScheduledTrain extends SubwayTrainSimulation {
   origin: string;
   destination: string;
   scheduledStops: readonly ScheduledStop[];
+  inferredNumber?(time: number): string | undefined;
+  serviceClock?: {
+    toSchedule(time: number): number;
+    toWallTime(scheduled: number): number;
+  };
   getStopEvent(
     timestampMs: number,
   ): { station: string; arrivalMs: number | null; departureMs: number } | null;
@@ -250,20 +255,6 @@ function createTrain(
     return { ...stop, departureMs: leaving };
   }
 
-  function getCarPose(front: number, carIndex: number): SubwayTrainCarPose {
-    const length = route.sampler.totalDistanceMeters;
-    const distanceMeters = (front - SUBWAY_TRAIN_CAR_SPACING_METERS * carIndex + length) % length;
-    return {
-      carIndex,
-      distanceMeters,
-      ...sampleSubwayRouteChordPose(
-        route.sampler,
-        distanceMeters,
-        SUBWAY_TRAIN_BOGIE_OFFSET_METERS,
-      ),
-    };
-  }
-
   return {
     id,
     number,
@@ -278,17 +269,27 @@ function createTrain(
     getStopEvent,
     getLeadPose(time) {
       const state = getMotion(time);
-      return { ...state, lead: getCarPose(state.frontDistanceMeters, 0) };
+      return { ...state, lead: getLine2CarPose(route.sampler, state.frontDistanceMeters, 0) };
     },
     getState(time) {
       const state = getMotion(time);
       return {
         ...state,
         carPoses: Array.from({ length: LINE_2_MAIN_CAR_COUNT }, (_, i) =>
-          getCarPose(state.frontDistanceMeters, i),
+          getLine2CarPose(route.sampler, state.frontDistanceMeters, i),
         ),
       };
     },
+  };
+}
+
+export function getLine2CarPose(sampler: SubwayRouteSampler, front: number, carIndex: number): SubwayTrainCarPose {
+  const length = sampler.totalDistanceMeters;
+  const distanceMeters = (front - SUBWAY_TRAIN_CAR_SPACING_METERS * carIndex + length) % length;
+  return {
+    carIndex,
+    distanceMeters,
+    ...sampleSubwayRouteChordPose(sampler, distanceMeters, SUBWAY_TRAIN_BOGIE_OFFSET_METERS),
   };
 }
 
@@ -306,11 +307,12 @@ export function getLine2StationDirections(station: string) {
 
 export function getUpcomingStops(train: ScheduledTrain, time: number, count: number) {
   const stops = train.scheduledStops;
+  const scheduledTime = train.serviceClock?.toSchedule(time) ?? time;
   let low = 1;
   let high = stops.length;
   while (low < high) {
     const mid = Math.floor((low + high) / 2);
-    if (stops[mid].arrivalMs! <= time) low = mid + 1;
+    if (stops[mid].arrivalMs! <= scheduledTime) low = mid + 1;
     else high = mid;
   }
   return stops.slice(low, low + count) as (ScheduledStop & { arrivalMs: number })[];

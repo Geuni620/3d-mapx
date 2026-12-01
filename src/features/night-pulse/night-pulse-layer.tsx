@@ -1,10 +1,11 @@
+import { useLine2Fleet } from "../subway/line-2-fleet-context";
 import { useEffect, useRef } from "react";
 import { MercatorCoordinate } from "maplibre-gl";
 import { useMap } from "react-map-gl/maplibre";
 import { DANGSAN_ORIGIN } from "../dangsan/bridge-location";
 import { detailBlend } from "../subway/line-2-main-simulation";
 import type { RenderedTrains } from "../subway/subway-train-custom-layer";
-import { getScheduledFleet, type ScheduledTrain } from "../subway/line-2-timetable";
+import type { ScheduledTrain } from "../subway/line-2-timetable";
 import type { SubwayCoordinate } from "../subway/osm-subway-network";
 import { SUBWAY_LINE_COLORS, type SubwayLineNumber } from "../subway/subway-constants";
 import type { createSubwayRoutePaths } from "../subway/subway-paths";
@@ -86,6 +87,7 @@ function arc(ctx: CanvasRenderingContext2D, p: Pixel, radius: number, start = 0,
 type Trail = { line: SubwayLineNumber; points: MercatorCoordinate[]; epoch: number; serviceDay: number };
 
 export function NightPulseLayer({ lines, stations, routes, showRoutes, showStations, showTrains, onStationRegions, renderedTrains }: Props) {
+  const getLine2Fleet = useLine2Fleet();
   const { current: mapRef } = useMap();
   const now = useTrainClock();
   const routeSurface = useRef<HTMLCanvasElement>(null);
@@ -376,7 +378,7 @@ export function NightPulseLayer({ lines, stations, routes, showRoutes, showStati
       if (second !== lastSecond) {
         lastSecond = second;
         trips = getActiveSubwayTrips(time, lines);
-        main = lines.includes(2) ? getScheduledFleet(time) : [];
+        main = lines.includes(2) ? getLine2Fleet(time) : [];
       }
       const interval = zoom < 10 ? TRAIL_STEP * 2 : TRAIL_STEP;
       const epoch = Math.floor(time / (interval * 1000)) * interval * 1000;
@@ -477,7 +479,7 @@ export function NightPulseLayer({ lines, stations, routes, showRoutes, showStati
       map.off("resize", resize);
       onStationRegions([]);
     };
-  }, [mapRef, now, lines, stations, routes, showRoutes, showStations, showTrains, onStationRegions, renderedTrains]);
+  }, [mapRef, now, lines, stations, routes, showRoutes, showStations, showTrains, onStationRegions, renderedTrains, getLine2Fleet]);
 
   return <>
     <canvas ref={routeSurface} className="night-pulse-surface night-pulse-routes" aria-hidden="true" />

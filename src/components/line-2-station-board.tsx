@@ -1,3 +1,4 @@
+import { useLine2Fleet } from "../features/subway/line-2-fleet-context";
 import { useEffect } from "react";
 import { Marker, useMap } from "react-map-gl/maplibre";
 import { formatSeoulClock, useTrainTime } from "../features/night-pulse/train-clock";
@@ -18,6 +19,7 @@ export function Line2StationBoard({ station, name, showTrains, onFollow, onClose
 }) {
   const { time } = useTrainTime();
   const { current: mapRef } = useMap();
+  const fleet = useLine2Fleet()(time);
   const directions = getLine2StationDirections(name);
   const board = getLine2StationBoard(name, time);
   const { longitude, latitude } = station;
@@ -43,7 +45,10 @@ export function Line2StationBoard({ station, name, showTrains, onFollow, onClose
     </Marker>
     {showTrains && LINE2_DIRECTIONS.flatMap(direction => board[direction]
       .filter(entry => entry.approaching)
-      .map(({ train }) => <Line2TrainMarker key={train.id} train={train} approach />))}
+      .flatMap(({ train }) => {
+        const visible = fleet.find(item => item.id === train.id);
+        return visible ? [<Line2TrainMarker key={train.id} train={visible} approach />] : [];
+      }))}
     <section className="line2-detail-card line2-station-board" aria-label={`${name}역 전광판`}>
       <header className="line2-detail-header">
         <span className="line2-detail-chip" aria-hidden="true">2</span>
@@ -59,7 +64,7 @@ export function Line2StationBoard({ station, name, showTrains, onFollow, onClose
                 <li key={`${train.id}/${scheduledMs}`}>
                   <button type="button" className="line2-board-follow"
                     aria-label={`${train.number} ${line2Headsign(train)} 따라가기`}
-                    disabled={!showTrains || time < train.departureMs || time >= train.arrivalMs}
+                    disabled={!showTrains || !fleet.some(item => item.id === train.id)}
                     onClick={() => onFollow(train.id)}>
                     <span className="line2-board-train"><b>{train.number}</b><small>{line2Headsign(train)}</small></span>
                     <span className="line2-board-time"><strong>{dwelling ? "정차 중" : describeArrival(scheduledMs, time)}</strong>

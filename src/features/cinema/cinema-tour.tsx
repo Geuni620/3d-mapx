@@ -1,3 +1,4 @@
+import { useLine2Fleet } from "../subway/line-2-fleet-context";
 import { useEffect, useRef, type RefObject } from "react";
 import { useMap } from "react-map-gl/maplibre";
 import { useTrainClockStore } from "../night-pulse/train-clock";
@@ -21,6 +22,7 @@ export function CinemaTour({ direct, shot, onShot, blocked, trainInput }: {
   onShot: (shot: CinemaShot | null) => void;
 }) {
   const clock = useTrainClockStore();
+  const getFleet = useLine2Fleet();
   const directRequest = useRef(direct);
   const { current: mapRef } = useMap();
 
@@ -47,7 +49,7 @@ export function CinemaTour({ direct, shot, onShot, blocked, trainInput }: {
     function tick(stamp: number) {
       if (!running || !map) return;
       const time = clock.now();
-      const next = nextCinemaShot(running, stamp - startedAt, time, current.center.toArray(), clock.getSnapshot().playing);
+      const next = nextCinemaShot(running, stamp - startedAt, time, current.center.toArray(), clock.getSnapshot().playing, getFleet);
       if (next !== running) {
         running = next;
         startedAt = stamp;
@@ -150,7 +152,7 @@ export function CinemaTour({ direct, shot, onShot, blocked, trainInput }: {
       document.removeEventListener("visibilitychange", visibility);
       reduced.removeEventListener("change", motionPreference);
     };
-  }, [mapRef, blocked, clock, onShot, trainInput]);
+  }, [mapRef, blocked, clock, onShot, trainInput, getFleet]);
 
   const title = shot?.kind === "orbit" ? "서울 전경"
     : shot?.kind === "side" ? (shot.bridge ? "당산철교" : `${shot.train.line}호선 측면`)

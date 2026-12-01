@@ -1,7 +1,7 @@
 import { readCinemaOptions, type CinemaShot } from "../cinema/cinema-sequence";
 import { ReplayDock } from "../night-pulse/replay-dock";
 import { createTrainClock, TrainClock } from "../night-pulse/train-clock";
-import { lazy, Suspense, useEffect, useMemo, useReducer, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { INITIAL_VIEW_STATE } from "../../app/map-config";
 import { getSeoulDaylightTheme, type MapThemePreference } from "../../app/seoul-daylight";
 import { SeoulSubwayMap } from "../../components/seoul-subway-map";
@@ -68,6 +68,8 @@ export function SeoulSubwayExplorer() {
   const [followOnMount, setFollowOnMount] = useState(false);
   const [preference, setPreference] = useState<MapThemePreference>(() => pulseRequested() ? "dark" : readThemePreference());
   const [pulseEnabled, setPulseEnabled] = useState(readPulsePreference);
+  const returnToTravel = useRef(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [travelActive, setTravelActive] = useState(() => readTravelUrl(location.search).active);
   const [trainControlsHost, setTrainControlsHost] = useState<HTMLDivElement | null>(null);
   const [clock] = useState(() => createTrainClock());
@@ -165,17 +167,24 @@ export function SeoulSubwayExplorer() {
           onZoomChange={setZoom}
           travelTime={travelActive ? (
             <Suspense fallback={null}>
-              <TravelTimeMode theme={theme} onClose={() => setTravelActive(false)} />
+              <TravelTimeMode settingsOpen={settingsOpen} theme={theme} onClose={() => setTravelActive(false)} />
             </Suspense>
           ) : undefined}
         />
         {!travelActive && <ReplayDock />}
       </TrainClock.Provider>
       <div className="subway-theme-switch">
-        <button type="button" className="subway-pulse-toggle subway-travel-toggle" aria-pressed={travelActive}
-          onClick={() => setTravelActive(!travelActive)}>소요시간</button>
-        <button type="button" className="subway-pulse-toggle" popoverTarget="map-settings">지도 설정</button>
-        <section id="map-settings" className="map-settings" popover="auto" aria-label="지도 설정">
+        <button type="button" className="subway-pulse-toggle subway-travel-toggle" aria-pressed={travelActive && !settingsOpen}
+          onPointerDown={() => { returnToTravel.current = settingsOpen; }}
+          onClick={() => {
+            const resume = settingsOpen || returnToTravel.current;
+            returnToTravel.current = false;
+            document.getElementById("map-settings")?.hidePopover();
+            setTravelActive(current => resume || !current);
+          }}>소요시간</button>
+        <button type="button" className="subway-pulse-toggle" aria-expanded={settingsOpen} popoverTarget="map-settings">지도 설정</button>
+        <section id="map-settings" className="map-settings" popover="auto" aria-label="지도 설정"
+          onBeforeToggle={event => setSettingsOpen(event.newState === "open")}>
           <div className="subway-theme-options" role="group" aria-label="지도 테마">
             {themeOptions.map(({ value, label }) => (
               <button key={value} type="button" data-mode={value} aria-pressed={preference === value}

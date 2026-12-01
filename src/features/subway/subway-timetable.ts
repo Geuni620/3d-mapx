@@ -52,6 +52,20 @@ export function getActiveSubwayTrips(
   );
 }
 
+function getPathSampler(line: SubwayLineNumber, path: number) {
+  let sampler = samplers.get(path);
+  if (!sampler) {
+    sampler = createElevatedSubwayRoute(line, timetable.paths[path], false);
+    if (sampler) samplers.set(path, sampler);
+  }
+  return sampler;
+}
+
+export function getSubwayLegEnd(line: SubwayLineNumber, leg: number) {
+  const [path, , end] = timetable.legs[leg];
+  return getPathSampler(line, path)?.sample(end).coordinate;
+}
+
 export function sampleSubwayTrip(
   [line, start, end, pattern, carCount]: TimetableTrip,
   seconds: number,
@@ -63,12 +77,8 @@ export function sampleSubwayTrip(
     const [leg, travel, dwell] = legs[index];
     if (elapsed < travel + dwell) {
       const [path, fromMeters] = timetable.legs[leg];
-      let sampler = samplers.get(path);
-      if (!sampler) {
-        sampler = createElevatedSubwayRoute(line, timetable.paths[path], false);
-        if (!sampler) return undefined;
-        samplers.set(path, sampler);
-      }
+      const sampler = getPathSampler(line, path);
+      if (!sampler) return undefined;
       const motion = sampleLegMotion(legs, index, elapsed);
       const distance = fromMeters + motion.distanceMeters;
       return {
