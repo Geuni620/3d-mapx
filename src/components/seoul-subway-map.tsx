@@ -1,3 +1,4 @@
+import type { TimetableTrip } from "../features/subway/subway-timetable";
 import { Line2RealtimeProvider } from "../features/subway/line-2-realtime-provider";
 import { CinemaTour, type CinemaTrainInput } from "../features/cinema/cinema-tour";
 import type { CinemaShot } from "../features/cinema/cinema-sequence";
@@ -69,7 +70,12 @@ export function SeoulSubwayMap({
   const travelActive = travelTime !== undefined && travelTime !== null;
   const [initialStyle] = useState(() => SEOUL_TRANSIT_STYLES[theme]);
   const [requestedTrain, setRequestedTrain] = useState<{ id: string | null } | null>(null);
-  const [selectedTrainId, selectTrain] = useState<string | null>(null);
+  const [selectedTrainId, setSelectedTrainId] = useState<string | null>(null);
+  const [selectedTrip, setSelectedTrip] = useState<TimetableTrip | null>(null);
+  const selectTrain = useCallback((id: string | null) => {
+    setSelectedTrainId(id);
+    if (id !== null) setSelectedTrip(null);
+  }, []);
   const cinemaInput = useRef<CinemaTrainInput>({});
   const [renderedTrains] = useState<RenderedTrains>(() => new Set());
   const canShowLine2Trains = selectedLineNumbers.includes(2) && layerVisibility.isTrainLayerVisible;
@@ -78,9 +84,12 @@ export function SeoulSubwayMap({
       setRequestedTrain(null);
       selectTrain(null);
     }
-  }, [canShowLine2Trains]);
+  }, [canShowLine2Trains, selectTrain]);
   const [station, setStation] = useState<SubwayStationMapPoint | null>(null);
-  useEffect(() => { if (travelActive) setStation(null); }, [travelActive]);
+  useEffect(() => {
+    if (travelActive) setStation(null);
+    if (!layerVisibility.isTrainLayerVisible) setSelectedTrip(null);
+  }, [travelActive, layerVisibility.isTrainLayerVisible]);
   const stationRegions = useRef<PulseStationRegion[]>([]);
   const onStationRegions = useCallback((regions: PulseStationRegion[]) => { stationRegions.current = regions; }, []);
   const closeStation = useCallback(() => setStation(null), []);
@@ -161,6 +170,7 @@ export function SeoulSubwayMap({
         }
         if (picked) {
           event.preventDefault();
+          setSelectedTrip(null);
           setStation(picked);
         }
       }}
@@ -179,7 +189,7 @@ export function SeoulSubwayMap({
         </Suspense>}
         {selectedLineNumbers.length > 0 && layerVisibility.isTrainLayerVisible && (
           <Suspense fallback={null}>
-            <SubwayFleetOverview renderedTrains={renderedTrains} cinemaInput={cinemaInput} selectedLines={selectedLineNumbers} onLine2Focus={focusTrain} pulse={pulse} />
+            <SubwayFleetOverview selectedTrip={selectedTrip} onSelectTrip={setSelectedTrip} renderedTrains={renderedTrains} cinemaInput={cinemaInput} selectedLines={selectedLineNumbers} onLine2Focus={focusTrain} pulse={pulse} />
           </Suspense>
         )}
         {canShowLine2Trains && (

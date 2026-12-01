@@ -39,7 +39,9 @@ interface HoveredTrain {
 
 const HOVER_REFRESH_MS = 90;
 
-export function SubwayTrainHover({ cinemaInput, selectedLines, onLine2Focus, pulse }: {
+export function SubwayTrainHover({ selectedTrip, onSelectTrip, cinemaInput, selectedLines, onLine2Focus, pulse }: {
+  selectedTrip: TimetableTrip | null;
+  onSelectTrip: (trip: TimetableTrip | null) => void;
   pulse: boolean;
   cinemaInput: RefObject<CinemaTrainInput>;
   selectedLines: readonly SubwayLineNumber[];
@@ -48,7 +50,6 @@ export function SubwayTrainHover({ cinemaInput, selectedLines, onLine2Focus, pul
   const getLine2Fleet = useLine2Fleet();
   const clock = useTrainClockStore();
   const { current: mapRef } = useMap();
-  const [selectedTrip, setSelectedTrip] = useState<TimetableTrip | null>(null);
   const [hover, setHover] = useState<HoveredTrain | null>(null);
 
   useEffect(() => {
@@ -160,10 +161,10 @@ export function SubwayTrainHover({ cinemaInput, selectedLines, onLine2Focus, pul
       if (!hoverTimer) hoverTimer = window.setTimeout(refreshHover, 30);
     };
     const click = (event: MapMouseEvent) => {
-      if (event.defaultPrevented) { setSelectedTrip(null); return; }
+      if (event.defaultPrevented) { onSelectTrip(null); return; }
       const train = pick(event.point, "select");
       leave();
-      setSelectedTrip(train?.trip ?? null);
+      onSelectTrip(train?.trip ?? null);
       if (train) {
         event.preventDefault();
         cinemaInput.current.restoreBeforeFocus?.();
@@ -194,10 +195,10 @@ export function SubwayTrainHover({ cinemaInput, selectedLines, onLine2Focus, pul
       window.removeEventListener("blur", leave);
       leave();
     };
-  }, [mapRef, onLine2Focus, selectedLines, clock, cinemaInput, pulse, getLine2Fleet]);
+  }, [mapRef, onLine2Focus, selectedLines, clock, cinemaInput, pulse, getLine2Fleet, onSelectTrip]);
 
   const card = selectedTrip && selectedLines.includes(selectedTrip[0]) &&
-    <TripCard trip={selectedTrip} onClose={() => setSelectedTrip(null)} />;
+    <TripCard trip={selectedTrip} onClose={() => onSelectTrip(null)} />;
   if (!hover) return card;
   const { icon, tooltip, line, origin, destination, headsign, section } = hover;
   const height = Math.max(14, icon.bodyWidth + 8);

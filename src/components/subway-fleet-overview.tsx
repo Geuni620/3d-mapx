@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import { useMap } from "react-map-gl/maplibre";
 import { SUBWAY_LINE_COLORS, type SubwayLineNumber } from "../features/subway/subway-constants";
 import {
+  type TimetableTrip,
   getActiveSubwayTrips,
   getSubwayServiceSecond,
   sampleSubwayTrip,
@@ -19,7 +20,9 @@ import { createSubwayScreenProjector } from "../features/subway/subway-screen-pr
 import { startSubwayOverlayFrames } from "../features/subway/subway-overlay-frames";
 import { SubwayTrainHover } from "./subway-train-hover";
 
-export default function SubwayFleetOverview({ cinemaInput, selectedLines, onLine2Focus, pulse, renderedTrains }: {
+export default function SubwayFleetOverview({ selectedTrip, onSelectTrip, cinemaInput, selectedLines, onLine2Focus, pulse, renderedTrains }: {
+  selectedTrip: TimetableTrip | null;
+  onSelectTrip: (trip: TimetableTrip | null) => void;
   cinemaInput: RefObject<CinemaTrainInput>;
   selectedLines: readonly SubwayLineNumber[];
   onLine2Focus: (train: { id: string | null; clearStation?: boolean }) => void;
@@ -127,6 +130,6 @@ export default function SubwayFleetOverview({ cinemaInput, selectedLines, onLine
   return <>
     {!pulse && <canvas ref={canvasRef} role="img" aria-label="시간표 기준 열차 위치"
       className="pointer-events-none absolute inset-0 z-2 h-full w-full" />}
-    <SubwayTrainHover pulse={pulse} cinemaInput={cinemaInput} selectedLines={selectedLines} onLine2Focus={onLine2Focus} />
+    <SubwayTrainHover selectedTrip={selectedTrip} onSelectTrip={onSelectTrip} pulse={pulse} cinemaInput={cinemaInput} selectedLines={selectedLines} onLine2Focus={onLine2Focus} />
   </>;
 }
