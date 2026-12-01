@@ -1,8 +1,11 @@
+import { getSubwayServiceMidnight } from "../features/subway/line-2-timetable";
+import { getTripRouteStops } from "../features/subway/train-route-stops";
+import { TrainRouteStrip } from "./train-route-strip";
 import { useLine2Fleet } from "../features/subway/line-2-fleet-context";
 import type { RefObject } from "react";
 import type { CinemaTrainInput } from "../features/cinema/cinema-tour";
 import { useTrainClockStore, useTrainTime } from "../features/night-pulse/train-clock";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useMap } from "react-map-gl/maplibre";
 import type { MapMouseEvent } from "maplibre-gl";
 import { getLine1SectionLabel, getLine1TrackSection, getLine1TripPresentation } from "../features/subway/line-1-sections";
@@ -28,13 +31,13 @@ interface HoveredTrain {
   destination: string;
   headsign: string;
   section?: string;
-  line1Trip?: TimetableTrip;
+  trip?: TimetableTrip;
   icon: OverviewTrainIcon;
   tooltip: Pixel;
   focus: () => void;
 }
 
-const HOVER_DWELL_MS = 180;
+const HOVER_REFRESH_MS = 90;
 
 export function SubwayTrainHover({ cinemaInput, selectedLines, onLine2Focus, pulse }: {
   pulse: boolean;
@@ -75,7 +78,7 @@ export function SubwayTrainHover({ cinemaInput, selectedLines, onLine2Focus, pul
       let bestScore = Infinity;
       const consider = (
         train: HoveredTrain["train"], icon: OverviewTrainIcon | undefined, line: SubwayLineNumber,
-        journey: () => Pick<HoveredTrain, "origin" | "destination" | "headsign" | "section" | "line1Trip" | "focus">,
+        journey: () => Pick<HoveredTrain, "origin" | "destination" | "headsign" | "section" | "trip" | "focus">,
       ) => {
         if (!icon) return;
         const score = trainHitScore(pointer, icon, train === hovered?.train, intent);
@@ -106,9 +109,9 @@ export function SubwayTrainHover({ cinemaInput, selectedLines, onLine2Focus, pul
             line1Trip: trip,
           } : { ...journey, headsign: `${journey.destination}행` };
           return {
-            ...presentation,
+            ...presentation, trip,
             focus: () => {
-              onLine2Focus({ id: null, clearStation: trip[0] === 1 });
+              onLine2Focus({ id: null, clearStation: true });
               focusSubwayTrain(
                 map, pose.carCount, offset => sampleSubwayTrip(trip, getSubwayServiceSecond(clock.forecast(offset))) ?? pose,
                 !reduced.matches,
@@ -123,7 +126,7 @@ export function SubwayTrainHover({ cinemaInput, selectedLines, onLine2Focus, pul
         consider(train, icon, 2, () => ({
           origin: train.origin,
           destination: train.destination,
-          headsign: line2Headsign(train),
+          headsign: `${line2Headsign(train)} · ${train.number}${train.inferredNumber?.(timestamp) ? " (추정)" : ""}`,
           focus: () => {
             onLine2Focus({ id: train.id });
             focusSubwayTrain(map, LINE_2_MAIN_CAR_COUNT, offset => ({
@@ -136,14 +139,15 @@ export function SubwayTrainHover({ cinemaInput, selectedLines, onLine2Focus, pul
       return closest;
     };
     const refreshHover = () => {
-      if (!pointer || map.isMoving()) return;
+      if (!pointer) return;
       hovered = pick(pointer, "hover");
       canvas.toggleAttribute("data-train-hover", Boolean(hovered));
       setHover(hovered);
-      hoverTimer = window.setTimeout(refreshHover, 120);
+      hoverTimer = window.setTimeout(refreshHover, HOVER_REFRESH_MS);
     };
     const leave = () => {
       window.clearTimeout(hoverTimer);
+      hoverTimer = 0;
       pointer = undefined;
       if (!hovered) return;
       hovered = null;
@@ -151,20 +155,15 @@ export function SubwayTrainHover({ cinemaInput, selectedLines, onLine2Focus, pul
       setHover(null);
     };
     const move = (event: MapMouseEvent) => {
-      if (map.isMoving() || event.originalEvent.buttons) { leave(); return; }
-      if (hovered && Number.isFinite(trainHitScore(event.point, hovered.icon, true, "hover"))) {
-        pointer = event.point;
-        return;
-      }
-      leave();
+      if (event.originalEvent.buttons) { leave(); return; }
       pointer = event.point;
-      hoverTimer = window.setTimeout(refreshHover, HOVER_DWELL_MS);
+      if (!hoverTimer) hoverTimer = window.setTimeout(refreshHover, 30);
     };
     const click = (event: MapMouseEvent) => {
       if (event.defaultPrevented) { setSelectedTrip(null); return; }
-      const train = map.isMoving() ? null : pick(event.point, "select");
+      const train = pick(event.point, "select");
       leave();
-      setSelectedTrip(train?.line1Trip ?? null);
+      setSelectedTrip(train?.trip ?? null);
       if (train) {
         event.preventDefault();
         cinemaInput.current.restoreBeforeFocus?.();
@@ -180,7 +179,7 @@ export function SubwayTrainHover({ cinemaInput, selectedLines, onLine2Focus, pul
     map.on("mousemove", move);
     map.on("mouseout", leave);
     map.on("click", click);
-    map.on("movestart", leave);
+    map.on("dragstart", leave);
     canvas.addEventListener("pointerleave", leave);
     canvas.addEventListener("pointerdown", leave);
     window.addEventListener("blur", leave);
@@ -189,7 +188,7 @@ export function SubwayTrainHover({ cinemaInput, selectedLines, onLine2Focus, pul
       map.off("mousemove", move);
       map.off("mouseout", leave);
       map.off("click", click);
-      map.off("movestart", leave);
+      map.off("dragstart", leave);
       canvas.removeEventListener("pointerleave", leave);
       canvas.removeEventListener("pointerdown", leave);
       window.removeEventListener("blur", leave);
@@ -197,8 +196,8 @@ export function SubwayTrainHover({ cinemaInput, selectedLines, onLine2Focus, pul
     };
   }, [mapRef, onLine2Focus, selectedLines, clock, cinemaInput, pulse, getLine2Fleet]);
 
-  const card = selectedTrip && selectedLines.includes(1) &&
-    <Line1TrainCard trip={selectedTrip} onClose={() => setSelectedTrip(null)} />;
+  const card = selectedTrip && selectedLines.includes(selectedTrip[0]) &&
+    <TripCard trip={selectedTrip} onClose={() => setSelectedTrip(null)} />;
   if (!hover) return card;
   const { icon, tooltip, line, origin, destination, headsign, section } = hover;
   const height = Math.max(14, icon.bodyWidth + 8);
@@ -227,21 +226,28 @@ export function SubwayTrainHover({ cinemaInput, selectedLines, onLine2Focus, pul
   </>;
 }
 
-function Line1TrainCard({ trip, onClose }: { trip: TimetableTrip; onClose: () => void }) {
+function TripCard({ trip, onClose }: { trip: TimetableTrip; onClose: () => void }) {
   const { time } = useTrainTime();
   const pose = getScheduledSubwayTrips(time).includes(trip)
     ? sampleSubwayTrip(trip, getSubwayServiceSecond(time))
     : undefined;
-  const { headsign, origin, destination } = getLine1TripPresentation(trip);
-  return <section className="line1-card" aria-label="1호선 열차 정보">
+  const midnight = getSubwayServiceMidnight(time);
+  const stops = useMemo(() => getTripRouteStops(trip, midnight), [trip, midnight]);
+  const { origin, destination } = getSubwayTripJourney(trip);
+  const line1 = trip[0] === 1;
+  const service = line1 ? getLine1TripPresentation(trip).service : null;
+  const color = SUBWAY_LINE_COLORS[trip[0]];
+  return <section className="line1-card train-trip-card" style={{ "--train-color": color } as CSSProperties}
+    aria-label={`${trip[0]}호선 열차 정보`}>
     <header className="line1-card-header">
-      <span className="line1-chip" aria-hidden="true">1</span>
-      <div><h2>{headsign}</h2><p>{origin} → {destination} · {trip[4]}량</p></div>
+      <span className="line1-chip" style={{ background: color }}>{trip[0]}</span>
+      <div><h2>{destination}행</h2><p>{[service, `${trip[4]}량`, `${origin} 출발`].filter(Boolean).join(" · ")}</p></div>
       <button type="button" aria-label="열차 정보 닫기" onClick={onClose}>×</button>
     </header>
-    <p className="line1-train-detail">{pose
-      ? getLine1SectionLabel(getLine1TrackSection(pose.path, pose.frontDistanceMeters))
-      : "이 시각에는 운행하지 않습니다."}</p>
-    <Line1SectionDetails />
+    {pose ? <>
+      {line1 && <p className="line1-train-detail">{getLine1SectionLabel(getLine1TrackSection(pose.path, pose.frontDistanceMeters))}</p>}
+      <TrainRouteStrip key={trip.join("/")} stops={stops} time={time} />
+    </> : <p className="line1-train-detail">이 시각에는 운행하지 않습니다.</p>}
+    {line1 && <Line1SectionDetails />}
   </section>;
 }

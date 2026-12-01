@@ -63,7 +63,7 @@ export function trainHitScore(point: Pixel, icon: OverviewTrainIcon, retained: b
     if (previousRear) distance = Math.min(distance, distanceToSegment(point, previousRear, front));
     previousRear = rear;
   }
-  const radius = intent === "hover" ? icon.bodyWidth / 2 + 2 : Math.max(14, icon.bodyWidth / 2 + 8);
+  const radius = intent === "hover" ? Math.max(7, icon.bodyWidth / 2 + 3) : Math.max(14, icon.bodyWidth / 2 + 8);
   if (distance > radius + (retained ? (intent === "hover" ? 1 : 4) : 0)) return Infinity;
   return distance - (retained ? 2 : 0);
 }
