@@ -250,20 +250,6 @@ function createTrain(
     return { ...stop, departureMs: leaving };
   }
 
-  function getCarPose(front: number, carIndex: number): SubwayTrainCarPose {
-    const length = route.sampler.totalDistanceMeters;
-    const distanceMeters = (front - SUBWAY_TRAIN_CAR_SPACING_METERS * carIndex + length) % length;
-    return {
-      carIndex,
-      distanceMeters,
-      ...sampleSubwayRouteChordPose(
-        route.sampler,
-        distanceMeters,
-        SUBWAY_TRAIN_BOGIE_OFFSET_METERS,
-      ),
-    };
-  }
-
   return {
     id,
     number,
@@ -278,17 +264,27 @@ function createTrain(
     getStopEvent,
     getLeadPose(time) {
       const state = getMotion(time);
-      return { ...state, lead: getCarPose(state.frontDistanceMeters, 0) };
+      return { ...state, lead: getLine2CarPose(route.sampler, state.frontDistanceMeters, 0) };
     },
     getState(time) {
       const state = getMotion(time);
       return {
         ...state,
         carPoses: Array.from({ length: LINE_2_MAIN_CAR_COUNT }, (_, i) =>
-          getCarPose(state.frontDistanceMeters, i),
+          getLine2CarPose(route.sampler, state.frontDistanceMeters, i),
         ),
       };
     },
+  };
+}
+
+export function getLine2CarPose(sampler: SubwayRouteSampler, front: number, carIndex: number): SubwayTrainCarPose {
+  const length = sampler.totalDistanceMeters;
+  const distanceMeters = (front - SUBWAY_TRAIN_CAR_SPACING_METERS * carIndex + length) % length;
+  return {
+    carIndex,
+    distanceMeters,
+    ...sampleSubwayRouteChordPose(sampler, distanceMeters, SUBWAY_TRAIN_BOGIE_OFFSET_METERS),
   };
 }
 

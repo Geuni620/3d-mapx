@@ -1,3 +1,4 @@
+import { Line2RealtimeProvider } from "../features/subway/line-2-realtime-provider";
 import { CinemaTour, type CinemaTrainInput } from "../features/cinema/cinema-tour";
 import type { CinemaShot } from "../features/cinema/cinema-sequence";
 import { attachNightPulseStyle } from "../features/night-pulse/night-pulse-style";
@@ -167,23 +168,25 @@ export function SeoulSubwayMap({
       <SeoulSubwayLayers stations={displayStations} theme={theme} showRouteLabels={layerVisibility.isRouteLayerVisible &&
         (visibleBoard?.lineNumber === 1 || (selectedLineNumbers.length === 1 && selectedLineNumbers[0] === 1))} />
       <DeckRouteOverlay layers={subwayDeckLayers} />
-      {pulse && <Suspense fallback={null}>
-        <NightPulse renderedTrains={renderedTrains} onStationRegions={onStationRegions} lines={selectedLineNumbers} stations={displayStations}
-          routes={routePaths}
-          showRoutes={layerVisibility.isRouteLayerVisible}
-          showStations={layerVisibility.isStationCircleLayerVisible}
-          showTrains={layerVisibility.isTrainLayerVisible} />
-      </Suspense>}
-      {selectedLineNumbers.length > 0 && layerVisibility.isTrainLayerVisible && (
-        <Suspense fallback={null}>
-          <SubwayFleetOverview renderedTrains={renderedTrains} cinemaInput={cinemaInput} selectedLines={selectedLineNumbers} onLine2Focus={focusTrain} pulse={pulse} />
-        </Suspense>
-      )}
-      {canShowLine2Trains && (
-        <Line2Service controlsHost={trainControlsHost} zoom={zoom} renderedTrains={renderedTrains} requestedTrain={requestedTrain} pulse={pulse}
-          selectedId={selectedTrainId} select={selectTrain}
-          boardOpen={visibleBoard !== null} onInspect={closeStation} followOnMount={followOnMount} />
-      )}
+      <Line2RealtimeProvider enabled={canShowLine2Trains}>
+        {pulse && <Suspense fallback={null}>
+          <NightPulse renderedTrains={renderedTrains} onStationRegions={onStationRegions} lines={selectedLineNumbers} stations={displayStations}
+            routes={routePaths}
+            showRoutes={layerVisibility.isRouteLayerVisible}
+            showStations={layerVisibility.isStationCircleLayerVisible}
+            showTrains={layerVisibility.isTrainLayerVisible} />
+        </Suspense>}
+        {selectedLineNumbers.length > 0 && layerVisibility.isTrainLayerVisible && (
+          <Suspense fallback={null}>
+            <SubwayFleetOverview renderedTrains={renderedTrains} cinemaInput={cinemaInput} selectedLines={selectedLineNumbers} onLine2Focus={focusTrain} pulse={pulse} />
+          </Suspense>
+        )}
+        {canShowLine2Trains && (
+          <Line2Service controlsHost={trainControlsHost} zoom={zoom} renderedTrains={renderedTrains} requestedTrain={requestedTrain} pulse={pulse}
+            selectedId={selectedTrainId} select={selectTrain}
+            boardOpen={visibleBoard !== null} onInspect={closeStation} followOnMount={followOnMount} />
+        )}
+      </Line2RealtimeProvider>
       {visibleBoard?.lineNumber === 1 && <Line1StationBoard station={visibleBoard} onClose={closeStation} />}
       {visibleBoard?.lineNumber === 2 && <Line2StationBoard station={visibleBoard} name={line2StationName(visibleBoard.name)}
         showTrains={layerVisibility.isTrainLayerVisible} onFollow={id => focusTrain({ id })} onClose={closeStation} />}

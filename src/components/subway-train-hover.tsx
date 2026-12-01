@@ -1,3 +1,4 @@
+import { useLine2Fleet } from "../features/subway/line-2-fleet-context";
 import type { RefObject } from "react";
 import type { CinemaTrainInput } from "../features/cinema/cinema-tour";
 import { useTrainClockStore, useTrainTime } from "../features/night-pulse/train-clock";
@@ -6,7 +7,7 @@ import { useMap } from "react-map-gl/maplibre";
 import type { MapMouseEvent } from "maplibre-gl";
 import { getLine1SectionLabel, getLine1TrackSection, getLine1TripPresentation } from "../features/subway/line-1-sections";
 import { line2Headsign } from "../features/subway/line-2-presentation";
-import { getScheduledFleet, type ScheduledTrain } from "../features/subway/line-2-timetable";
+import type { ScheduledTrain } from "../features/subway/line-2-timetable";
 import {
   getActiveSubwayTrips, getScheduledSubwayTrips, getSubwayServiceSecond, getSubwayTripJourney, sampleSubwayTrip, type TimetableTrip,
 } from "../features/subway/subway-timetable";
@@ -41,6 +42,7 @@ export function SubwayTrainHover({ cinemaInput, selectedLines, onLine2Focus, pul
   selectedLines: readonly SubwayLineNumber[];
   onLine2Focus: (train: { id: string | null; clearStation?: boolean }) => void;
 }) {
+  const getLine2Fleet = useLine2Fleet();
   const clock = useTrainClockStore();
   const { current: mapRef } = useMap();
   const [selectedTrip, setSelectedTrip] = useState<TimetableTrip | null>(null);
@@ -56,7 +58,7 @@ export function SubwayTrainHover({ cinemaInput, selectedLines, onLine2Focus, pul
     let hoverTimer = 0;
     let lastSecond = -1;
     let otherTrips: ReturnType<typeof getActiveSubwayTrips> = [];
-    let line2Trains: ReturnType<typeof getScheduledFleet> = [];
+    let line2Trains: ReturnType<typeof getLine2Fleet> = [];
     const project = createSubwayScreenProjector(map);
 
     const pick = (pointer: Pixel, intent: "hover" | "select"): HoveredTrain | null => {
@@ -65,7 +67,7 @@ export function SubwayTrainHover({ cinemaInput, selectedLines, onLine2Focus, pul
       if (lastSecond !== second) {
         lastSecond = second;
         otherTrips = getActiveSubwayTrips(timestamp, selectedLines);
-        line2Trains = selectedLines.includes(2) ? getScheduledFleet(timestamp) : [];
+        line2Trains = selectedLines.includes(2) ? getLine2Fleet(timestamp) : [];
       }
       const zoom = map.getZoom();
       const viewport = { width: canvas.clientWidth, height: canvas.clientHeight };
@@ -193,7 +195,7 @@ export function SubwayTrainHover({ cinemaInput, selectedLines, onLine2Focus, pul
       window.removeEventListener("blur", leave);
       leave();
     };
-  }, [mapRef, onLine2Focus, selectedLines, clock, cinemaInput, pulse]);
+  }, [mapRef, onLine2Focus, selectedLines, clock, cinemaInput, pulse, getLine2Fleet]);
 
   const card = selectedTrip && selectedLines.includes(1) &&
     <Line1TrainCard trip={selectedTrip} onClose={() => setSelectedTrip(null)} />;

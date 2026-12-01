@@ -1,10 +1,11 @@
+import { useLine2Fleet } from "../features/subway/line-2-fleet-context";
 import { useTrainClockStore, useTrainTime } from "../features/night-pulse/train-clock";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LngLatBounds } from "maplibre-gl";
 import { createPortal } from "react-dom";
 import { Marker, useMap } from "react-map-gl/maplibre";
 import { SEOUL_SUBWAY_OSM_NETWORK } from "../features/subway/osm-subway-network";
-import { getScheduledFleet, type ScheduledTrain } from "../features/subway/line-2-timetable";
+import type { ScheduledTrain } from "../features/subway/line-2-timetable";
 import { createSubwayScreenProjector, subwayCameraOffset } from "../features/subway/subway-screen-projection";
 import type { RenderedTrains } from "../features/subway/subway-train-custom-layer";
 import { Line2FleetOverview } from "./line-2-fleet-overview";
@@ -34,10 +35,11 @@ export function Line2Service({ zoom, requestedTrain, pulse, renderedTrains, boar
   selectedId: string | null; select: (id: string | null) => void;
   boardOpen: boolean; onInspect: () => void; followOnMount: boolean;
 }) {
+  const getLine2Fleet = useLine2Fleet();
   const clock = useTrainClockStore();
   const { time } = useTrainTime();
   const { current: mapRef } = useMap();
-  const fleet = getScheduledFleet(time);
+  const fleet = getLine2Fleet(time);
   const [following, setFollowing] = useState(false);
   const [depot, setDepot] = useState<string | null>(null);
   const selected = fleet.find((t) => t.id === selectedId);
@@ -148,7 +150,7 @@ export function Line2Service({ zoom, requestedTrain, pulse, renderedTrains, boar
       if (initialized.current) return;
       initialized.current = true;
       const query = new URLSearchParams(location.search);
-      const trains = getScheduledFleet(clock.now());
+      const trains = getLine2Fleet(clock.now());
       if ((followOnMount || query.get("view") === "line2") && trains.length) {
         const first =
           trains.find(
@@ -172,7 +174,7 @@ export function Line2Service({ zoom, requestedTrain, pulse, renderedTrains, boar
     return () => {
       map.off("load", initialize);
     };
-  }, [mapRef, inspect, overview, clock, followOnMount]);
+  }, [mapRef, inspect, overview, clock, followOnMount, getLine2Fleet]);
   const outer = fleet.filter((t) => t.direction === "outer-loop").length;
   return (
     <>
