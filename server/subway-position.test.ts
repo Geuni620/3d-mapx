@@ -38,9 +38,8 @@ describe("2호선 실시간 중계", () => {
   });
 
   it.each(["INFO-200", "ERROR-337"])("%s 오류와 정상 빈 배열을 구분하고 상류 메시지를 노출하지 않는다", async (code) => {
-    const fetchUpstream = vi.fn<typeof fetch>(async () => Response.json({
-      errorMessage: { code, message: "fixture key in an upstream URL" },
-    }));
+    const payload = code === "ERROR-337" ? { code, message: "fixture key in an upstream URL" } : { errorMessage: { code } };
+    const fetchUpstream = vi.fn<typeof fetch>(async () => Response.json(payload, { status: code === "ERROR-337" ? 429 : 200 }));
     const handle = createSubwayPositionHandler({ apiKey: "fixture", now: () => kst("18:00:00"), fetchUpstream });
     expect(await (await handle(url, "GET")).json()).toEqual({ status: "unavailable", reason: "upstream", code });
     await handle(url, "GET");

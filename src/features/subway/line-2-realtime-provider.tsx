@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { LINE_2_POSITION_PATH, type SubwayPositionResult } from "../../../shared/subway-position";
 import { useTrainClockStore, useTrainTime } from "../night-pulse/train-clock";
-import { createLine2Realtime } from "./line-2-realtime";
+import { createLine2Realtime, line2Freshness } from "./line-2-realtime";
 import { Line2FleetContext } from "./line-2-fleet-context";
 
 const POLL_MS = 30_000;
@@ -28,8 +28,7 @@ export function Line2RealtimeProvider({ enabled, children }: { enabled: boolean;
         const result: SubwayPositionResult = await response.json();
         if (!active) return;
         if (result.status === "ok" && Array.isArray(result.trains)) {
-          realtime.update(result.trains, clock.now());
-          setAvailable(result.trains.length > 0);
+          setAvailable(realtime.update(result.trains, clock.now()) > 0);
         } else setAvailable(false);
       } catch {
         if (active) setAvailable(false);
@@ -56,16 +55,16 @@ export function Line2RealtimeProvider({ enabled, children }: { enabled: boolean;
   return (
     <Line2FleetContext.Provider value={realtime.getFleet}>
       {children}
-      {enabled && <Freshness newest={mode === "live" && available ? realtime.newestObservation : undefined} />}
+      {enabled && <Freshness realtime={realtime} available={available && mode === "live"} />}
     </Line2FleetContext.Provider>
   );
 }
 
-function Freshness({ newest }: { newest?: (time: number) => number | null }) {
+function Freshness({ realtime, available }: { realtime: ReturnType<typeof createLine2Realtime>; available: boolean }) {
   const { time } = useTrainTime();
-  const observed = newest?.(time);
-  const age = observed == null ? null : Math.max(0, Math.floor((time - observed) / 1_000));
-  return <span className="line2-freshness" aria-label="2호선 위치 데이터 신선도" data-live={age !== null}>
-    2호선 {age === null ? "시간표" : `실시간 · ${age < 60 ? `${age}초` : `${Math.floor(age / 60)}분`} 전`}
+  const status = realtime.status(time);
+  return <span className="line2-freshness" aria-label="2호선 위치 데이터 신선도"
+    title="실시간 보정 편성 수 / 지도에 표시한 본선 편성 수" data-live={available && status.matched > 0}>
+    2호선 {line2Freshness(status, time, available)}
   </span>;
 }

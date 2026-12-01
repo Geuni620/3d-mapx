@@ -177,7 +177,8 @@
 @media (max-width: 560px) {
   .line2-freshness {
     left: 10px;
-    bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+    top: calc(54px + env(safe-area-inset-top, 0px));
+    bottom: auto;
   }
 }
 

@@ -116,6 +116,11 @@ export interface ScheduledTrain extends SubwayTrainSimulation {
   origin: string;
   destination: string;
   scheduledStops: readonly ScheduledStop[];
+  inferredNumber?(time: number): string | undefined;
+  serviceClock?: {
+    toSchedule(time: number): number;
+    toWallTime(scheduled: number): number;
+  };
   getStopEvent(
     timestampMs: number,
   ): { station: string; arrivalMs: number | null; departureMs: number } | null;
@@ -302,11 +307,12 @@ export function getLine2StationDirections(station: string) {
 
 export function getUpcomingStops(train: ScheduledTrain, time: number, count: number) {
   const stops = train.scheduledStops;
+  const scheduledTime = train.serviceClock?.toSchedule(time) ?? time;
   let low = 1;
   let high = stops.length;
   while (low < high) {
     const mid = Math.floor((low + high) / 2);
-    if (stops[mid].arrivalMs! <= time) low = mid + 1;
+    if (stops[mid].arrivalMs! <= scheduledTime) low = mid + 1;
     else high = mid;
   }
   return stops.slice(low, low + count) as (ScheduledStop & { arrivalMs: number })[];

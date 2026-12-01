@@ -25,14 +25,14 @@ export function createSubwayPositionHandler({
     const signal = AbortSignal.timeout(UPSTREAM_TIMEOUT_MS);
     try {
       const response = await fetchUpstream(url, { signal, redirect: "error" });
-      if (!response.ok) return { status: "unavailable", reason: "upstream" };
       const payload = await response.json() as {
+        code?: unknown;
         errorMessage?: { code?: unknown };
         RESULT?: { CODE?: unknown };
         realtimePositionList?: unknown;
       } | null;
-      const code = payload?.errorMessage?.code ?? payload?.RESULT?.CODE;
-      if (code !== "INFO-000") {
+      const code = payload?.errorMessage?.code ?? payload?.RESULT?.CODE ?? payload?.code;
+      if (!response.ok || code !== "INFO-000") {
         // 상류 메시지에 요청 URL이 들어올 수 있으므로 정형화된 코드만 전달한다.
         return { status: "unavailable", reason: "upstream",
           code: typeof code === "string" && /^(INFO|ERROR)-\d{3}$/.test(code) ? code : undefined };

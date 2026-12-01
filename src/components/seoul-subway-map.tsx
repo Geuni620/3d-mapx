@@ -132,6 +132,7 @@ export function SeoulSubwayMap({
       onZoomEnd={event => { if (!("cinema" in event)) onZoomChange(event.viewState.zoom); }}
       onClick={event => {
         if (travelActive || event.defaultPrevented || !boardStations.length) return;
+        if (cinemaInput.current.hasTrainAt?.(event.point)) return;
         const { x, y } = event.point;
         const map = event.target;
         const byName = (name: string) => boardStations.find(item => item.lineNumber === 2 && line2StationName(item.name) === line2StationName(name))
@@ -186,13 +187,13 @@ export function SeoulSubwayMap({
             selectedId={selectedTrainId} select={selectTrain}
             boardOpen={visibleBoard !== null} onInspect={closeStation} followOnMount={followOnMount} />
         )}
+        {visibleBoard?.lineNumber === 1 && <Line1StationBoard station={visibleBoard} onClose={closeStation} />}
+        {visibleBoard?.lineNumber === 2 && <Line2StationBoard station={visibleBoard} name={line2StationName(visibleBoard.name)}
+          showTrains={layerVisibility.isTrainLayerVisible} onFollow={id => focusTrain({ id })} onClose={closeStation} />}
+        {travelTime}
+        <CinemaTour direct={cinemaDirect} shot={cinemaShot} onShot={onCinemaShot} trainInput={cinemaInput}
+          blocked={travelActive || (canShowLine2Trains && selectedTrainId !== null) || visibleBoard !== null} />
       </Line2RealtimeProvider>
-      {visibleBoard?.lineNumber === 1 && <Line1StationBoard station={visibleBoard} onClose={closeStation} />}
-      {visibleBoard?.lineNumber === 2 && <Line2StationBoard station={visibleBoard} name={line2StationName(visibleBoard.name)}
-        showTrains={layerVisibility.isTrainLayerVisible} onFollow={id => focusTrain({ id })} onClose={closeStation} />}
-      {travelTime}
-      <CinemaTour direct={cinemaDirect} shot={cinemaShot} onShot={onCinemaShot} trainInput={cinemaInput}
-        blocked={travelActive || (canShowLine2Trains && selectedTrainId !== null) || visibleBoard !== null} />
     </Map>
   );
 }

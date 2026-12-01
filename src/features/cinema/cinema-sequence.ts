@@ -38,12 +38,14 @@ export function isMorningPeak(at: number) {
   return local >= "07:30" && local < "09:30";
 }
 
-export function selectTrainShot(at: number): CinemaShot {
+export function selectTrainShot(at: number, getFleet = getScheduledFleet): CinemaShot {
   const peak = isMorningPeak(at);
   let best: { score: number; shot: CinemaShot } | undefined;
-  for (const train of getScheduledFleet(at)) {
+  for (const train of getFleet(at)) {
     const [next] = getUpcomingStops(train, at, 1);
-    if (!next || next.arrivalMs - at < SIDE_MS + 6_000) continue;
+    if (!next) continue;
+    const arrival = () => train.serviceClock?.toWallTime(next.arrivalMs) ?? next.arrivalMs;
+    if (arrival() - at < SIDE_MS + 6_000) continue;
     const motion = train.getMotion(at);
     if (motion.speedMetersPerSecond < 2) continue;
 
@@ -70,7 +72,7 @@ export function selectTrainShot(at: number): CinemaShot {
         train: {
           line: 2,
           carCount: LINE_2_MAIN_CAR_COUNT,
-          arrival: next.arrivalMs,
+          get arrival() { return arrival(); },
           sample: (time) => time >= train.departureMs && time < train.arrivalMs
             ? { sampler: train.sampler, frontDistanceMeters: train.getMotion(time).frontDistanceMeters }
             : undefined,
@@ -105,10 +107,10 @@ export function selectTransferShot(at: number, previousLine: SubwayLineNumber, n
   return best ? { kind: "transfer", train: best.train } : { kind: "orbit" };
 }
 
-export function nextCinemaShot(shot: CinemaShot, elapsed: number, time: number, near: SubwayCoordinate, playing = true) {
+export function nextCinemaShot(shot: CinemaShot, elapsed: number, time: number, near: SubwayCoordinate, playing = true, getFleet = getScheduledFleet) {
   switch (shot.kind) {
     case "orbit":
-      return elapsed >= CINEMA_ORBIT_MS ? selectTrainShot(time) : shot;
+      return elapsed >= CINEMA_ORBIT_MS ? selectTrainShot(time, getFleet) : shot;
     case "side":
       if (time >= shot.train.arrival) return selectTransferShot(time, shot.train.line, near);
       return elapsed >= SIDE_MS ? { kind: "front", train: shot.train } as const : shot;

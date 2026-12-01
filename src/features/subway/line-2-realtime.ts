@@ -1,20 +1,25 @@
 import type { SubwayPosition } from "../../../shared/subway-position";
 import { line2StationName } from "./line-2-station-board";
-import { getLine2CarPose, getScheduledFleet, type ScheduledTrain } from "./line-2-timetable";
+import { getLine2CarPose, getScheduledFleet, getScheduledServiceFleet, getSubwayServiceMidnight, type ScheduledTrain } from "./line-2-timetable";
+import type { SubwayTrainMotion } from "./line-2-train-simulation";
 import { LINE_2_MAIN_CAR_COUNT } from "./subway-train-model";
+import { clockTransition, sampleClock, scheduledClock } from "./line-2-service-clock";
 
 export const LINE_2_POSITION_MAX_AGE_MS = 10 * 60_000;
-const TRAIL_HISTORY_MS = 155_000;
+
 const MAX_CLOCK_SKEW_MS = 5_000;
+const MAX_INFERRED_OFFSET_MS = 12 * 60_000;
 
 function stationName(value: string) {
   return line2StationName(value).replace(/(?:종착|행)$/, "");
 }
 
 export function matchLine2Position(train: ScheduledTrain, row: SubwayPosition, now: number) {
-  if (row.trainNo !== train.number || (row.updnLine === "0" ? "inner-loop" : "outer-loop") !== train.direction) return;
+  const inferred = row.trainNo !== train.number;
+  if (inferred && (!/^[3678]\d{3}$/.test(row.trainNo) || train.number !== "2" + row.trainNo.slice(1))) return;
+  if ((row.updnLine === "0" ? "inner-loop" : "outer-loop") !== train.direction) return;
   const terminal = stationName(row.statnTnm);
-  if (terminal && terminal !== train.destination) return;
+  if ((inferred && !terminal) || (terminal && terminal !== train.destination)) return;
   if (!/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(row.recptnDt)) return;
   const reportedAt = Date.parse(row.recptnDt.replace(" ", "T") + "+09:00");
   if (!Number.isFinite(reportedAt) || reportedAt > now + MAX_CLOCK_SKEW_MS || now - reportedAt >= LINE_2_POSITION_MAX_AGE_MS) return;
@@ -36,130 +41,197 @@ export function matchLine2Position(train: ScheduledTrain, row: SubwayPosition, n
       scheduledAt = candidate;
     }
   }
-  if (scheduledAt !== undefined) return { reportedAt, observedAt, scheduleOffset: scheduledAt - observedAt };
+  if (scheduledAt === undefined) return;
+  const scheduleOffset = scheduledAt - observedAt;
+  if (inferred && Math.abs(scheduleOffset) > MAX_INFERRED_OFFSET_MS) return;
+  return { reportedAt, observedAt, scheduleOffset, sourceNumber: row.trainNo, inferred };
 }
 
 type Match = NonNullable<ReturnType<typeof matchLine2Position>>;
-type Transition = { start: number; duration: number; offset: number };
-type Correction = Match & { adjust: Transition; fallback: Transition };
+type Correction = Match & {
+  appliedAt: number;
+  adjust: ReturnType<typeof clockTransition>;
+  fallback: ReturnType<typeof clockTransition>;
+};
 
-function wrap(distance: number, length: number) {
-  return ((distance % length) + length) % length;
+function liveRun(base: ScheduledTrain) {
+  const history: Correction[] = [];
+  let initial = scheduledClock;
+  const correctionAt = (time: number) => history.findLast(item => item.appliedAt <= time);
+  function clockAt(time: number) {
+    const item = correctionAt(time);
+    if (!item) return initial;
+    return sampleClock(time < item.fallback.start ? item.adjust : item.fallback, time);
+  }
+  const toSchedule = (time: number) => time + clockAt(time).offset;
+  function toWallTime(scheduled: number) {
+    if (!history.length || toSchedule(scheduled) === scheduled) return scheduled;
+    // 역 시각과 현재 위치 모두 같은 단조 증가 시계를 쓴다. 서비스일 안의 해를 1ms 이내로 찾는다.
+    let low = scheduled - 86_400_000;
+    let high = scheduled + 86_400_000;
+    while (high - low > 1) {
+      const mid = Math.floor((low + high) / 2);
+      if (toSchedule(mid) >= scheduled) high = mid;
+      else low = mid;
+    }
+    return high;
+  }
+  function getMotion(time: number): SubwayTrainMotion {
+    const { offset, drift, driftPerSecond } = clockAt(time);
+    const motion = base.getMotion(time + offset);
+    if (!drift && !driftPerSecond) return motion;
+    const rate = 1 + drift;
+    const acceleration = motion.accelerationMetersPerSecondSquared * rate * rate
+      + motion.speedMetersPerSecond * driftPerSecond;
+    return { ...motion, speedMetersPerSecond: motion.speedMetersPerSecond * rate,
+      accelerationMetersPerSecondSquared: acceleration,
+      motion: motion.phase === "dwelling" ? "dwelling" : acceleration > 0.01 ? "accelerating"
+        : acceleration < -0.01 ? "braking" : "cruising" };
+  }
+  const train: ScheduledTrain = {
+    ...base, getMotion,
+    inferredNumber(time) {
+      const item = correctionAt(time);
+      return item?.inferred && time < item.fallback.start ? item.sourceNumber : undefined;
+    },
+    serviceClock: { toSchedule, toWallTime },
+    getLeadPose(time) {
+      const motion = getMotion(time);
+      return { ...motion, lead: getLine2CarPose(base.sampler, motion.frontDistanceMeters, 0) };
+    },
+    getState(time) {
+      const motion = getMotion(time);
+      return { ...motion, carPoses: Array.from({ length: LINE_2_MAIN_CAR_COUNT }, (_, car) =>
+        getLine2CarPose(base.sampler, motion.frontDistanceMeters, car)) };
+    },
+    getStopEvent(time) {
+      const event = base.getStopEvent(toSchedule(time));
+      return event && { ...event, arrivalMs: event.arrivalMs === null ? null : toWallTime(event.arrivalMs),
+        departureMs: toWallTime(event.departureMs) };
+    },
+  };
+  function accept(match: Match, now: number) {
+    const last = history.at(-1);
+    if (last && (last.reportedAt > match.reportedAt ||
+      (last.reportedAt === match.reportedAt && (!last.inferred || match.inferred)))) return false;
+    const outside = now < train.departureMs || now >= train.arrivalMs;
+    if (outside) {
+      // 이미 지도에서 빠진 지연 열차의 첫 관측은 보고된 구간에서 시작한다.
+      history.length = 0;
+      initial = { ...scheduledClock, offset: match.scheduleOffset };
+    }
+    const adjust = !outside && last && now < last.fallback.start && last.scheduleOffset === match.scheduleOffset
+      ? last.adjust : clockTransition(now, clockAt(now), match.scheduleOffset);
+    const expiry = match.observedAt + LINE_2_POSITION_MAX_AGE_MS;
+    const fallback = clockTransition(expiry, sampleClock(adjust, expiry), 0);
+    history.push({ ...match, appliedAt: now, adjust, fallback });
+    train.departureMs = toWallTime(base.departureMs);
+    train.arrivalMs = toWallTime(base.arrivalMs);
+    return true;
+  }
+  return { base, train, accept, correctionAt };
 }
 
-function transition(start: number, from: number, to: number, length: number): Transition {
-  const offset = wrap(from - to + length / 2, length) - length / 2;
-  return { start, offset, duration: Math.min(60_000, Math.max(14_000, Math.abs(offset) / 0.045)) };
-}
-
-function remaining(transition: Transition, at: number) {
-  const progress = Math.min(1, Math.max(0, (at - transition.start) / transition.duration));
-  return 1 - progress * progress * (3 - 2 * progress);
+interface Line2PositionStatus {
+  newest: number | null;
+  matched: number;
+  inferred: number;
+  total: number;
+  returning: boolean;
 }
 
 export function createLine2Realtime(isLive: () => boolean) {
-  const corrections = new WeakMap<ScheduledTrain, Correction[]>();
-  const wrapped = new WeakMap<ScheduledTrain, ScheduledTrain>();
-  let previousFleet: ScheduledTrain[] | undefined;
-  let liveFleet: ScheduledTrain[] = [];
+  // 날짜별 통계가 시간표의 내부 캐시를 교체해도 현재 영업일의 보정과 추적 대상은 유지한다.
+  type Run = ReturnType<typeof liveRun>;
+  const runs = new Map<ScheduledTrain, Run>();
+  const byNumber = new Map<string, Run[]>();
+  let day = NaN;
+  let since = Infinity, until = -Infinity;
+  let fleet: ScheduledTrain[] = [];
 
-  function correctionAt(train: ScheduledTrain, at: number) {
-    return corrections.get(train)?.findLast(item => item.adjust.start <= at);
+  function loadDay(now: number) {
+    const midnight = getSubwayServiceMidnight(now);
+    if (midnight === day) return;
+    day = midnight;
+    runs.clear();
+    byNumber.clear();
+    for (const base of getScheduledServiceFleet(now)) {
+      const run = liveRun(base);
+      runs.set(run.train, run);
+      const group = byNumber.get(base.number) ?? [];
+      group.push(run);
+      byNumber.set(base.number, group);
+    }
+    since = Infinity;
   }
-
-  function sample(train: ScheduledTrain, time: number, correction = correctionAt(train, time)) {
-    const fallback = correction && time >= correction.fallback.start;
-    const offset = fallback ? 0 : correction?.scheduleOffset ?? 0;
-    const motion = train.getMotion(time + offset);
-    if (!correction) return motion;
-    const easing = fallback ? correction.fallback : correction.adjust;
-    const delta = easing.offset * remaining(easing, time);
-    if (Math.abs(delta) < 1e-6) return motion;
-    return {
-      ...motion,
-      frontDistanceMeters: wrap(motion.frontDistanceMeters + delta, train.sampler.totalDistanceMeters),
-    };
+  function getFleet(time: number) {
+    if (!isLive()) return getScheduledFleet(time);
+    loadDay(time);
+    if (time >= since && time < until) return fleet;
+    fleet = [];
+    since = -Infinity;
+    until = Infinity;
+    for (const { train } of runs.values()) {
+      if (time >= train.departureMs && time < train.arrivalMs) fleet.push(train);
+      for (const boundary of [train.departureMs, train.arrivalMs]) {
+        if (boundary <= time) since = Math.max(since, boundary);
+        else until = Math.min(until, boundary);
+      }
+    }
+    return fleet;
   }
-
-  function wrapTrain(train: ScheduledTrain): ScheduledTrain {
-    const existing = wrapped.get(train);
-    if (existing) return existing;
-    const getMotion = (time: number) => sample(train, time);
-    const result: ScheduledTrain = {
-      ...train,
-      getMotion,
-      getLeadPose(time) {
-        const motion = getMotion(time);
-        return { ...motion, lead: getLine2CarPose(train.sampler, motion.frontDistanceMeters, 0) };
-      },
-      getState(time) {
-        const motion = getMotion(time);
-        return {
-          ...motion,
-          carPoses: Array.from({ length: LINE_2_MAIN_CAR_COUNT }, (_, car) =>
-            getLine2CarPose(train.sampler, motion.frontDistanceMeters, car)),
-        };
-      },
-      getStopEvent(time) {
-        const correction = correctionAt(train, time);
-        if (!correction) return train.getStopEvent(time);
-        const fallback = time >= correction.fallback.start;
-        const easing = fallback ? correction.fallback : correction.adjust;
-        // 보정 중에는 화면 속 열차가 추정 정차역 승강장에 있지 않을 수 있다.
-        if (Math.abs(easing.offset * remaining(easing, time)) >= 1e-6) return null;
-        const shift = fallback ? 0 : correction.scheduleOffset;
-        const event = train.getStopEvent(time + shift);
-        return event && {
-          ...event,
-          arrivalMs: event.arrivalMs === null ? null : event.arrivalMs - shift,
-          departureMs: event.departureMs - shift,
-        };
-      },
-    };
-    wrapped.set(train, result);
-    return result;
-  }
-
   return {
-    getFleet(time: number) {
-      const fleet = getScheduledFleet(time);
-      if (!isLive()) return fleet;
-      if (fleet !== previousFleet) {
-        previousFleet = fleet;
-        liveFleet = fleet.map(wrapTrain);
-      }
-      return liveFleet;
-    },
+    getFleet,
     update(rows: SubwayPosition[], now: number) {
-      const fleet = new Map(getScheduledFleet(now).map(train => [train.number, train]));
-      const matches = new Map<ScheduledTrain, Match>();
+      loadDay(now);
+      const candidates = new Map<Run, Map<string, Match>>();
       for (const row of rows) {
-        const train = fleet.get(row.trainNo);
-        if (!train) continue;
-        const match = matchLine2Position(train, row, now);
-        if (match && match.reportedAt > (matches.get(train)?.reportedAt ?? -Infinity)) matches.set(train, match);
+        const group = byNumber.get(row.trainNo) ?? byNumber.get("2" + row.trainNo.slice(1));
+        if (!group) continue;
+        const matching = group.flatMap(run => {
+          const match = matchLine2Position(run.base, row, now);
+          return match ? [{ run, match }] : [];
+        });
+        if (matching.length !== 1) continue;
+        const { run, match } = matching[0];
+        const sources = candidates.get(run) ?? new Map<string, Match>();
+        if (match.reportedAt > (sources.get(row.trainNo)?.reportedAt ?? -Infinity)) sources.set(row.trainNo, match);
+        candidates.set(run, sources);
       }
-      for (const [train, match] of matches) {
-        const history = corrections.get(train) ?? [];
-        if (match.reportedAt <= (history.at(-1)?.reportedAt ?? -Infinity)) continue;
-        const length = train.sampler.totalDistanceMeters;
-        const adjust = transition(now, sample(train, now).frontDistanceMeters,
-          train.getMotion(now + match.scheduleOffset).frontDistanceMeters, length);
-        const expiry = match.observedAt + LINE_2_POSITION_MAX_AGE_MS;
-        const liveAtExpiry = train.getMotion(expiry + match.scheduleOffset).frontDistanceMeters
-          + adjust.offset * remaining(adjust, expiry);
-        const fallback = transition(expiry, liveAtExpiry, train.getMotion(expiry).frontDistanceMeters, length);
-        const keep = Math.max(0, history.findLastIndex(item => item.adjust.start <= now - TRAIL_HISTORY_MS));
-        corrections.set(train, [...history.slice(keep), { ...match, adjust, fallback }]);
+      let accepted = 0;
+      for (const [run, sources] of candidates) {
+        const number = run.base.number;
+        const match = sources.get(number) ?? (sources.size === 1 ? sources.values().next().value : undefined);
+        if (!match) continue;
+        const prior = run.correctionAt(now);
+        if (match.inferred && prior && now < prior.fallback.start && prior.sourceNumber !== match.sourceNumber) continue;
+        if (run.accept(match, now)) since = Infinity;
+        accepted++;
       }
+      return accepted;
     },
-    newestObservation(time: number) {
-      let newest = -Infinity;
-      for (const train of getScheduledFleet(time)) {
-        const correction = correctionAt(train, time);
-        if (correction && time < correction.fallback.start) newest = Math.max(newest, correction.observedAt);
+    status(time: number): Line2PositionStatus {
+      let newest = -Infinity, matched = 0, inferred = 0, returning = false;
+      const active = getFleet(time);
+      if (isLive()) for (const train of active) {
+        const c = runs.get(train)?.correctionAt(time);
+        if (!c) continue;
+        if (time < c.fallback.start) {
+          newest = Math.max(newest, c.observedAt);
+          matched++;
+          if (c.inferred) inferred++;
+        } else if (time < c.fallback.start + c.fallback.duration && (c.fallback.from.offset || c.fallback.from.drift)) {
+          returning = true;
+        }
       }
-      return Number.isFinite(newest) ? newest : null;
+      return { newest: Number.isFinite(newest) ? newest : null, matched, inferred, total: active.length, returning };
     },
   };
+}
+
+export function line2Freshness(status: Line2PositionStatus, time: number, available: boolean) {
+  if (status.newest === null) return status.returning ? "시간표 복귀 중" : "시간표";
+  const age = Math.max(0, Math.floor((time - status.newest) / 1_000));
+  const elapsed = age < 60 ? `${age}초` : `${Math.floor(age / 60)}분`;
+  return `${available ? "실시간" : "최근 관측"} ${status.matched}/${status.total}${status.inferred ? ` (추정 ${status.inferred})` : ""} · ${elapsed} 전`;
 }
