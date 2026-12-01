@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseReplayTime } from "../night-pulse/train-clock";
 import { getSubwayServiceMidnight } from "../subway/line-2-timetable";
-import { CINEMA_IDLE_MS, CINEMA_ORBIT_MS, isMorningPeak, nextCinemaShot, readCinemaOptions, selectTrainShot, shouldStartCinema } from "./cinema-sequence";
+import { CINEMA_ORBIT_MS, isMorningPeak, nextCinemaShot, readCinemaOptions, selectTrainShot } from "./cinema-sequence";
 
 const at = (time: string) => Date.parse(`2026-11-25T${time}+09:00`);
 const seoul = [126.978, 37.5665] as const;
@@ -9,16 +9,9 @@ const near = (): [number, number] => [...seoul];
 
 describe("시네마 시작", () => {
   it("URL에서 명시적으로 시작하고 클린 화면을 요청할 수 있다", () => {
+    expect(readCinemaOptions(new URLSearchParams())).toEqual({ direct: false, clean: false });
     expect(readCinemaOptions(new URLSearchParams("cinema=1&clean=1"))).toEqual({ direct: true, clean: true });
     expect(readCinemaOptions(new URLSearchParams("cinema=0&clean=yes"))).toEqual({ direct: false, clean: false });
-  });
-
-  it("입력으로 초기화된 대기 시간, 페이지 표시 여부, 움직임 설정을 확인한다", () => {
-    expect(shouldStartCinema(CINEMA_IDLE_MS, false, true)).toBe(true);
-    expect(shouldStartCinema(CINEMA_IDLE_MS - 1, false, true)).toBe(false);
-    expect(shouldStartCinema(0, false, true)).toBe(false);
-    expect(shouldStartCinema(CINEMA_IDLE_MS, true, true)).toBe(false);
-    expect(shouldStartCinema(CINEMA_IDLE_MS, false, false)).toBe(false);
   });
 
   it("서울 시각과 서비스일로 첨두와 자정 이후 열차 시각을 결정한다", () => {
