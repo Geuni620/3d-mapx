@@ -15,7 +15,7 @@ import "./travel-time.css";
 
 const STATION_PICK_RADIUS_PX = 18;
 
-export default function TravelTimeMode({ theme, onClose }: { theme: MapTheme; onClose: () => void }) {
+export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme: MapTheme; settingsOpen: boolean; onClose: () => void }) {
   const { current: mapRef } = useMap();
   const [initial] = useState(() => readTravelUrl(location.search));
   const [year, setYear] = useState<TravelYear>(initial.year ?? TRAVEL_YEARS[0]);
@@ -53,7 +53,7 @@ export default function TravelTimeMode({ theme, onClose }: { theme: MapTheme; on
   useEffect(() => { networkRef.current = current.network; }, [current.network]);
   useEffect(() => {
     const map = mapRef?.getMap();
-    if (!map) return;
+    if (!map || settingsOpen) return;
     const onClick = (event: MapLayerMouseEvent) => {
       if ((event.originalEvent.target as HTMLElement | null)?.closest?.(".travel-panel")) return;
       let picked: string | null = null;
@@ -74,7 +74,7 @@ export default function TravelTimeMode({ theme, onClose }: { theme: MapTheme; on
     return () => {
       map.off("click", onClick);
     };
-  }, [mapRef]);
+  }, [mapRef, settingsOpen]);
 
   // 세 연도의 경로를 같은 범위에서 비교하고, 패널이 차지하는 실제 공간을 비운다.
   useEffect(() => {
@@ -95,6 +95,7 @@ export default function TravelTimeMode({ theme, onClose }: { theme: MapTheme; on
     const panel = container.querySelector<HTMLElement>(".travel-panel");
     let lastLayout = "";
     const fit = () => {
+      if (!panel?.getClientRects().length) return;
       const mobile = container.clientWidth <= 640;
       const bottom = mobile ? (panel?.offsetHeight ?? 0) + 22 : 48;
       const right = mobile ? 30 : (panel?.offsetWidth ?? 0) + 40;

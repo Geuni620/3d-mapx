@@ -155,7 +155,7 @@ function YearSegments({ year, onYear, results }: {
         return (
           <button key={value} type="button" role="radio" aria-checked={year === value} onClick={() => onYear(value)}>
             <span>{value}</span>
-            {result?.route && <small>{minutesText(result.route.totalSeconds)}분</small>}
+            {results?.some(item => item.route) && <small>{result?.route ? `${minutesText(result.route.totalSeconds)}분` : "경로 없음"}</small>}
           </button>
         );
       })}
@@ -173,38 +173,37 @@ function LegList({ route, network }: { route: TravelRoute; network: TravelNetwor
       {route.legs.map((leg, index) => {
         if (leg.kind === "walk") return (
           <li key={index} className="travel-leg" data-kind="walk">
-            <span className="travel-leg-chip" aria-hidden="true">도보</span>
+            <span className="travel-leg-chip">도보</span>
             <div>
               <b>{leg.role === "access" ? `${leg.name}역까지` : leg.role === "egress" ? `${leg.name}역에서` : "목적지까지 걷기"}</b>
               <small>직선 {Math.round(leg.meters)}m</small>
             </div>
-            <span className="travel-leg-time">{minutesText(leg.seconds)}분 <StatusBadge status="가정값" /></span>
+            <span className="travel-leg-time">{minutesText(leg.seconds)}분</span>
           </li>
         );
         if (leg.kind === "transfer") return (
           <li key={index} className="travel-leg" data-kind="transfer">
-            <span className="travel-leg-chip" aria-hidden="true">환승</span>
+            <span className="travel-leg-chip">환승</span>
             <div>
               <b>{leg.at} 환승</b>
               {!assumedTransfer(leg.rule) && <small>{TRANSFER_RULE_LABELS[leg.rule]}</small>}
             </div>
-            <span className="travel-leg-time">{minutesText(leg.seconds)}분 {assumedTransfer(leg.rule) && <StatusBadge status="가정값" />}</span>
+            <span className="travel-leg-time">{minutesText(leg.seconds)}분</span>
           </li>
         );
         const service = network.services.get(leg.service)!;
         return (
           <li key={index} className="travel-leg" data-kind="ride" style={{ "--leg-color": service.color } as CSSProperties}>
-            <span className="travel-leg-chip" aria-hidden="true">{service.future || service.regional ? service.label : service.id}</span>
+            <span className="travel-leg-chip">{service.label}</span>
             <div>
               <b>{platformName(network, leg.fromPlatform)} → {platformName(network, leg.toPlatform)}</b>
               <small>
-                {service.label} · {leg.stops}구간 · 대기 {minutesText(leg.waitSeconds)}분
-                {leg.assumedWait && <> <StatusBadge status="가정값" /></>}
+                {leg.stops}개 구간 · 대기 {minutesText(leg.waitSeconds)}분
                 {service.future && " · 장래선"}
                 {leg.approxMeters > 0 && ` · 개략선형 ${(leg.approxMeters / 1000).toFixed(1)}km`}
               </small>
             </div>
-            <span className="travel-leg-time">{minutesText(leg.seconds)}분 {leg.assumedRide && <StatusBadge status="가정값" />}</span>
+            <span className="travel-leg-time">탑승 {minutesText(leg.seconds)}분</span>
           </li>
         );
       })}
@@ -291,22 +290,28 @@ export function TravelTimePanel({
       </header>
 
       <div className="travel-summary">
-        <div className="travel-od" data-picking={picking ?? undefined}>
+        {origin && destination ? <div className="travel-journey">
+          <h3><span>{endpointLabel(origin, labelNetwork)}</span><span aria-hidden="true">→</span><span>{endpointLabel(destination, labelNetwork)}</span></h3>
+          <div>
+            <button type="button" onClick={onSwap} aria-label="출발·도착 바꾸기">⇄</button>
+            <button type="button" onClick={onReset}>다시 선택</button>
+          </div>
+        </div> : <div className="travel-od" data-picking={picking ?? undefined}>
           <p data-role="origin"><span aria-hidden="true" />
             <b>{endpointLabel(origin, labelNetwork) ?? "지도에서 출발지를 누르세요"}</b></p>
           <p data-role="destination"><span aria-hidden="true" />
             <b>{endpointLabel(destination, labelNetwork) ?? (origin ? "도착지를 누르세요" : "도착")}</b></p>
           <div className="travel-od-actions">
             <button type="button" onClick={onSwap} disabled={!origin || !destination} aria-label="출발·도착 바꾸기">⇅</button>
-            <button type="button" onClick={onReset} disabled={!origin}>출발 다시 고르기</button>
+            <button type="button" onClick={onReset} disabled={!origin}>다시 선택</button>
           </div>
-        </div>
+        </div>}
         {route ? (
           <div className="travel-total" aria-live="polite">
             <strong><AnimatedMinutes seconds={total} /><span>분</span></strong>
-            {usesAssumption && <StatusBadge status="가정값" />}
+
             <div>
-              <b>{year}{year === 2026 ? " 현재" : ""}</b>
+              <b>{year}년 예상{usesAssumption && " · 가정값 포함"}</b>
               <small>{year === 2026 ? "기준망" : `2026 대비 ${baseline.route ? deltaText(total - baseline.route.totalSeconds) : "비교 불가"}`}</small>
             </div>
           </div>
@@ -332,17 +337,6 @@ export function TravelTimePanel({
         ))}
       </div>
       <div className="travel-panel-body" id="travel-view-route" role="tabpanel" aria-labelledby="travel-tab-route" hidden={tab !== "route"}>
-        <details className="travel-examples" open={!origin && !destination}>
-          <summary>예시 구간</summary>
-          <div className="travel-presets" aria-label="예시 구간">
-            {TRAVEL_PRESETS.map(preset => (
-              <button key={preset.id} type="button"
-                aria-pressed={origin?.kind === "station" && destination?.kind === "station" && origin.complex === preset.origin && destination.complex === preset.destination}
-                onClick={() => onPreset(preset.origin, preset.destination)}>{preset.label}</button>
-            ))}
-          </div>
-        </details>
-
         {route && <>
           <LegList route={route} network={network} />
           <details className="travel-breakdown">
@@ -362,6 +356,16 @@ export function TravelTimePanel({
             </ul>
           </details>
         </>}
+        <details className="travel-examples" open={!origin && !destination}>
+          <summary>예시 구간</summary>
+          <div className="travel-presets" aria-label="예시 구간">
+            {TRAVEL_PRESETS.map(preset => (
+              <button key={preset.id} type="button"
+                aria-pressed={origin?.kind === "station" && destination?.kind === "station" && origin.complex === preset.origin && destination.complex === preset.destination}
+                onClick={() => onPreset(preset.origin, preset.destination)}>{preset.label}</button>
+            ))}
+          </div>
+        </details>
       </div>
       <div className="travel-panel-body travel-basis" id="travel-view-basis" role="tabpanel" aria-labelledby="travel-tab-basis" hidden={tab !== "basis"}>
         {tab === "basis" && <TravelBasis network={network} route={route}
@@ -391,6 +395,17 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
   ];
 
   return <>
+    {route && <ul className="travel-assumptions">
+      {route.legs.flatMap((leg, i) => {
+        let note: string | undefined;
+        if (leg.kind === "ride" && (leg.assumedRide || leg.assumedWait)) {
+          const parts = [leg.assumedRide && "승차 시간", leg.assumedWait && "대기 시간"].filter(Boolean).join("·");
+          note = `${network.services.get(leg.service)!.label} ${parts}`;
+        } else if (leg.kind === "walk") note = `${leg.name} 도보 시간`;
+        else if (leg.kind === "transfer" && assumedTransfer(leg.rule)) note = `${leg.at} 환승 시간`;
+        return note ? [<li key={i}>{note} · 가정값</li>] : [];
+      })}
+    </ul>}
     <p>승차·대기·환승·도보를 합친 예상 시간입니다. 평균 대기는 배차 간격의 절반으로 계산합니다.</p>
     <label className="travel-reference-toggle">
       <input type="checkbox" checked={showReference} onChange={event => onShowReference(event.target.checked)} />
