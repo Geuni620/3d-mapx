@@ -10,12 +10,15 @@ const sampler = createSubwayRouteSampler([
 const viewport = { width: 400, height: 300 };
 
 describe("지도 2D 열차 아이콘", () => {
-  it("전경에서는 표시 기호만 작아지고 호버 여유는 유지된다", () => {
+  it("전경의 작은 열차는 가까이 가리킬 때 강조하고 클릭에는 여유를 둔다", () => {
     const project = ([lng]: [number, number]) => ({ x: 100 + (lng - 126.97) * 10_000, y: 120 });
     const wide = sampleOverviewTrainIcon(sampler, 400, 10, project, { width: 800, height: 500 }, 11)!;
     expect(wide.bodyLength).toBe(10);
     expect(wide.bodyWidth).toBeCloseTo(3.6);
-    expect(trainHitScore({ x: wide.front.x, y: wide.front.y + 14 }, wide, false)).toBeLessThan(Infinity);
+    const beside = { x: wide.front.x, y: wide.front.y + 14 };
+    expect(trainHitScore(beside, wide, false, "select")).toBeLessThan(Infinity);
+    expect(trainHitScore(beside, wide, false, "hover")).toBe(Infinity);
+    expect(trainHitScore(wide.front, wide, false, "hover")).toBe(0);
   });
   it("줌과 호선에 상관없이 10량 편성은 같은 크기다", () => {
     const fromProjection = (count: number, scale: number) => sampleOverviewTrainIcon(

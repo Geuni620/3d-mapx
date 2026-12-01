@@ -8,7 +8,6 @@ import { calculateCoordinateDistanceMeters, type SubwayRouteSampler } from "../s
 import { getActiveSubwayTrips, getSubwayServiceSecond, sampleSubwayTrip } from "../subway/subway-timetable";
 import { LINE_2_MAIN_CAR_COUNT } from "../subway/subway-train-model";
 
-export const CINEMA_IDLE_MS = 20_000;
 export const CINEMA_ORBIT_MS = 24_000;
 const SIDE_MS = 9_000;
 
@@ -32,10 +31,6 @@ export type CinemaShot =
 
 export function readCinemaOptions(search: URLSearchParams) {
   return { direct: search.get("cinema") === "1", clean: search.get("clean") === "1" };
-}
-
-export function shouldStartCinema(idleMs: number, reducedMotion: boolean, visible: boolean) {
-  return idleMs >= CINEMA_IDLE_MS && !reducedMotion && visible;
 }
 
 export function isMorningPeak(at: number) {

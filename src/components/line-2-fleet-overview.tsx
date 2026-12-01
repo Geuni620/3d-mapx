@@ -2,6 +2,7 @@ import { useTrainClockStore } from "../features/night-pulse/train-clock";
 import { useEffect, useRef } from "react";
 import { useMap } from "react-map-gl/maplibre";
 import { createSubwayScreenProjector } from "../features/subway/subway-screen-projection";
+import { startSubwayOverlayFrames } from "../features/subway/subway-overlay-frames";
 import type { ScheduledTrain } from "../features/subway/line-2-timetable";
 import {
   drawOverviewTrainIcon, sampleOverviewTrainIcon,
@@ -62,7 +63,6 @@ export function Line2FleetOverview({ trains, selectedId, renderedTrains }: Props
     const context = canvas?.getContext("2d");
     if (!map || !canvas || !context) return;
 
-    let frame = 0;
     let viewport: Viewport = { width: 0, height: 0 };
     const lastDwell = new WeakMap<ScheduledTrain, number>();
     const project = createSubwayScreenProjector(map);
@@ -109,26 +109,21 @@ export function Line2FleetOverview({ trains, selectedId, renderedTrains }: Props
       canvas.width = Math.round(viewport.width * ratio);
       canvas.height = Math.round(viewport.height * ratio);
       context.setTransform(ratio, 0, 0, ratio, 0, 0);
-      draw();
-    };
-    const animate = () => {
-      if (clock.getSnapshot().playing || map.getZoom() >= DETAIL_START) draw();
-      frame = requestAnimationFrame(animate);
     };
     resize();
     repaint.current = draw;
     map.on("resize", resize);
-    map.on("move", draw);
+    const stopFrames = startSubwayOverlayFrames(map, viewChanged => {
+      if (viewChanged || clock.getSnapshot().playing || map.getZoom() >= DETAIL_START) draw();
+    });
     const unsubscribe = clock.subscribe(() => {
       if (!clock.getSnapshot().playing) draw();
     });
-    frame = requestAnimationFrame(animate);
     return () => {
       repaint.current = null;
-      cancelAnimationFrame(frame);
+      stopFrames();
       unsubscribe();
       map.off("resize", resize);
-      map.off("move", draw);
     };
   }, [mapRef, clock, renderedTrains]);
 

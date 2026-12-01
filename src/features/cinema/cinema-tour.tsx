@@ -2,7 +2,7 @@ import { useEffect, useRef, type RefObject } from "react";
 import { useMap } from "react-map-gl/maplibre";
 import { useTrainClockStore } from "../night-pulse/train-clock";
 import { blendCinemaView, getCinemaView, readCinemaView } from "./cinema-camera";
-import { CINEMA_IDLE_MS, nextCinemaShot, shouldStartCinema, type CinemaShot } from "./cinema-sequence";
+import { nextCinemaShot, type CinemaShot } from "./cinema-sequence";
 import "./cinema-tour.css";
 
 const activityEvents = ["pointermove", "pointerdown", "touchstart", "wheel", "keydown", "click"] as const;
@@ -30,12 +30,10 @@ export function CinemaTour({ direct, shot, onShot, blocked, trainInput }: {
       directRequest.current = false;
       return;
     }
-    if (!map) return;
+    if (!map || !directRequest.current) return;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     let ready = Boolean(map.isStyleLoaded());
     const input = trainInput.current;
-    let lastInput = performance.now();
-    let idleTimer = 0;
     let frame = 0;
     let running: CinemaShot | null = null;
     let startedAt = 0;
@@ -72,9 +70,8 @@ export function CinemaTour({ direct, shot, onShot, blocked, trainInput }: {
     }
 
     function start() {
-      if (!ready || !map || running || document.hidden) return;
+      if (!directRequest.current || !ready || !map || running || document.hidden) return;
       directRequest.current = false;
-      clearTimeout(idleTimer);
       restore();
       saved = readCinemaView(map);
       savedPadding = map.getPadding();
@@ -106,17 +103,8 @@ export function CinemaTour({ direct, shot, onShot, blocked, trainInput }: {
       if (!keepView) restore();
     }
 
-    function schedule() {
-      clearTimeout(idleTimer);
-      if (!ready || document.hidden || running || reduced.matches || map?.getContainer().parentElement?.querySelector(":popover-open")) return;
-      const idle = performance.now() - lastInput;
-      if (shouldStartCinema(idle, reduced.matches, !document.hidden)) start();
-      else idleTimer = window.setTimeout(schedule, CINEMA_IDLE_MS - idle);
-    }
-
     function activity(event: Event) {
       directRequest.current = false;
-      lastInput = performance.now();
       // 투어 화면의 열차는 원래 카메라로 돌아가기 전에 클릭 대상을 판정한다.
       let overTrain = false;
       if (saved && event.target === map?.getCanvas() && event.type !== "wheel") {
@@ -128,38 +116,25 @@ export function CinemaTour({ direct, shot, onShot, blocked, trainInput }: {
         }
       }
       stop(overTrain);
-      schedule();
     }
 
     function motionPreference() {
       if (reduced.matches) stop();
-      lastInput = performance.now();
-      schedule();
-    }
-
-    function controlToggled(event: Event) {
-      if (!(event.target instanceof HTMLElement) || !event.target.matches(".subway-map [popover]")) return;
-      lastInput = performance.now();
-      schedule();
     }
 
     function visibility() {
-      lastInput = performance.now();
       if (document.hidden) stop();
-      if (directRequest.current) start();
-      schedule();
+      else start();
     }
 
     function loaded() {
       ready = true;
-      if (directRequest.current) start();
-      schedule();
+      start();
     }
 
     input.restoreBeforeFocus = restore;
     for (const event of activityEvents) window.addEventListener(event, activity, true);
     document.addEventListener("visibilitychange", visibility);
-    document.addEventListener("toggle", controlToggled, true);
     reduced.addEventListener("change", motionPreference);
     map.once("load", loaded);
     map.once("idle", loaded);
@@ -167,14 +142,12 @@ export function CinemaTour({ direct, shot, onShot, blocked, trainInput }: {
     const initialize = requestAnimationFrame(() => { if (ready) loaded(); });
     return () => {
       cancelAnimationFrame(initialize);
-      clearTimeout(idleTimer);
       stop();
       delete input.restoreBeforeFocus;
       map.off("load", loaded);
       map.off("idle", loaded);
       for (const event of activityEvents) window.removeEventListener(event, activity, true);
       document.removeEventListener("visibilitychange", visibility);
-      document.removeEventListener("toggle", controlToggled, true);
       reduced.removeEventListener("change", motionPreference);
     };
   }, [mapRef, blocked, clock, onShot, trainInput]);

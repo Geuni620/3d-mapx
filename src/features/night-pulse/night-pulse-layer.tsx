@@ -16,6 +16,7 @@ import { getActiveSubwayTrips, getSubwayServiceSecond, sampleSubwayTrip, type Ti
 import { LINE_2_MAIN_CAR_COUNT } from "../subway/subway-train-model";
 import { createPulseSegmentClipper, type PulseClipPoint } from "./clip-pulse-segment";
 import { useTrainClock } from "./train-clock";
+import { startSubwayOverlayFrames } from "../subway/subway-overlay-frames";
 
 const TRAIL_SECONDS = 150;
 const TRAIL_STEP = 4;
@@ -111,8 +112,6 @@ export function NightPulseLayer({ lines, stations, routes, showRoutes, showStati
     let viewport = { width: 0, height: 0 };
     let matrix: ArrayLike<number>;
     let clipSegment: ReturnType<typeof createPulseSegmentClipper>;
-    let frame = 0;
-    let dirty = true;
     let trailDirty = true;
     let lastEpoch = -1;
     let lastSecond = -1;
@@ -350,12 +349,10 @@ export function NightPulseLayer({ lines, stations, routes, showRoutes, showStati
         ctx.canvas.height = Math.round(viewport.height * ratio);
         ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       }
-      dirty = true;
     };
-    const move = () => { dirty = true; };
-    const draw = (realTime: number) => {
-      frame = requestAnimationFrame(draw);
-      if (document.hidden || (reduced.matches && !dirty && realTime - lastPaint < 160)) return;
+    const draw = (viewChanged: boolean) => {
+      const realTime = performance.now();
+      if (!viewChanged && (document.hidden || (reduced.matches && realTime - lastPaint < 160))) return;
       lastPaint = realTime;
       const time = now();
       const zoom = map.getZoom();
@@ -367,12 +364,11 @@ export function NightPulseLayer({ lines, stations, routes, showRoutes, showStati
         trails.canvas.style.opacity = String(showTrains ? 1 - .35 * detail : 0);
         trains.canvas.style.opacity = String(showTrains ? 1 - .25 * detail : 0);
       }
-      if (dirty) {
+      if (viewChanged) {
         matrix = map.transform.getProjectionDataForCustomLayer(false).mainMatrix;
         clipSegment = createPulseSegmentClipper(viewport.width, viewport.height);
         drawRoutes(zoom);
         trailDirty = true;
-        dirty = false;
       }
       if (!showTrains) return;
       const seconds = getSubwayServiceSecond(time);
@@ -475,12 +471,10 @@ export function NightPulseLayer({ lines, stations, routes, showRoutes, showStati
 
     resize();
     map.on("resize", resize);
-    map.on("move", move);
-    frame = requestAnimationFrame(draw);
+    const stopFrames = startSubwayOverlayFrames(map, draw);
     return () => {
-      cancelAnimationFrame(frame);
+      stopFrames();
       map.off("resize", resize);
-      map.off("move", move);
       onStationRegions([]);
     };
   }, [mapRef, now, lines, stations, routes, showRoutes, showStations, showTrains, onStationRegions, renderedTrains]);

@@ -55,7 +55,7 @@ function distanceToSegment(point: Pixel, start: Pixel, end: Pixel) {
 }
 
 // 화면 픽셀 기준으로 차체 양 끝과 연결부까지 잡는다. 경계에서는 기존 편성에 작은 여유를 준다.
-export function trainHitScore(point: Pixel, icon: OverviewTrainIcon, retained: boolean) {
+export function trainHitScore(point: Pixel, icon: OverviewTrainIcon, retained: boolean, intent: "hover" | "select" = "select") {
   let distance = Infinity;
   let previousRear: Pixel | undefined;
   for (const { front, rear } of trainIconSegments(icon)) {
@@ -63,8 +63,8 @@ export function trainHitScore(point: Pixel, icon: OverviewTrainIcon, retained: b
     if (previousRear) distance = Math.min(distance, distanceToSegment(point, previousRear, front));
     previousRear = rear;
   }
-  const radius = Math.max(14, icon.bodyWidth / 2 + 8);
-  if (distance > radius + (retained ? 4 : 0)) return Infinity;
+  const radius = intent === "hover" ? icon.bodyWidth / 2 + 2 : Math.max(14, icon.bodyWidth / 2 + 8);
+  if (distance > radius + (retained ? (intent === "hover" ? 1 : 4) : 0)) return Infinity;
   return distance - (retained ? 2 : 0);
 }
 
