@@ -33,6 +33,8 @@ interface HoveredTrain {
   focus: () => void;
 }
 
+const HOVER_DWELL_MS = 180;
+
 export function SubwayTrainHover({ cinemaInput, selectedLines, onLine2Focus, pulse }: {
   pulse: boolean;
   cinemaInput: RefObject<CinemaTrainInput>;
@@ -50,14 +52,14 @@ export function SubwayTrainHover({ cinemaInput, selectedLines, onLine2Focus, pul
     const canvas = map.getCanvas();
     const reduced = matchMedia("(prefers-reduced-motion: reduce)");
     let pointer: Pixel | undefined;
-    let hoveredTrain: HoveredTrain["train"] | undefined;
-    let frame = 0;
+    let hovered: HoveredTrain | null = null;
+    let hoverTimer = 0;
     let lastSecond = -1;
     let otherTrips: ReturnType<typeof getActiveSubwayTrips> = [];
     let line2Trains: ReturnType<typeof getScheduledFleet> = [];
     const project = createSubwayScreenProjector(map);
 
-    const pick = (pointer: Pixel): HoveredTrain | null => {
+    const pick = (pointer: Pixel, intent: "hover" | "select"): HoveredTrain | null => {
       const timestamp = clock.now();
       const second = Math.floor(timestamp / 1000);
       if (lastSecond !== second) {
@@ -67,10 +69,6 @@ export function SubwayTrainHover({ cinemaInput, selectedLines, onLine2Focus, pul
       }
       const zoom = map.getZoom();
       const viewport = { width: canvas.clientWidth, height: canvas.clientHeight };
-      const tooltip = {
-        x: Math.max(8, Math.min(pointer.x + 14, viewport.width - 232)),
-        y: pointer.y + 110 < viewport.height ? pointer.y + 14 : Math.max(8, pointer.y - 104),
-      };
       let closest: HoveredTrain | null = null;
       let bestScore = Infinity;
       const consider = (
@@ -78,8 +76,18 @@ export function SubwayTrainHover({ cinemaInput, selectedLines, onLine2Focus, pul
         journey: () => Pick<HoveredTrain, "origin" | "destination" | "headsign" | "section" | "line1Trip" | "focus">,
       ) => {
         if (!icon) return;
-        const score = trainHitScore(pointer, icon, train === hoveredTrain);
+        const score = trainHitScore(pointer, icon, train === hovered?.train, intent);
         if (score >= bestScore) return;
+        // 긴 편성은 가리킨 차량에, 전경의 점은 열차 선두에 말풍선을 붙인다.
+        let anchor = icon.front;
+        for (const car of icon.cars ?? []) {
+          if (Math.hypot(car.front.x - pointer.x, car.front.y - pointer.y) <
+              Math.hypot(anchor.x - pointer.x, anchor.y - pointer.y)) anchor = car.front;
+        }
+        const tooltip = {
+          x: Math.max(8, Math.min(anchor.x + 14, viewport.width - 232)),
+          y: anchor.y + 110 < viewport.height ? anchor.y + 14 : Math.max(8, anchor.y - 104),
+        };
         closest = { ...journey(), train, line, icon, tooltip };
         bestScore = score;
       };
@@ -125,32 +133,35 @@ export function SubwayTrainHover({ cinemaInput, selectedLines, onLine2Focus, pul
       }
       return closest;
     };
-    const update = () => {
+    const refreshHover = () => {
       if (!pointer || map.isMoving()) return;
-      const closest = pick(pointer);
-      hoveredTrain = closest?.train;
-      canvas.toggleAttribute("data-train-hover", Boolean(closest));
-      setHover(closest);
-      return closest;
+      hovered = pick(pointer, "hover");
+      canvas.toggleAttribute("data-train-hover", Boolean(hovered));
+      setHover(hovered);
+      hoverTimer = window.setTimeout(refreshHover, 120);
     };
-    const move = (event: MapMouseEvent) => {
-      pointer = event.point;
-      if (frame) return;
-      frame = requestAnimationFrame(() => {
-        frame = 0;
-        update();
-      });
-    };
-    const cameraMove = () => {
-      hoveredTrain = undefined;
+    const leave = () => {
+      window.clearTimeout(hoverTimer);
+      pointer = undefined;
+      if (!hovered) return;
+      hovered = null;
       canvas.removeAttribute("data-train-hover");
       setHover(null);
     };
-    const leave = () => { pointer = undefined; cameraMove(); };
+    const move = (event: MapMouseEvent) => {
+      if (map.isMoving() || event.originalEvent.buttons) { leave(); return; }
+      if (hovered && Number.isFinite(trainHitScore(event.point, hovered.icon, true, "hover"))) {
+        pointer = event.point;
+        return;
+      }
+      leave();
+      pointer = event.point;
+      hoverTimer = window.setTimeout(refreshHover, HOVER_DWELL_MS);
+    };
     const click = (event: MapMouseEvent) => {
       if (event.defaultPrevented) { setSelectedTrip(null); return; }
-      pointer = event.point;
-      const train = update();
+      const train = map.isMoving() ? null : pick(event.point, "select");
+      leave();
       setSelectedTrip(train?.line1Trip ?? null);
       if (train) {
         event.preventDefault();
@@ -163,22 +174,23 @@ export function SubwayTrainHover({ cinemaInput, selectedLines, onLine2Focus, pul
     };
 
     const input = cinemaInput.current;
-    input.hasTrainAt = point => Boolean(pick(point));
+    input.hasTrainAt = point => Boolean(pick(point, "select"));
     map.on("mousemove", move);
     map.on("mouseout", leave);
     map.on("click", click);
-    map.on("movestart", cameraMove);
-    map.on("moveend", update);
-    const timer = window.setInterval(update, 120);
+    map.on("movestart", leave);
+    canvas.addEventListener("pointerleave", leave);
+    canvas.addEventListener("pointerdown", leave);
+    window.addEventListener("blur", leave);
     return () => {
       delete input.hasTrainAt;
-      cancelAnimationFrame(frame);
-      window.clearInterval(timer);
       map.off("mousemove", move);
       map.off("mouseout", leave);
       map.off("click", click);
-      map.off("movestart", cameraMove);
-      map.off("moveend", update);
+      map.off("movestart", leave);
+      canvas.removeEventListener("pointerleave", leave);
+      canvas.removeEventListener("pointerdown", leave);
+      window.removeEventListener("blur", leave);
       leave();
     };
   }, [mapRef, onLine2Focus, selectedLines, clock, cinemaInput, pulse]);
