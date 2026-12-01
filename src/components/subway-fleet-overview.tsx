@@ -16,6 +16,7 @@ import { getScheduledFleet } from "../features/subway/line-2-timetable";
 import { createSubwayRollingStock } from "../features/subway/subway-rolling-stock";
 import { drawOverviewTrainIcon, sampleOverviewTrainIcon, type Viewport } from "../features/subway/subway-overview-icon";
 import { createSubwayScreenProjector } from "../features/subway/subway-screen-projection";
+import { startSubwayOverlayFrames } from "../features/subway/subway-overlay-frames";
 import { SubwayTrainHover } from "./subway-train-hover";
 
 export default function SubwayFleetOverview({ cinemaInput, selectedLines, onLine2Focus, pulse, renderedTrains }: {
@@ -72,7 +73,6 @@ export default function SubwayFleetOverview({ cinemaInput, selectedLines, onLine
     const context = canvas?.getContext("2d");
     if (pulse || !map || !canvas || !context) return;
 
-    let frame = 0;
     let viewport: Viewport = { width: 0, height: 0 };
     const project = createSubwayScreenProjector(map);
     let lastSecond = -1;
@@ -113,13 +113,12 @@ export default function SubwayFleetOverview({ cinemaInput, selectedLines, onLine
           color: SUBWAY_LINE_COLORS[pose.line], dwelling: pose.dwelling, opacity: alpha,
         });
       }
-      frame = requestAnimationFrame(draw);
     };
     resize();
-    frame = requestAnimationFrame(draw);
     map.on("resize", resize);
+    const stopFrames = startSubwayOverlayFrames(map, draw);
     return () => {
-      cancelAnimationFrame(frame);
+      stopFrames();
       map.off("resize", resize);
     };
   }, [mapRef, now, pulse, renderedTrains]);
