@@ -2,7 +2,7 @@ import { MercatorCoordinate, type CustomLayerInterface, type CustomRenderMethodI
 import { DoubleSide, Matrix4, Mesh, MeshBasicMaterial, Raycaster, Vector3, type Scene } from "three";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { visibleViaductSpans, type ViaductSection, type ViaductSpan } from "./line-2-viaduct";
-import { attachLine2Viaduct } from "./line-2-viaduct-layer";
+import { attachLine2Viaduct } from "./line-2-viaduct-renderer";
 import { createViaductGeometry, viaductOrigin } from "./line-2-viaduct-mesh";
 import { getLine2CarPose, getScheduledFleet } from "./line-2-timetable";
 import type { SubwayCoordinate } from "./osm-subway-network";

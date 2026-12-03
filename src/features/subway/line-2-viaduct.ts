@@ -1,4 +1,5 @@
 import { elevatedTracksFor } from "./elevated-platform-tracks";
+import { TRACK_BED_DEPTH } from "./station-rail-surface";
 import { SEOUL_SUBWAY_OSM_NETWORK, type SubwayCoordinate } from "./osm-subway-network";
 import { createElevatedSubwayRoute } from "./subway-elevation";
 import { stationMapLevel } from "./station-map-level";
@@ -87,7 +88,7 @@ function linkSections(from: string, to: string, inner: Loop, outer: Loop) {
   for (let i = 0; i <= count; i++) {
     if (i === 0 || i === count) {
       const atStart = i === 0;
-      sections.push({ edge: atStart ? start : end, top: stationMapLevel(atStart ? from : to).rail - .015, joint: true, pier: false });
+      sections.push({ edge: atStart ? start : end, top: stationMapLevel(atStart ? from : to).rail - TRACK_BED_DEPTH, joint: true, pier: false });
       continue;
     }
     const innerDistance = i0 + (i1 - i0) * i / count, outerDistance = o0 + (o1 - o0) * i / count;
