@@ -22,12 +22,17 @@ describe("서울교통공사 2026-09-01 본선 운행시각표", () => {
     expect(train.direction).toBe("inner-loop");
     expect(train.origin).toBe("홍대입구");
     expect(train.destination).toBe("성수");
+    const originBerth = train.getMotion(start).platformBerth;
+    expect(originBerth).toMatchObject({ source: "representative", fits: true });
+    expect(originBerth!.rearClearanceMeters).toBeGreaterThan(0);
     const arrival = start + 120_000;
     const motion = train.getMotion(arrival);
     const officialStation = SEOUL_SUBWAY_OSM_NETWORK.serviceRoutes
       .find((r) => r.direction === "inner-loop")!
       .stops.find((s) => s.name.split("(")[0] === "신촌")!;
-    expect(motion.frontDistanceMeters).toBe(officialStation.distanceMeters);
+    expect(motion.platformBerth).toMatchObject({ source: "representative", fits: true });
+    expect(motion.frontDistanceMeters).toBe(motion.platformBerth!.leadCenter);
+    expect(motion.frontDistanceMeters).toBeGreaterThan(officialStation.distanceMeters);
     expect(motion.speedMetersPerSecond).toBe(0);
     expect(motion.motion).toBe("dwelling");
     expect(train.getMotion(arrival - 10).frontDistanceMeters).toBeCloseTo(
@@ -73,7 +78,10 @@ describe("서울교통공사 2026-09-01 본선 운행시각표", () => {
     const station = SEOUL_SUBWAY_OSM_NETWORK.serviceRoutes
       .find((r) => r.direction === "outer-loop")!
       .stops.find((s) => s.name === "종합운동장")!;
-    expect(train.getMotion(start + 90_000).frontDistanceMeters).toBe(station.distanceMeters);
+    // 직선인 이곳에서는 본선 연결기 앞단이 선두차 피벗보다 9.765m 앞선다.
+    const stopped=train.getMotion(start+90_000);
+    expect(stopped.frontDistanceMeters + 9.765).toBeCloseTo(31380.60, 2);
+    expect(Math.abs(stopped.frontDistanceMeters-station.distanceMeters)).toBeLessThan(1);
     const arrival = kst("2026-11-20T05:47:00");
     expect(train.arrivalMs).toBe(arrival);
     expect(getScheduledFleet(arrival - 1).includes(train)).toBe(true);

@@ -1,6 +1,7 @@
 import timetableJson from "./data/line-2-timetable.json?raw";
 import { SEOUL_SUBWAY_OSM_NETWORK } from "./osm-subway-network";
 import { createElevatedSubwayRoute } from "./subway-elevation";
+import { trackRanges } from "./track-position";
 import {
   createScheduledLeg,
   type SubwayTrainCarPose,
@@ -12,11 +13,11 @@ import {
   type SubwayRouteSampler,
 } from "./subway-route-sampler";
 import {
-  SUBWAY_TRAIN_CAR_LENGTH_METERS,
   SUBWAY_TRAIN_BOGIE_OFFSET_METERS,
   SUBWAY_TRAIN_CAR_SPACING_METERS,
 } from "./subway-train-dimensions";
 import { LINE_2_MAIN_CAR_COUNT } from "./subway-train-model";
+import { getPlatformBerth } from "./platform-berths";
 
 type ServiceDay = "DAY" | "SAT" | "END";
 export type Direction = "inner-loop" | "outer-loop";
@@ -128,7 +129,7 @@ export interface ScheduledTrain extends SubwayTrainSimulation {
 
 function prepareRoute(direction: Direction) {
   const route = SEOUL_SUBWAY_OSM_NETWORK.serviceRoutes.find((r) => r.direction === direction);
-  const sampler = route && createElevatedSubwayRoute(2, route.path, true);
+  const sampler = route && createElevatedSubwayRoute(2, route.path, true, trackRanges.service[route.id]);
   const names = data.stations[direction];
   if (
     !route ||
@@ -140,10 +141,12 @@ function prepareRoute(direction: Direction) {
   }
   return {
     sampler,
-    // 당산의 두 stop_position은 각 진행 방향의 승강장 끝에 있다. 모형 기준점은 선두차 중심이다.
-    stops: route.stops.map(stop => stop.name === "당산"
-      ? { ...stop, distanceMeters: stop.distanceMeters - SUBWAY_TRAIN_CAR_LENGTH_METERS / 2 }
-      : stop),
+    stops: route.stops.map(stop => {
+      const berth = getPlatformBerth(route.id, stop.distanceMeters, LINE_2_MAIN_CAR_COUNT, "line-2-main", sampler);
+      const distance = berth?.leadCenter ?? stop.distanceMeters;
+      const length = sampler.totalDistanceMeters;
+      return { ...stop, berth, distanceMeters: distance >= 0 && distance < length ? distance : ((distance % length) + length) % length };
+    }),
   };
 }
 
@@ -160,8 +163,10 @@ function preparePattern([direction, first, ...durations]: TimetableData["pattern
   const legs = [];
   for (let i = 0; i < durations.length; i += 2) {
     const station = (first + i / 2) % route.stops.length;
-    const from = route.stops[station].distanceMeters;
-    const to = route.stops[(station + 1) % route.stops.length].distanceMeters;
+    const origin = route.stops[station];
+    const destination = route.stops[(station + 1) % route.stops.length];
+    const from = origin.distanceMeters;
+    const to = destination.distanceMeters;
     const distance = to > from ? to - from : totalDistanceMeters - from + to;
     const travel = durations[i];
     const key = `${direction}:${station}:${travel}`;
@@ -171,7 +176,7 @@ function preparePattern([direction, first, ...durations]: TimetableData["pattern
       legCache.set(key, sample);
     }
     const arrival = departure + travel;
-    legs.push({ departure, arrival, from, to, sample });
+    legs.push({ departure, arrival, from, to, originBerth: origin.berth, destinationBerth: destination.berth, sample });
     departure = arrival + durations[i + 1];
   }
   return { direction, first, route, legs, duration: departure };
@@ -226,6 +231,7 @@ function createTrain(
         id,
         phase: "dwelling",
         motion: "dwelling",
+        platformBerth: elapsed < 0 ? leg.originBerth : leg.destinationBerth,
         frontDistanceMeters: elapsed < 0 ? leg.from : leg.to,
         speedMetersPerSecond: 0,
         accelerationMetersPerSecondSquared: 0,
@@ -236,6 +242,7 @@ function createTrain(
       id,
       phase: "moving",
       motion: state.motion,
+      platformBerth: elapsed === leg.departure ? leg.originBerth : undefined,
       frontDistanceMeters: (leg.from + state.distanceMeters) % route.sampler.totalDistanceMeters,
       speedMetersPerSecond: state.speedMetersPerSecond,
       accelerationMetersPerSecondSquared: state.accelerationMetersPerSecondSquared,

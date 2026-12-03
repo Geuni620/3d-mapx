@@ -1,4 +1,5 @@
 import type { SubwayCoordinate } from "./osm-subway-network";
+import type { PlatformBerth } from "./platform-berths";
 import {
   sampleSubwayRouteChordPose,
   type SubwayRouteSampler,
@@ -24,6 +25,8 @@ export interface SubwayTrainMotion {
   id: string;
   phase: "moving" | "dwelling";
   motion: "accelerating" | "cruising" | "braking" | "dwelling";
+  platformBerth?: PlatformBerth;
+  /** 선두차 중심을 가리키는 경로 누적거리(m). */
   frontDistanceMeters: number;
   speedMetersPerSecond: number;
   accelerationMetersPerSecondSquared: number;

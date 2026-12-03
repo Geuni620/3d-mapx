@@ -4,10 +4,11 @@ import {
   MeshStandardMaterial, Vector3, type Scene,
 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import type { SubwayLineNumber } from "./subway-constants";
+import { SUBWAY_LINE_COLORS, type SubwayLineNumber } from "./subway-constants";
 import { getActiveSubwayTrips, getSubwayServiceSecond, sampleSubwayTrip } from "./subway-timetable";
 import { sampleSubwayRouteChordPose } from "./subway-route-sampler";
 import { getSubwayCarElevation } from "./subway-elevation";
+import { TUNNEL_BODY_TINT } from "./track-position";
 import { SUBWAY_TRAIN_BOGIE_OFFSET_METERS, SUBWAY_TRAIN_CAR_SPACING_METERS } from "./subway-train-dimensions";
 import { createRunningGear } from "./subway-train-equipment";
 import { getDoorCycle } from "./line-2-door-cycle";
@@ -37,9 +38,10 @@ export function createSubwayRollingStock(
   selectedLines: () => readonly SubwayLineNumber[],
   readyLines: Set<SubwayLineNumber>,
   renderedTrains: RenderedTrains,
+  depthFallback = false,
 ): TrainLayerContent {
   const models = new Map<SubwayLineNumber, Record<CarPart, CarAsset>>();
-  const requested = new Set<SubwayLineNumber>();
+  const nextLoadAt = new Map<SubwayLineNumber, number>();
   const loader = new GLTFLoader();
   const matrix = new Matrix4();
   const rotation = new Euler(0, 0, 0, "ZXY");
@@ -55,6 +57,10 @@ export function createSubwayRollingStock(
   let lamps = createCarInstances(new Mesh(lampGeometry, lampMaterial), 512);
   lamps.name = "subway-door-indicators";
   const lampColor = new Color();
+  const surfaceTint = new Color("#ffffff");
+  const tunnelTint = new Color(TUNNEL_BODY_TINT);
+  const fallbackColor = new Color();
+  let fallback: InstancedMesh | undefined;
   const openColor = new Color("#62ff7f");
   const closeColor = new Color("#ffb23e");
   scene.add(bogies, lamps);
@@ -64,8 +70,8 @@ export function createSubwayRollingStock(
   let trips: ReturnType<typeof getActiveSubwayTrips> = [];
 
   function load(line: SubwayLineNumber) {
-    if (requested.has(line)) return;
-    requested.add(line);
+    if (performance.now() < (nextLoadAt.get(line) ?? 0)) return;
+    nextLoadAt.set(line, Infinity);
     loader.load(`${import.meta.env.BASE_URL}rolling-stock/line-${line}.glb`, ({ scene: asset }) => {
       const parts: Record<CarPart, CarAsset> = {
         cab: { meshes: [], lamps: { left: [], right: [] } },
@@ -97,7 +103,12 @@ export function createSubwayRollingStock(
       models.set(line, parts);
       readyLines.add(line);
       map.triggerRepaint();
-    }, undefined, error => console.error(`${line}호선 차체를 불러오지 못했습니다.`, error));
+    }, undefined, error => {
+      if (disposed) return;
+      // 일시적인 요청 실패 뒤에는 화면에 남은 편성의 차체를 다시 불러온다.
+      nextLoadAt.set(line, performance.now() + 10_000);
+      console.error(`${line}호선 차체를 불러오지 못했습니다.`, error);
+    });
   }
 
   function append(mesh: InstancedMesh, transformation: Matrix4, color?: Color) {
@@ -138,6 +149,7 @@ export function createSubwayRollingStock(
       }
       bogies.count = 0;
       lamps.count = 0;
+      if (fallback) fallback.count = 0;
       for (const model of models.values()) {
         for (const part of [...model.cab.meshes, ...model.trailer.meshes]) part.instance.count = 0;
       }
@@ -151,14 +163,14 @@ export function createSubwayRollingStock(
         const model = models.get(train.line);
         if (!model) {
           load(train.line);
-          continue;
+          if (!depthFallback) continue;
         }
         const cycle = getDoorCycle(train.dwellElapsedSeconds * 1000,
           train.dwelling ? { arrivalMs: 0, departureMs: train.dwellSeconds * 1000 } : null);
         lampColor.copy(cycle.closing ? closeColor : openColor).multiplyScalar(cycle.light);
         for (let i = 0; i < train.carCount; i++) {
           const distance = train.frontDistanceMeters - i * SUBWAY_TRAIN_CAR_SPACING_METERS;
-          if (distance < 0) break;
+          const tint = train.sampler.trackPositionAt?.(distance) === "underground" ? tunnelTint : surfaceTint;
           const pose = sampleSubwayRouteChordPose(train.sampler, distance, SUBWAY_TRAIN_BOGIE_OFFSET_METERS);
           const { altitude, pitch } = getSubwayCarElevation(train.sampler, distance);
           const [lng, lat] = pose.coordinate;
@@ -168,7 +180,20 @@ export function createSubwayRollingStock(
           matrix.makeRotationFromEuler(rotation.set(tail ? -pitch : pitch, 0, angle))
             .scale(scale.setScalar(point.meterInMercatorCoordinateUnits()))
             .setPosition(point.x - origin.x, origin.y - point.y, point.z - origin.z);
-          bogies = append(bogies, matrix);
+          if (!model) {
+            // 파일을 기다리는 동안에도 같은 위치·높이·차량 수의 도식이 건물 뒤에 가려진다.
+            if (!fallback) {
+              const geometry = new BoxGeometry(3, 19, 3.3).translate(0, 0, 2.1);
+              fallback = createCarInstances(new Mesh(geometry, new MeshStandardMaterial()), INITIAL_INSTANCES);
+              fallback.name = "scheduled-train-placeholder";
+              scene.add(fallback);
+            }
+            fallbackColor.set(SUBWAY_LINE_COLORS[train.line]).multiply(tint);
+            fallback = append(fallback, matrix, fallbackColor);
+            visible = true;
+            continue;
+          }
+          bogies = append(bogies, matrix, tint);
           matrix.multiply(upright);
           const parts = i === 0 || i === train.carCount - 1 ? model.cab : model.trailer;
           // 승강장 방향 데이터가 없는 편성은 진행 방향 오른쪽을 시연한다.
@@ -177,9 +202,9 @@ export function createSubwayRollingStock(
             if (part.side === side && cycle.open > 0) {
               const inset = (side === "right" ? -0.055 : 0.055) * cycle.open;
               attachment.copy(matrix).multiply(translation.makeTranslation(inset, 0, part.slide * cycle.open));
-              part.instance = append(part.instance, attachment);
+              part.instance = append(part.instance, attachment, tint);
             } else {
-              part.instance = append(part.instance, matrix);
+              part.instance = append(part.instance, matrix, tint);
             }
           }
           if (cycle.light > 0) {
@@ -197,6 +222,10 @@ export function createSubwayRollingStock(
     dispose() {
       disposed = true;
       readyLines.clear();
+      if (fallback) {
+        disposeMesh(fallback);
+        fallback.dispose();
+      }
       for (const { cab, trailer } of models.values()) {
         for (const { instance } of [...cab.meshes, ...trailer.meshes]) {
           disposeMesh(instance);

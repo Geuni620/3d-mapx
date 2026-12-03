@@ -3,8 +3,10 @@ import { getLine2ServiceDay, getSubwayServiceMidnight } from "./line-2-timetable
 import { createScheduledLeg } from "./line-2-train-simulation";
 import type { SubwayCoordinate } from "./osm-subway-network";
 import type { SubwayLineNumber } from "./subway-constants";
-import type { SubwayRouteSampler } from "./subway-route-sampler";
+import { calculateCoordinateDistanceMeters, type SubwayRouteSampler } from "./subway-route-sampler";
 import { createElevatedSubwayRoute } from "./subway-elevation";
+import { trackRanges } from "./track-position";
+import { getPlatformBerth, getTimetablePathJoin, getTimetablePredecessor, type PlatformBerth } from "./platform-berths";
 
 type ServiceDay = ReturnType<typeof getLine2ServiceDay>;
 export type TimetableTrip = [
@@ -24,6 +26,89 @@ interface Timetable {
 const timetable: Timetable = JSON.parse(timetableJson);
 const samplers = new Map<number, SubwayRouteSampler>();
 const scheduledLegs = new Map<string, ReturnType<typeof createScheduledLeg>>();
+interface MotionLeg {
+  sampler?: SubwayRouteSampler;
+  from: number;
+  to: number;
+  average: number;
+  originBerth?: PlatformBerth;
+  destinationBerth?: PlatformBerth;
+}
+
+function joinedSampler(before: SubwayRouteSampler, after: SubwayRouteSampler,
+  [beforeJoin, afterJoin]: [number, number], incoming: boolean): SubwayRouteSampler {
+  const shift = afterJoin - beforeJoin;
+  const join = incoming ? beforeJoin : afterJoin;
+  const at = (distance: number): [SubwayRouteSampler, number] =>
+    distance <= join
+      ? [before, incoming ? distance : distance - shift]
+      : [after, incoming ? distance + shift : distance];
+  return {
+    ...(incoming ? before : after),
+    sample(distance) {
+      const [route, d] = at(distance);
+      return route.sample(d);
+    },
+    project(coordinate) {
+      const a = before.project(coordinate), b = after.project(coordinate);
+      if (a.distanceMeters <= beforeJoin && (b.distanceMeters < afterJoin || a.offsetMeters <= b.offsetMeters)) {
+        return { ...a, distanceMeters: incoming ? a.distanceMeters : a.distanceMeters + shift };
+      }
+      if (b.distanceMeters >= afterJoin) {
+        return { ...b, distanceMeters: incoming ? b.distanceMeters - shift : b.distanceMeters };
+      }
+      const pose = before.sample(beforeJoin);
+      return { ...pose, distanceMeters: join, offsetMeters: calculateCoordinateDistanceMeters(pose.coordinate, coordinate) };
+    },
+    elevationAt(distance) {
+      const [route, d] = at(distance);
+      return route.elevationAt?.(d) ?? 0;
+    },
+    trackPositionAt(distance) {
+      const [route, d] = at(distance);
+      return route.trackPositionAt?.(d) ?? "unknown";
+    },
+  };
+}
+
+const motionPatterns = new Map<number, MotionLeg[]>();
+function motionLegs(pattern: number, line: SubwayLineNumber, cars: number) {
+  const key = pattern * 16 + cars;
+  let prepared = motionPatterns.get(key);
+  if (!prepared) {
+    const legs = timetable.patterns[pattern];
+    const routes = legs.map(([id]) => getPathSampler(line, timetable.legs[id][0]));
+    const shifts = new Map<number, number>();
+    for (let i = 1; i < legs.length; i++) {
+      const before = routes[i - 1], after = routes[i];
+      if (!before || !after || before === after) continue;
+      const join = getTimetablePathJoin(legs[i - 1][0], legs[i][0]);
+      if (!join) continue;
+      routes[i - 1] = joinedSampler(before, after, join, true);
+      routes[i] = joinedSampler(before, after, join, false);
+      shifts.set(i, join[1] - join[0]);
+    }
+    prepared = [];
+    for (const [i, [id, travel, , passes]] of legs.entries()) {
+      const [path, start, end] = timetable.legs[id];
+      const sampler = routes[i];
+      const stopAt = (nominal: number) => sampler && getPlatformBerth("t" + path, nominal, cars, line, sampler);
+      const shift = shifts.get(i);
+      const previous = prepared[i - 1];
+      let originBerth = shift === undefined && !legs[i - 1]?.[3] ? stopAt(start) : undefined;
+      if (shift !== undefined && previous.destinationBerth) {
+        const berth = previous.destinationBerth;
+        originBerth = { ...berth, start: berth.start + shift, end: berth.end + shift, leadCenter: berth.leadCenter + shift };
+      }
+      const destinationBerth = passes ? undefined : stopAt(end);
+      const from = shift === undefined ? originBerth?.leadCenter ?? start : previous.to + shift;
+      const to = destinationBerth?.leadCenter ?? end;
+      prepared.push({ sampler, from, to, average: (to - from) / travel, originBerth, destinationBerth });
+    }
+    motionPatterns.set(key, prepared);
+  }
+  return prepared;
+}
 
 export function getSubwayServiceSecond(timestampMs: number): number {
   return (timestampMs - getSubwayServiceMidnight(timestampMs)) / 1000;
@@ -52,10 +137,32 @@ export function getActiveSubwayTrips(
   );
 }
 
-function getPathSampler(line: SubwayLineNumber, path: number) {
+function getPathSampler(line: SubwayLineNumber, path: number): SubwayRouteSampler | undefined {
   let sampler = samplers.get(path);
   if (!sampler) {
-    sampler = createElevatedSubwayRoute(line, timetable.paths[path], false);
+    // 운행 관계는 종종 플랫폼 중간에서 끝난다. 편성의 나머지 칸도 끝 선분 접선을 따라 배치한다.
+    sampler = createElevatedSubwayRoute(line, timetable.paths[path], false, trackRanges.timetable[path], 650);
+    const ref = getTimetablePredecessor(path);
+    if (sampler && ref) {
+      const base = sampler;
+      const prefix = createElevatedSubwayRoute(line, timetable.paths[ref.path].slice(ref.first, ref.origin + 1), false);
+      const through = getPathSampler(line, ref.path);
+      if (prefix && through) {
+        const length = prefix.totalDistanceMeters;
+        const onThrough = (d: number) => ref.measure + Math.max(-length, d);
+        // 0m에서 원래 정차점에 붙도록 공통 선로의 끝을 고정한다. 영업 구간은 원래 샘플러를 쓴다.
+        sampler = { ...base,
+          sample: d => d < 0 ? prefix.sample(length + d) : base.sample(d),
+          elevationAt: d => (d < 0 ? through.elevationAt?.(onThrough(d)) : base.elevationAt?.(d)) ?? 0,
+          trackPositionAt: d => (d < 0 ? through.trackPositionAt?.(onThrough(d)) : base.trackPositionAt?.(d)) ?? "unknown",
+          project(coordinate) {
+            const before = prefix.project(coordinate), after = base.project(coordinate);
+            return before.offsetMeters < after.offsetMeters
+              ? { ...before, distanceMeters: before.distanceMeters - length } : after;
+          },
+        };
+      }
+    }
     if (sampler) samplers.set(path, sampler);
   }
   return sampler;
@@ -70,23 +177,26 @@ export function sampleSubwayTrip(
   [line, start, end, pattern, carCount]: TimetableTrip,
   seconds: number,
 ) {
-  if (seconds < start || seconds >= end) return undefined;
+  if (seconds < start || seconds > end) return undefined;
   let elapsed = seconds - start;
   const legs = timetable.patterns[pattern];
   for (let index = 0; index < legs.length; index++) {
     const [leg, travel, dwell] = legs[index];
-    if (elapsed < travel + dwell) {
-      const [path, fromMeters] = timetable.legs[leg];
-      const sampler = getPathSampler(line, path);
+    if (elapsed < travel + dwell || (seconds === end && index === legs.length - 1)) {
+      const [path] = timetable.legs[leg];
+      const prepared = motionLegs(pattern, line, carCount);
+      const sampler = prepared[index].sampler;
       if (!sampler) return undefined;
-      const motion = sampleLegMotion(legs, index, elapsed);
-      const distance = fromMeters + motion.distanceMeters;
+      const motion = sampleLegMotion(legs, prepared, index, elapsed);
+      const distance = prepared[index].from + motion.distanceMeters;
       return {
         line,
         carCount,
         sampler,
         path: timetable.paths[path],
         frontDistanceMeters: distance,
+        platformBerth: elapsed >= travel ? prepared[index].destinationBerth :
+          elapsed === 0 ? prepared[index].originBerth : undefined,
         front: sampler.sample(distance).coordinate,
         speedMetersPerSecond: motion.speedMetersPerSecond,
         dwelling: elapsed >= travel,
@@ -98,21 +208,15 @@ export function sampleSubwayTrip(
   }
 }
 
-function averageLegSpeed([leg, travel]: TimetableLeg) {
-  const [, start, end] = timetable.legs[leg];
-  return (end - start) / travel;
-}
-
-function sampleLegMotion(legs: TimetableLeg[], index: number, elapsed: number) {
+function sampleLegMotion(legs: TimetableLeg[], prepared: MotionLeg[], index: number, elapsed: number) {
   const [leg, travel, , passesStation] = legs[index];
-  const [, start, end] = timetable.legs[leg];
-  const distance = end - start;
+  const distance = prepared[index].to - prepared[index].from;
   if (elapsed >= travel) return { distanceMeters: distance, speedMetersPerSecond: 0 };
 
   const previous = legs[index - 1];
   const passesPreviousStation = Boolean(previous?.[3]);
   if (!passesStation && !passesPreviousStation) {
-    const key = `${leg}:${travel}`;
+    const key = `${leg}:${travel}:${distance}`;
     let sample = scheduledLegs.get(key);
     if (!sample) {
       sample = createScheduledLeg(distance, travel);
@@ -123,8 +227,8 @@ function sampleLegMotion(legs: TimetableLeg[], index: number, elapsed: number) {
 
   // 통과 지점 양쪽에 같은 속도를 적용한다. 각 구간의 평균 속도 이하인 기울기는 역주행을 막는다.
   const average = distance / travel;
-  const startSpeed = passesPreviousStation ? Math.min(average, averageLegSpeed(previous)) : 0;
-  const endSpeed = passesStation ? Math.min(average, averageLegSpeed(legs[index + 1])) : 0;
+  const startSpeed = passesPreviousStation ? Math.min(average, prepared[index - 1].average) : 0;
+  const endSpeed = passesStation ? Math.min(average, prepared[index + 1].average) : 0;
   const t = elapsed / travel;
   const a = travel * (startSpeed + endSpeed) - 2 * distance;
   const b = 3 * distance - travel * (2 * startSpeed + endSpeed);

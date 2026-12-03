@@ -1,4 +1,5 @@
 import { useLine2Fleet } from "../subway/line-2-fleet-context";
+import { trackContrast } from "../subway/track-position";
 import { useEffect, useRef } from "react";
 import { MercatorCoordinate } from "maplibre-gl";
 import { useMap } from "react-map-gl/maplibre";
@@ -84,7 +85,8 @@ function arc(ctx: CanvasRenderingContext2D, p: Pixel, radius: number, start = 0,
   ctx.arc(p.x, p.y, radius, start, end);
 }
 
-type Trail = { line: SubwayLineNumber; points: MercatorCoordinate[]; epoch: number; serviceDay: number };
+type TrailPoint = { point: MercatorCoordinate; underground: boolean };
+type Trail = { line: SubwayLineNumber; points: TrailPoint[]; epoch: number; serviceDay: number };
 
 export function NightPulseLayer({ lines, stations, routes, showRoutes, showStations, showTrains, onStationRegions, renderedTrains }: Props) {
   const getLine2Fleet = useLine2Fleet();
@@ -101,8 +103,8 @@ export function NightPulseLayer({ lines, stations, routes, showRoutes, showStati
     const trains = trainSurface.current?.getContext("2d");
     if (!map || !route || !trails || !trains) return;
 
-    const routePoints = routes.map(({ strokeColor, elevatedPath }) => ({
-      strokeColor,
+    const routePoints = routes.map(({ strokeColor, elevatedPath, position }) => ({
+      strokeColor, position,
       path: elevatedPath.map(([lng, lat, altitude]) => MercatorCoordinate.fromLngLat({ lng, lat }, altitude)),
     }));
     const hubs = showStations ? groupHubs(stations) : [];
@@ -170,7 +172,7 @@ export function NightPulseLayer({ lines, stations, routes, showRoutes, showStati
       route!.clearRect(0, 0, viewport.width, viewport.height);
       const width = Math.min(4, Math.max(1, (zoom - 9.5) * .8));
       if (showRoutes) {
-        const paths = routePoints.map(({ strokeColor, path: points }) => {
+        const paths = routePoints.map(({ strokeColor, position, path: points }) => {
           const path = new Path2D();
           let previous = projectToClip(points[0]);
           let previousEnd: PulseClipPoint | undefined;
@@ -188,7 +190,7 @@ export function NightPulseLayer({ lines, stations, routes, showRoutes, showStati
             path.lineTo(p.x, p.y);
             previousEnd = end;
           }
-          return { path, color: strokeColor };
+          return { path, color: strokeColor, position };
         });
         route!.lineJoin = route!.lineCap = "round";
         for (const [scale, alpha, mode] of [
@@ -196,9 +198,12 @@ export function NightPulseLayer({ lines, stations, routes, showRoutes, showStati
           [1.8, .16, "lighter"], [.55, .42, "lighter"],
         ] as const) {
           route!.globalCompositeOperation = mode;
-          route!.globalAlpha = alpha;
-          route!.lineWidth = width * scale;
-          for (const { path, color } of paths) { route!.strokeStyle = color; route!.stroke(path); }
+          for (const { path, color, position } of paths) {
+            route!.globalAlpha = alpha * trackContrast(position);
+            route!.lineWidth = width * scale * (position === "underground" ? .72 : 1);
+            route!.strokeStyle = color;
+            route!.stroke(path);
+          }
         }
         route!.globalAlpha = 1;
         route!.globalCompositeOperation = "source-over";
@@ -270,7 +275,11 @@ export function NightPulseLayer({ lines, stations, routes, showRoutes, showStati
 
     function refreshTrails(epoch: number, time: number, interval: number) {
       const serviceDay = time - getSubwayServiceSecond(time) * 1000;
-      const remember = (key: TimetableTrip | ScheduledTrain, line: SubwayLineNumber, sample: (ago: number) => MercatorCoordinate | undefined) => {
+      const trailPoint = (sampler: SubwayRouteSampler, distance: number, coordinate?: SubwayCoordinate): TrailPoint => ({
+        point: trackPoint(sampler, distance, coordinate),
+        underground: sampler.trackPositionAt?.(distance) === "underground",
+      });
+      const remember = (key: TimetableTrip | ScheduledTrain, line: SubwayLineNumber, sample: (ago: number) => TrailPoint | undefined) => {
         let trail = history.get(key);
         if (!trail) { trail = { line, points: [], epoch: -1, serviceDay: 0 }; history.set(key, trail); }
         if (trail.epoch === epoch && trail.serviceDay === serviceDay) return;
@@ -286,12 +295,12 @@ export function NightPulseLayer({ lines, stations, routes, showRoutes, showStati
       const seconds = (time - serviceDay) / 1000;
       for (const trip of trips) remember(trip, trip[0], ago => {
         const pose = sampleSubwayTrip(trip, seconds - ago);
-        return pose && trackPoint(pose.sampler, pose.frontDistanceMeters, pose.front);
+        return pose && trailPoint(pose.sampler, pose.frontDistanceMeters, pose.front);
       });
       for (const train of main) remember(train, 2, ago => {
         const sampleTime = time - ago * 1000;
         if (sampleTime < train.departureMs) return;
-        return trackPoint(train.sampler, train.getMotion(sampleTime).frontDistanceMeters);
+        return trailPoint(train.sampler, train.getMotion(sampleTime).frontDistanceMeters);
       });
       for (const [key, trail] of history) if (trail.epoch !== epoch || trail.serviceDay !== serviceDay) history.delete(key);
     }
@@ -302,12 +311,13 @@ export function NightPulseLayer({ lines, stations, routes, showRoutes, showStati
       for (const { line, points } of history.values()) {
         const paths = batches.get(line);
         if (!paths || points.length < 2) continue;
-        let previous = projectToClip(points[0]);
+        let previous = projectToClip(points[0].point);
         for (let i = 1; i < points.length; i++) {
-          const next = projectToClip(points[i]);
+          const next = projectToClip(points[i].point);
           const visible = clipSegment(previous, next);
           previous = next;
-          if (!visible) continue;
+          // 지표에서 보이지 않는 터널 구간에는 열차의 잔광을 남기지 않는다.
+          if (!visible || points[i - 1].underground || points[i].underground) continue;
           const start = toScreen(visible[0]);
           const end = toScreen(visible[1]);
           const band = Math.min(TRAIL_BANDS - 1, Math.floor(i * interval * TRAIL_BANDS / TRAIL_SECONDS));
@@ -400,10 +410,12 @@ export function NightPulseLayer({ lines, stations, routes, showRoutes, showStati
         const head = visiblePoint(projected);
         if (!head) return;
         const color = SUBWAY_LINE_COLORS[line];
+        const position = sampler.trackPositionAt?.(distance) ?? "unknown";
+        const contrast = trackContrast(position);
         const intensity = .55 + .45 * Math.min(1, speed / 20);
         const radius = pulseHeadRadius(zoom, viewport);
         const first = history.get(key)?.points[0];
-        const neck = first && clipSegment(projectToClip(first), projected);
+        const neck = first && !first.underground && position !== "underground" && clipSegment(projectToClip(first.point), projected);
         if (neck) {
           const start = toScreen(neck[0]);
           trains.strokeStyle = color;
@@ -415,10 +427,12 @@ export function NightPulseLayer({ lines, stations, routes, showRoutes, showStati
         }
         const carOpacity = renderedTrains.has(key) ? 1 - detail : 1;
         if (zoom >= PULSE_CAR_ZOOM && carOpacity > 0) {
-          trains.globalAlpha = carOpacity;
           const icon = sampleOverviewTrainIcon(sampler, distance, cars, project, viewport, zoom, coord, { pulse: true });
           for (const car of icon?.cars ?? []) {
             if (!inScreen(car.front, viewport) || !inScreen(car.rear, viewport)) continue;
+            const carPosition = car.position ?? "unknown";
+            trains.globalAlpha = carOpacity * trackContrast(carPosition);
+            trains.setLineDash(carPosition === "underground" ? [5, 3] : []);
             trains.beginPath();
             trains.moveTo(car.rear.x, car.rear.y);
             trains.lineTo(car.front.x, car.front.y);
@@ -429,10 +443,11 @@ export function NightPulseLayer({ lines, stations, routes, showRoutes, showStati
             trains.strokeStyle = color;
             trains.stroke();
           }
+          trains.setLineDash([]);
         }
         const sprite = sprites.get(line)!;
         trains.globalCompositeOperation = "lighter";
-        trains.globalAlpha = intensity;
+        trains.globalAlpha = intensity * contrast;
         trains.drawImage(sprite, head.x - 2.6 * radius, head.y - 2.6 * radius, radius * 5.2, radius * 5.2);
         trains.globalCompositeOperation = "source-over";
         trains.globalAlpha = 1;

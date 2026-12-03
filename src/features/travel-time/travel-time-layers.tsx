@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Layer, Marker, Source, useMap } from "react-map-gl/maplibre";
 import type { MapTheme } from "../../app/seoul-daylight";
+import { BUILDING_LAYER_ID } from "../../app/map-style";
 import type { FutureLine } from "./travel-time-data";
 import { endpointCoordinate } from "./travel-time-format";
 import type { TravelNetwork } from "./travel-network";
@@ -58,27 +59,6 @@ function stationFeatures(lines: FutureLine[], year: TravelYear, showReference: b
   };
 }
 
-// 1~8호선 밖 기준망 노선. 1~8호선은 기존 지도 레이어가 이미 그린다.
-function regionalFeatures(network: TravelNetwork) {
-  const seen = new Set<string>();
-  const lines = [];
-  const stations = [];
-  for (const line of network.regionalLines) {
-    for (const run of line.runs) {
-      const key = [run.from, run.to].sort().join("|");
-      if (seen.has(key)) continue;
-      seen.add(key);
-      lines.push({ type: "Feature" as const, properties: { color: line.color }, geometry: { type: "LineString" as const, coordinates: run.path } });
-    }
-    for (const station of line.stations) {
-      stations.push({ type: "Feature" as const, properties: { name: station.name, color: line.color }, geometry: { type: "Point" as const, coordinates: station.coordinate } });
-    }
-  }
-  return {
-    lines: { type: "FeatureCollection" as const, features: lines },
-    stations: { type: "FeatureCollection" as const, features: stations },
-  };
-}
 
 function routeFeatures(route: TravelRoute | null, network: TravelNetwork) {
   return {
@@ -128,37 +108,25 @@ export function TravelTimeLayers({ lines, year, showReference, route, network, t
   const originCoordinate = endpointCoordinate(origin, network);
   const destinationCoordinate = endpointCoordinate(destination, network);
 
-  const regional = regionalFeatures(network);
   const routeStops = new Set((route?.legs ?? []).flatMap(leg =>
     leg.kind === "ride" ? [leg.fromPlatform, leg.toPlatform] : []));
 
   return <>
-    <Source id="travel-regional-lines" type="geojson" data={regional.lines}>
-      <Layer id="travel-regional-line" type="line" layout={{ "line-cap": "round", "line-join": "round" }}
-        paint={{ "line-color": ["get", "color"], "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.6, 14, 3.4], "line-opacity": 0.85 }} />
-    </Source>
-    <Source id="travel-regional-stations" type="geojson" data={regional.stations}>
-      <Layer id="travel-regional-station" type="circle" minzoom={10.5}
-        paint={{ "circle-radius": 3, "circle-color": dark ? "#0b1411" : "#ffffff", "circle-stroke-color": ["get", "color"], "circle-stroke-width": 1.6 }} />
-      <Layer id="travel-regional-station-label" type="symbol" minzoom={12.5}
-        layout={{ "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 11, "text-offset": [0.8, -0.8], "text-anchor": "left", "text-optional": true }}
-        paint={{ "text-color": dark ? "#d8efe8" : "#25352f", "text-halo-color": dark ? "#020403" : "#fffdf3", "text-halo-width": 1.2 }} />
-    </Source>
     <Source id="travel-future-lines" type="geojson" data={lineFeatures(lines, year, showReference)}>
-      <Layer id="travel-future-reference" type="line" filter={["==", ["get", "state"], "reference"]}
+      <Layer id="travel-future-reference" type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "state"], "reference"]}
         layout={{ "line-cap": "round" }}
         paint={{ "line-color": ["get", "color"], "line-width": 1.25, "line-opacity": 0.45, "line-dasharray": [0.6, 1.8] }} />
-      <Layer id="travel-future-planned" type="line" filter={["==", ["get", "state"], "planned"]}
+      <Layer id="travel-future-planned" type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "state"], "planned"]}
         paint={{ "line-color": ["get", "color"], "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.1, 15, 2.6], "line-opacity": 0.70, "line-dasharray": [2, 1.6] }} />
-      <Layer id="travel-future-open-casing" type="line" filter={["==", ["get", "state"], "open"]}
+      <Layer id="travel-future-open-casing" type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "state"], "open"]}
         layout={{ "line-cap": "round", "line-join": "round" }}
         paint={{ "line-color": dark ? "#020403" : "#fffdf3", "line-width": ["interpolate", ["linear"], ["zoom"], 9, 2.4, 15, 4.8], "line-opacity": 0.8 }} />
-      <Layer id="travel-future-open" type="line" filter={["==", ["get", "state"], "open"]}
+      <Layer id="travel-future-open" type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "state"], "open"]}
         layout={{ "line-cap": "round", "line-join": "round" }}
         paint={{ "line-color": ["get", "color"], "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.4, 15, 3.2], "line-opacity": 0.9 }} />
     </Source>
     <Source id="travel-future-stations" type="geojson" data={stationFeatures(lines, year, showReference)}>
-      <Layer id="travel-future-station-ring" type="circle"
+      <Layer id="travel-future-station-ring" type="circle" beforeId={BUILDING_LAYER_ID}
         paint={{
           "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 1.1, 11, 1.9, 14, 3.1, 17, 4.0],
           "circle-color": dark ? "#172126" : "#fcfbf7",
@@ -187,15 +155,15 @@ export function TravelTimeLayers({ lines, year, showReference, route, network, t
         }} />
     </Source>
     <Source id="travel-route" type="geojson" data={routeFeatures(route, network)}>
-      <Layer id="travel-route-casing" type="line" layout={{ "line-cap": "round", "line-join": "round" }}
+      <Layer id="travel-route-casing" type="line" beforeId={BUILDING_LAYER_ID} layout={{ "line-cap": "round", "line-join": "round" }}
         paint={{ "line-color": dark ? "#020403" : "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 9, 5.5, 15, 10], "line-opacity": 0.92 }} />
-      <Layer id="travel-route-line" type="line" filter={["==", ["get", "kind"], "ride"]}
+      <Layer id="travel-route-line" type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "kind"], "ride"]}
         layout={{ "line-cap": "round", "line-join": "round" }}
         paint={{ "line-color": ["get", "color"], "line-width": ["interpolate", ["linear"], ["zoom"], 9, 3.5, 15, 6.3] }} />
-      <Layer id="travel-route-walk" type="line" filter={["==", ["get", "kind"], "walk"]}
+      <Layer id="travel-route-walk" type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "kind"], "walk"]}
         layout={{ "line-cap": "round" }}
         paint={{ "line-color": dark ? "#c9d6d0" : "#4b5d56", "line-width": 3, "line-dasharray": [0.2, 1.8] }} />
-      <Layer id={FLOW_LAYER_ID} type="line" filter={["==", ["get", "kind"], "ride"]}
+      <Layer id={FLOW_LAYER_ID} type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "kind"], "ride"]}
         layout={{ "line-join": "round" }}
         paint={{ "line-color": "#ffffff", "line-opacity": 0.75, "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1, 15, 2], "line-dasharray": FLOW_STEPS[0] }} />
     </Source>

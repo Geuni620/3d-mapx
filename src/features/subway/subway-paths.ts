@@ -1,6 +1,7 @@
-import { getLine1SectionColor, splitLine1Path } from "./line-1-sections";
+import { getLine1SectionColor, splitLine1Path } from "./line-1-track-sections";
+import { trackContrast, trackRanges, type TrackPosition } from "./track-position";
 import { PathLayer, ScatterplotLayer } from "@deck.gl/layers";
-import { LayerExtension, type LayersList } from "@deck.gl/core";
+import { LayerExtension, MapView, type LayersList } from "@deck.gl/core";
 import {
   SEOUL_SUBWAY_OSM_NETWORK,
   type SubwayCoordinate,
@@ -12,6 +13,7 @@ import { SUBWAY_LINE_COLORS, type SubwayLineNumber } from "./subway-constants";
 import { createElevatedSubwayPath, getSubwayStationAltitude, type ElevatedSubwayCoordinate } from "./subway-elevation";
 
 interface SubwayRoutePath {
+  position: TrackPosition;
   id: string;
   lineNumber: SubwayLineNumber;
   path: SubwayCoordinate[];
@@ -32,10 +34,6 @@ interface SubwayStationCircle {
   latitude: number;
   altitude: number;
   color: [red: number, green: number, blue: number];
-}
-
-interface SubwayStationCircleLayerProps {
-  beforeId?: string;
 }
 
 interface SubwayLineStrokeStyle {
@@ -121,20 +119,34 @@ export function createSubwayVisualLevel(zoom: number): SubwayVisualLevel {
   return SUBWAY_VISUAL_LEVELS.inspection;
 }
 
+export function createSubwayDeckView(map: { getCenterElevation(): number }) {
+  // 지형 타일이 없는 지도에서도 역 카메라는 지상 승강장 높이를 중심으로 기울어진다.
+  // interleaved 렌더러가 매 프레임 만드는 뷰에 같은 중심 고도를 전달한다.
+  return new MapView({
+    id: "mapbox",
+    viewState: {
+      id: "mapbox",
+      get position() { return [0, 0, map.getCenterElevation()]; },
+    },
+  });
+}
+
 export function createSubwayDeckLayers(
   routePaths: SubwayRoutePath[],
   stationCircles: SubwayStationCircle[],
   layerVisibility: SubwayLayerVisibility,
   visualLevel: SubwayVisualLevel,
+  focusedLineId?: string,
 ): LayersList {
   const visualStyle = createSubwayVisualStyle(visualLevel);
+  const overview = visualLevel.id === "overview" || visualLevel.id === "network";
 
   return [
     ...(layerVisibility.isRouteLayerVisible
-      ? createSubwayRoutePathLayers(routePaths, visualStyle.route)
+      ? createSubwayRoutePathLayers(routePaths, visualStyle.route, overview, focusedLineId)
       : []),
     ...(layerVisibility.isStationCircleLayerVisible
-      ? createSubwayStationCircleLayers(stationCircles, visualStyle.stationCircle)
+      ? createSubwayStationCircleLayers(stationCircles, visualStyle.stationCircle, focusedLineId)
       : []),
   ];
 }
@@ -165,7 +177,7 @@ export function createSubwayDisplayStations(
   });
 }
 
-// 지하 선로와 역은 깊이 버퍼에 쓰지 않는 지도 오버레이다. 지표 기준 원거리 평면에서 잘리지 않게 한다.
+// 지도 원거리 평면 아래의 터널만 잘림을 방지한다. 앞에 그린 건물의 깊이는 그대로 비교한다.
 class SubwayDepthExtension extends LayerExtension {
   static extensionName = "SubwayDepthExtension";
 
@@ -174,173 +186,99 @@ class SubwayDepthExtension extends LayerExtension {
   }
 }
 
-const trackLayerProps = {
+export const trackLayerProps = {
   beforeId: SUBWAY_STATION_LABEL_LAYER_ID,
   extensions: [new SubwayDepthExtension()],
-  parameters: { depthWriteEnabled: false, depthCompare: "always" as const },
+  // 반투명 띠는 깊이를 쓰지 않는다. 레이어 인덱스에 따른 기본 오프셋도 벽 앞으로 당기지 않게 한다.
+  parameters: { depthWriteEnabled: false, depthCompare: "less-equal" as const },
+  getPolygonOffset: (): [number, number] => [0, 0],
 };
+
+const normalLine = { alpha: 1, size: 1 };
+const selectedLine = { alpha: 1.22, size: 1.3 };
+const backgroundLine = { alpha: 0.18, size: 0.78 };
+
+function lineEmphasis(lineNumber: SubwayLineNumber, focusedLineId?: string) {
+  if (focusedLineId === undefined) return normalLine;
+  return String(lineNumber) === focusedLineId ? selectedLine : backgroundLine;
+}
 
 function createSubwayRoutePathLayers(
   routePaths: SubwayRoutePath[],
   visualStyle: SubwayRouteVisualStyle,
+  overview: boolean,
+  focusedLineId?: string,
 ): LayersList {
-  return [
-    new PathLayer<SubwayRoutePath, SubwayRouteLayerProps>({
-      id: "seoul-subway-route-glow",
+  return (["glow", "aura", "body", "highlight"] as const).map(part => {
+    const style = visualStyle[part];
+    return new PathLayer<SubwayRoutePath, SubwayRouteLayerProps>({
       ...trackLayerProps,
+      id: `seoul-subway-route-${part}`,
       data: routePaths,
-      getPath: (route) => route.elevatedPath,
-      getColor: (route) => withAlpha(route.color, visualStyle.glow.alpha),
-      getWidth: visualStyle.glow.width,
-      updateTriggers: { getColor: visualStyle.glow.alpha },
+      getPath: route => route.elevatedPath,
+      getColor: route => {
+        const contrast = trackContrast(route.position);
+        const alpha = style.alpha * (overview ? Math.max(0.88, contrast) : contrast);
+        const color = part === "highlight" ? route.highlightColor : route.color;
+        return withAlpha(color, alpha * lineEmphasis(route.lineNumber, focusedLineId).alpha);
+      },
+      getWidth: route => {
+        const tunnel = !overview && part === "body" && route.position === "underground";
+        return style.width * (tunnel ? 0.72 : 1) * lineEmphasis(route.lineNumber, focusedLineId).size;
+      },
+      updateTriggers: {
+        getColor: [style.alpha, overview, focusedLineId],
+        getWidth: [style.width, overview, focusedLineId],
+      },
       widthUnits: "pixels",
-      widthMinPixels: visualStyle.glow.minWidth,
-      widthMaxPixels: visualStyle.glow.maxWidth,
+      widthMinPixels: style.minWidth,
+      widthMaxPixels: style.maxWidth * (focusedLineId === undefined ? 1 : selectedLine.size),
       capRounded: true,
       jointRounded: true,
       billboard: true,
       positionFormat: "XYZ",
       pickable: false,
-    }),
-    new PathLayer<SubwayRoutePath, SubwayRouteLayerProps>({
-      id: "seoul-subway-route-aura",
-      ...trackLayerProps,
-      data: routePaths,
-      getPath: (route) => route.elevatedPath,
-      getColor: (route) => withAlpha(route.color, visualStyle.aura.alpha),
-      getWidth: visualStyle.aura.width,
-      updateTriggers: { getColor: visualStyle.aura.alpha },
-      widthUnits: "pixels",
-      widthMinPixels: visualStyle.aura.minWidth,
-      widthMaxPixels: visualStyle.aura.maxWidth,
-      capRounded: true,
-      jointRounded: true,
-      billboard: true,
-      positionFormat: "XYZ",
-      pickable: false,
-    }),
-    new PathLayer<SubwayRoutePath, SubwayRouteLayerProps>({
-      id: "seoul-subway-route-body",
-      ...trackLayerProps,
-      data: routePaths,
-      getPath: (route) => route.elevatedPath,
-      getColor: (route) => withAlpha(route.color, visualStyle.body.alpha),
-      getWidth: visualStyle.body.width,
-      updateTriggers: { getColor: visualStyle.body.alpha },
-      widthUnits: "pixels",
-      widthMinPixels: visualStyle.body.minWidth,
-      widthMaxPixels: visualStyle.body.maxWidth,
-      capRounded: true,
-      jointRounded: true,
-      billboard: true,
-      positionFormat: "XYZ",
-      pickable: false,
-    }),
-    new PathLayer<SubwayRoutePath, SubwayRouteLayerProps>({
-      id: "seoul-subway-route-highlight",
-      ...trackLayerProps,
-      data: routePaths,
-      getPath: (route) => route.elevatedPath,
-      getColor: (route) =>
-        withAlpha(route.highlightColor, visualStyle.highlight.alpha),
-      getWidth: visualStyle.highlight.width,
-      updateTriggers: { getColor: visualStyle.highlight.alpha },
-      widthUnits: "pixels",
-      widthMinPixels: visualStyle.highlight.minWidth,
-      widthMaxPixels: visualStyle.highlight.maxWidth,
-      capRounded: true,
-      jointRounded: true,
-      billboard: true,
-      positionFormat: "XYZ",
-      pickable: false,
-    }),
-  ];
+    });
+  });
 }
+
+const stationDotColors: Partial<Record<keyof SubwayStationCircleVisualStyle, SubwayStationCircle["color"]>> = {
+  gap: [3, 16, 10],
+  core: [245, 255, 249],
+  highlight: [255, 255, 255],
+};
 
 function createSubwayStationCircleLayers(
   stationCircles: SubwayStationCircle[],
   visualStyle: SubwayStationCircleVisualStyle,
+  focusedLineId?: string,
 ): LayersList {
-  if (!visualStyle.isVisible) {
-    return [];
-  }
+  if (!visualStyle.isVisible) return [];
 
-  return [
-    new ScatterplotLayer<SubwayStationCircle, SubwayStationCircleLayerProps>({
-      id: "seoul-subway-station-glow",
+  return (["glow", "border", "gap", "core", "highlight"] as const).map(part => {
+    const style = visualStyle[part];
+    return new ScatterplotLayer<SubwayStationCircle, SubwayRouteLayerProps>({
       ...trackLayerProps,
+      id: `seoul-subway-station-${part}`,
       data: stationCircles,
-      getPosition: (station) => [station.longitude, station.latitude, station.altitude],
-      getFillColor: (station) =>
-        withAlpha(station.color, visualStyle.glow.alpha),
-      getRadius: visualStyle.glow.radius,
-      updateTriggers: { getFillColor: visualStyle.glow.alpha },
+      getPosition: station => [station.longitude, station.latitude, station.altitude],
+      getFillColor: station => withAlpha(
+        stationDotColors[part] ?? station.color,
+        style.alpha * lineEmphasis(station.lineNumber, focusedLineId).alpha,
+      ),
+      getRadius: station => style.radius * lineEmphasis(station.lineNumber, focusedLineId).size,
+      updateTriggers: {
+        getFillColor: [style.alpha, focusedLineId],
+        getRadius: [style.radius, focusedLineId],
+      },
       radiusUnits: "pixels",
-      radiusMinPixels: visualStyle.glow.minRadius,
-      radiusMaxPixels: visualStyle.glow.maxRadius,
+      radiusMinPixels: style.minRadius,
+      radiusMaxPixels: style.maxRadius * (focusedLineId === undefined ? 1 : selectedLine.size),
       stroked: false,
       filled: true,
       pickable: false,
-    }),
-    new ScatterplotLayer<SubwayStationCircle, SubwayStationCircleLayerProps>({
-      id: "seoul-subway-station-border",
-      ...trackLayerProps,
-      data: stationCircles,
-      getPosition: (station) => [station.longitude, station.latitude, station.altitude],
-      getFillColor: (station) =>
-        withAlpha(station.color, visualStyle.border.alpha),
-      getRadius: visualStyle.border.radius,
-      updateTriggers: { getFillColor: visualStyle.border.alpha },
-      radiusUnits: "pixels",
-      radiusMinPixels: visualStyle.border.minRadius,
-      radiusMaxPixels: visualStyle.border.maxRadius,
-      stroked: false,
-      filled: true,
-      pickable: false,
-    }),
-    new ScatterplotLayer<SubwayStationCircle, SubwayStationCircleLayerProps>({
-      id: "seoul-subway-station-gap",
-      ...trackLayerProps,
-      data: stationCircles,
-      getPosition: (station) => [station.longitude, station.latitude, station.altitude],
-      getFillColor: [3, 16, 10, visualStyle.gap.alpha],
-      getRadius: visualStyle.gap.radius,
-      radiusUnits: "pixels",
-      radiusMinPixels: visualStyle.gap.minRadius,
-      radiusMaxPixels: visualStyle.gap.maxRadius,
-      stroked: false,
-      filled: true,
-      pickable: false,
-    }),
-    new ScatterplotLayer<SubwayStationCircle, SubwayStationCircleLayerProps>({
-      id: "seoul-subway-station-core",
-      ...trackLayerProps,
-      data: stationCircles,
-      getPosition: (station) => [station.longitude, station.latitude, station.altitude],
-      getFillColor: [245, 255, 249, visualStyle.core.alpha],
-      getRadius: visualStyle.core.radius,
-      radiusUnits: "pixels",
-      radiusMinPixels: visualStyle.core.minRadius,
-      radiusMaxPixels: visualStyle.core.maxRadius,
-      stroked: false,
-      filled: true,
-      pickable: false,
-    }),
-    new ScatterplotLayer<SubwayStationCircle, SubwayStationCircleLayerProps>({
-      id: "seoul-subway-station-highlight",
-      ...trackLayerProps,
-      data: stationCircles,
-      getPosition: (station) => [station.longitude, station.latitude, station.altitude],
-      getFillColor: [255, 255, 255, visualStyle.highlight.alpha],
-      getRadius: visualStyle.highlight.radius,
-      radiusUnits: "pixels",
-      radiusMinPixels: visualStyle.highlight.minRadius,
-      radiusMaxPixels: visualStyle.highlight.maxRadius,
-      stroked: false,
-      filled: true,
-      pickable: false,
-    }),
-  ];
+    });
+  });
 }
 
 export function createSubwayStationCircles(stations: SubwayStationMapPoint[]): SubwayStationCircle[] {
@@ -373,24 +311,31 @@ export function createSubwayRoutePaths(
           elevatedPaths.set(pathSegment, elevatedPath);
         }
         const parts = lineNumber === 1 && splitSections ? splitLine1Path(pathSegment, index) : [{ path: pathSegment }];
+        const ranges = splitSections ? trackRanges.network[lineNumber][index] : undefined;
+        const spans = ranges?.at(-1)?.[0] === pathSegment.length - 1 ? ranges : undefined;
+        let spanIndex = 0;
         let start = 0;
-        return parts.map((part, partIndex) => {
+        return parts.flatMap((part) => {
           const strokeColor = "section" in part
             ? getLine1SectionColor(part.section)
             : SUBWAY_LINE_COLORS[lineNumber];
           const color = hexToRgb(strokeColor);
           const end = start + part.path.length - 1;
-          const result = {
-            id: `${route.id}-${index}-${partIndex}`,
-            lineNumber,
-            path: part.path,
-            elevatedPath: parts.length === 1 ? elevatedPath.vertices
-              : elevatedPath.vertices.slice(elevatedPath.sourceIndices[start], elevatedPath.sourceIndices[end] + 1),
-            strokeColor,
-            color,
-            highlightColor: brightenRgb(color, 72),
-          };
-          start = end;
+          const result: SubwayRoutePath[] = [];
+          // 운영사 경계와 터널 입구에서 같은 원본 꼭짓점을 공유해 선로가 끊기지 않게 한다.
+          while (start < end) {
+            const span = spans?.[spanIndex];
+            const to = Math.min(end, span?.[0] ?? end);
+            result.push({
+              id: `${route.id}-${index}-${start}`,
+              lineNumber, position: span?.[1] ?? "unknown",
+              path: pathSegment.slice(start, to + 1),
+              elevatedPath: elevatedPath.vertices.slice(elevatedPath.sourceIndices[start], elevatedPath.sourceIndices[to] + 1),
+              strokeColor, color, highlightColor: brightenRgb(color, 72),
+            });
+            if (to === span?.[0]) spanIndex++;
+            start = to;
+          }
           return result;
         });
       }),
@@ -774,5 +719,5 @@ function withAlpha(
   color: SubwayRoutePath["color"],
   alpha: number,
 ): [red: number, green: number, blue: number, alpha: number] {
-  return [...color, alpha];
+  return [...color, Math.min(255, Math.round(alpha))];
 }
