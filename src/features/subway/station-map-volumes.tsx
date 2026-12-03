@@ -5,6 +5,7 @@ import { mapStationsIn, solidsForStation, STATION_DETAIL_ZOOM, STATION_VOLUME_ZO
 import { BOARDING_VIEW, boardingFor, placementsFor, type StationPlacement } from "./station-map-placements";
 import { stationMapLevel } from "./station-map-level";
 import type { CapitalStation } from "./capital-network";
+import type { MapTheme } from "../../app/seoul-daylight";
 
 const Assets=lazy(()=>import("./station-map-assets"));
 const Line2Viaduct=lazy(()=>import("./line-2-viaduct-layer"));
@@ -14,8 +15,8 @@ const emptyVolume:StationSolids={type:"FeatureCollection",features:[]};
 const initial={stations:emptyStations,detail:false,signature:""};
 export type VisibleFacilities=ReturnType<typeof visibleFacilities>;
 
-export default function StationMapVolumes({selected,reference,closeup,onFacilities,onPhase}:{
-  selected?:string;reference?:string;closeup:boolean;onFacilities:(f:VisibleFacilities|null)=>void;onPhase:(phase:string)=>void;
+export default function StationMapVolumes({theme,selected,reference,closeup,onFacilities,onPhase}:{
+  theme:MapTheme;selected?:string;reference?:string;closeup:boolean;onFacilities:(f:VisibleFacilities|null)=>void;onPhase:(phase:string)=>void;
 }) {
   const {current:ref}=useMap();
   const [view,setView]=useState(initial);
@@ -108,7 +109,8 @@ export default function StationMapVolumes({selected,reference,closeup,onFaciliti
     <Source id="station-map-exits" type="geojson" data={exits}>
       <Layer id="station-map-exit-labels" type="symbol" minzoom={16} layout={{"text-field":["concat",["get","ref"],"번"],
         "text-font":["Noto Sans Regular"],"text-size":12,"text-offset":[0,-1],"text-allow-overlap":false}}
-        filter={["!=",["get","ref"],""]} paint={{"text-color":"#ffe6ae","text-halo-color":"#29291f","text-halo-width":1.7}}/>
+        filter={["!=",["get","ref"],""]} paint={theme==="dark" ? {"text-color":"#ffe6ae","text-halo-color":"#29291f","text-halo-width":1.7}
+          : {"text-color":"#6b4300","text-halo-color":"#fffaeb","text-halo-width":1.7}}/>
     </Source>
     {view.detail && <Suspense fallback={null}><Line2Viaduct/></Suspense>}
     {items.length>0 && <Suspense fallback={null}><Assets items={items} onLoaded={setLoaded} onPhase={onPhase}/></Suspense>}

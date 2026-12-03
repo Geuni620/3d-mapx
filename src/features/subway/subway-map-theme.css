@@ -180,3 +180,12 @@
 .station-inspect-button { margin: 8px 0; padding: 5px 9px; border: 1px solid var(--map-control-edge); border-radius: 6px; color: var(--map-control-accent); font-size: 12px; cursor: pointer; }
 /* 소요시간 토글이 들어간 상단 컨트롤이 좁은 폰에서 줄바꿈되지 않게 한다. */
 .subway-theme-options button { white-space: nowrap; }
+.subway-map[data-map-theme="light"] .map-interchange-key::before { border-color: #183327; background: #fffdf3; }
+.subway-map[data-map-theme="light"] .map-selection-title i { box-shadow: 0 0 0 1px #18332733; }
+.subway-theme-switch > .subway-theme-options button { min-height: 34px; padding-inline: 8px; gap: 6px; }
+.subway-theme-switch > .subway-theme-options small { color: var(--map-control-muted); font-weight: 500; }
+/* 좁은 폰에서는 자동 모드의 낮/밤 표시를 빼서 상단 컨트롤이 한 줄에 들어가게 한다. */
+@media (max-width: 420px) {
+  .subway-theme-switch > .subway-theme-options small { display: none; }
+  .subway-theme-switch > .subway-theme-options button { padding-inline: 6px; }
+}
