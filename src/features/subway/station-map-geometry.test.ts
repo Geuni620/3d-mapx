@@ -14,7 +14,8 @@ describe("수도권 지도 위 역사 입체",()=>{
     const top=(part:string)=>features.filter(f=>f.properties.part.startsWith(part)).map(f=>f.properties.top);
     expect(stationMapLevel(s.id)).toMatchObject({top:14.6,rail:13.5,elevated:true});
     expect(top("platform:")).toEqual([14.6,14.6]);
-    expect(top("track-deck")).toEqual([13.5]);
+    expect(top("track-deck")[0]).toBeCloseTo(13.38);
+    expect(top("rail")).toEqual([13.5,13.5,13.5,13.5]);
     expect(features.some(f=>f.properties.part==="viaduct-foot" && f.properties.base===0)).toBe(true);
     expect(top("entrance-base:").every(h=>h<1)).toBe(true);
     expect(boardingFor(s).base).toBeCloseTo(14.655);

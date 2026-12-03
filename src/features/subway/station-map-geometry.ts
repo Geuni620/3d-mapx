@@ -10,6 +10,7 @@ import { schematicAxisFor, schematicCurveFrame, schematicCurvePoint, schematicCu
 import shellIndex from "./data/elevated-station-shells.json";
 import wallRings from "./data/elevated-station-walls.json?raw";
 import { elevatedTracksFor, platformDisplayRings } from "./elevated-platform-tracks";
+import { railSurfaces, TRACK_BED_DEPTH } from "./station-rail-surface";
 
 type Coord=[number,number];
 export type MapBounds=[number,number,number,number];
@@ -89,7 +90,13 @@ export function solidsForStation(s:CapitalStation,detailed:boolean) {
   function add(part:string,rings:number[][][],base:number,top:number,color:string) {
     const bottom=Math.max(0,base+lift),upper=top+lift;
     if(upper<=bottom) return;
-    result.push({type:"Feature",geometry:{type:"Polygon",coordinates:rings},properties:{station:s.id,part,base:bottom,top:upper,color,facility}});
+    const surfaces = mappedTracks && (part==="rail" || part==="approach-deck" || part==="track-deck")
+      ? railSurfaces(s.id,rings,level.rail,a) : [{rings,rail:level.rail}];
+    for (const surface of surfaces) {
+      const adjustment=surface.rail-level.rail;
+      result.push({type:"Feature",geometry:{type:"Polygon",coordinates:surface.rings},properties:{
+        station:s.id,part,base:Math.max(0,bottom+adjustment),top:upper+adjustment,color,facility}});
+    }
   }
   function rect(part:string,x:number,z:number,w:number,d:number,base:number,top:number,color:string,at=point) {
     const ring:Coord[]=[];
@@ -162,19 +169,20 @@ export function solidsForStation(s:CapitalStation,detailed:boolean) {
         }
         rect("pier-cap",x,0,2.30,span*.85,beamBottom,Math.max(beamBottom+.15,level.rail-.47),"#99a69f");
       }
-      rect("track-deck",0,0,length+6,span,Math.max(.1,level.rail-.56),level.rail,"#6b797e");
+      const bed=level.rail-TRACK_BED_DEPTH;
+      rect("track-deck",0,0,length+6,span,Math.max(.1,bed-.56),bed,"#6b797e");
       if (mappedTracks) {
-        for (const rings of mappedTracks.approaches) add("approach-deck",rings,level.rail-1,level.rail-.015,"#7a8c94");
-        if (detailed) for (const rings of mappedTracks.rails) add("rail",rings,level.rail,level.rail+.10,"#b7c0bc");
+        for (const rings of mappedTracks.approaches) add("approach-deck",rings,bed-.985,bed,"#7a8c94");
+        if (detailed) for (const rings of mappedTracks.rails) add("rail",rings,bed,level.rail,"#b7c0bc");
       }
       for(const sign of [-1,1]) {
         const x=sign*(length/2+15);
-        if (!mappedTracks) rect("approach-deck",x,0,25,7.6,level.rail-1.00,level.rail,"#7a8c94");
+        if (!mappedTracks) rect("approach-deck",x,0,25,7.6,bed-1.00,bed,"#7a8c94");
         rect("approach-pier",sign*(length/2+22),0,2.05,2.80,0,beamBottom,"#adafa4");
         rect("approach-cap",sign*(length/2+22),0,2.35,7.25,beamBottom,level.rail-.52,"#8c9a98");
         for(const side of [-1,1]) rect("approach-girder",x,side*3.15,25,.37,level.rail-1.61,level.rail-.96,"#51666e");
       }
-      if(detailed && !mappedTracks) for(const z of [-2.1,-.66,.66,2.1]) rect("rail",0,z,length+6,.12,level.rail,level.rail+.10,"#aab3b1");
+      if(detailed && !mappedTracks) for(const z of [-2.1,-.66,.66,2.1]) rect("rail",0,z,length+6,.12,bed,level.rail,"#aab3b1");
     }
     lift=level.top-1.75;
     if(!platforms.length) {

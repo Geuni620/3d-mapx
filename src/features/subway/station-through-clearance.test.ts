@@ -6,6 +6,7 @@ import { stationFacilities } from "./station-facilities";
 import { stationMapLevel } from "./station-map-level";
 import { sampleSubwayRouteChordPose } from "./subway-route-sampler";
 import shellIndex from "./data/elevated-station-shells.json";
+import pairedTracks from "./data/elevated-platform-tracks.json";
 
 type Point = [number, number];
 const side = (a:Point,b:Point,c:Point) => (b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
@@ -31,7 +32,7 @@ function overlaps(rect:Point[], rings:Point[][]) {
 }
 
 describe("고가역의 열차 통과 공간",()=>{
-  it.each(["osm-node-5933687362","osm-node-5933687293"])("%s 내·외선 양쪽에서 접근 상판부터 반대편까지 차체와 집전장치가 통과한다",id=>{
+  it.each(Object.keys(pairedTracks.stations))("%s 내·외선 양쪽에서 접근 상판부터 반대편까지 차체와 집전장치가 통과한다",id=>{
     const station=stationById.get(id)!;
     const east=111320*Math.cos(station.latitude*Math.PI/180);
     const local=([lng,lat]:number[]):Point=>[(lng-station.longitude)*east,(lat-station.latitude)*111320];
