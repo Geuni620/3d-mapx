@@ -1,6 +1,7 @@
 import { getSubwayServiceMidnight } from "../features/subway/line-2-timetable";
 import { getTripRouteStops } from "../features/subway/train-route-stops";
 import { TrainRouteStrip } from "./train-route-strip";
+import { trackPositionLabel } from "../features/subway/track-position";
 import { useLine2Fleet } from "../features/subway/line-2-fleet-context";
 import type { RefObject } from "react";
 import type { CinemaTrainInput } from "../features/cinema/cinema-tour";
@@ -221,7 +222,7 @@ export function SubwayTrainHover({ selectedTrip, onSelectTrip, cinemaInput, sele
     <div className="subway-train-hover-tooltip" role="tooltip" style={{ left: tooltip.x, top: tooltip.y }}>
       <div><span className="subway-train-hover-line" style={{ backgroundColor: SUBWAY_LINE_COLORS[line] }}>{line}호선</span>
         <strong>{headsign}</strong></div>
-      <span>{origin} → {destination} · {icon.carCount}량</span>
+      <span>{origin} → {destination} · {icon.carCount}량 · {trackPositionLabel[icon.position ?? "unknown"]}</span>
       {section && <span className="line1-tooltip-section">{section}</span>}
     </div>
   </>;
@@ -242,7 +243,8 @@ function TripCard({ trip, onClose }: { trip: TimetableTrip; onClose: () => void 
     aria-label={`${trip[0]}호선 열차 정보`}>
     <header className="line1-card-header">
       <span className="line1-chip" style={{ background: color }}>{trip[0]}</span>
-      <div><h2>{destination}행</h2><p>{[service, `${trip[4]}량`, `${origin} 출발`].filter(Boolean).join(" · ")}</p></div>
+      <div><h2>{destination}행</h2><p>{[service, `${trip[4]}량`, `${origin} 출발`,
+        pose && trackPositionLabel[pose.sampler.trackPositionAt?.(pose.frontDistanceMeters) ?? "unknown"]].filter(Boolean).join(" · ")}</p></div>
       <button type="button" aria-label="열차 정보 닫기" onClick={onClose}>×</button>
     </header>
     {pose ? <>

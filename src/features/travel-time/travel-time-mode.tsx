@@ -4,7 +4,7 @@ import type { MapLayerMouseEvent } from "maplibre-gl";
 import type { MapTheme } from "../../app/seoul-daylight";
 import { BASE_GRAPH, FUTURE_LINES } from "./travel-time-data";
 import { REGIONAL_LINES, REGIONAL_TIMINGS } from "./travel-regional";
-import { endpointCoordinate, routeBounds, routeFailure } from "./travel-time-format";
+import { endpointCoordinate, routeBounds, routeFailure, minutesText } from "./travel-time-format";
 import { TravelTimeLayers } from "./travel-time-layers";
 import { buildTravelNetwork, TIME_BANDS, type TimeBand, type TravelNetwork } from "./travel-network";
 import { TravelTimePanel, type YearResult } from "./travel-time-panel";
@@ -15,7 +15,7 @@ import "./travel-time.css";
 
 const STATION_PICK_RADIUS_PX = 18;
 
-export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme: MapTheme; settingsOpen: boolean; onClose: () => void }) {
+export default function TravelTimeMode({ theme, settingsOpen, onClose, mapOnly=false }: { theme: MapTheme; settingsOpen: boolean; onClose: () => void;mapOnly?:boolean }) {
   const { current: mapRef } = useMap();
   const [initial] = useState(() => readTravelUrl(location.search));
   const [year, setYear] = useState<TravelYear>(initial.year ?? TRAVEL_YEARS[0]);
@@ -43,10 +43,11 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
     history.replaceState(history.state, "", writeTravelUrl(location.href, { active: true, ...od, year, band }));
   }, [od, year, band]);
   useEffect(() => () => {
+    if(mapOnly) return;
     history.replaceState(history.state, "", writeTravelUrl(location.href, {
       active: false, origin: null, destination: null, year: TRAVEL_YEARS[0], band: TIME_BANDS[0],
     }));
-  }, []);
+  }, [mapOnly]);
 
   // 지도 클릭 핸들러는 한 번만 붙이고, 그 해 역 목록은 ref로 읽는다.
   const networkRef = useRef<TravelNetwork>(current.network);
@@ -119,7 +120,9 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
   return <>
     <TravelTimeLayers lines={FUTURE_LINES.lines} year={year} showReference={showReference}
       route={current.route} network={current.network} theme={theme} origin={od.origin} destination={od.destination} />
-    <TravelTimePanel
+    {mapOnly ? <aside className="map-selection" aria-label="지도 소요시간"><div>
+      <strong>{year}년 · {current.route ? minutesText(current.route.totalSeconds)+"분" : current.failure ?? (picking==="origin"?"지도에서 출발지 선택":picking==="destination"?"지도에서 도착지 선택":"경로 미확보")}</strong>
+      <button type="button" aria-label="경로 닫기" onClick={onClose}>×</button></div></aside> : <TravelTimePanel
       results={results}
       showReference={showReference}
       onShowReference={setShowReference}
@@ -137,6 +140,6 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
       onSwap={() => setOd(previous => ({ origin: previous.destination, destination: previous.origin }))}
       onReset={() => setOd({ origin: null, destination: null })}
       onClose={onClose}
-    />
+    />}
   </>;
 }

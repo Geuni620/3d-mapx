@@ -1,0 +1,112 @@
+import { lazy, Suspense, useEffect, useMemo, useState } from "react";
+import { Layer, Source, useMap } from "react-map-gl/maplibre";
+import { facilityStationIds, visibleFacilities } from "./station-facilities";
+import { mapStationsIn, solidsForStation, STATION_DETAIL_ZOOM, STATION_VOLUME_ZOOM, type StationSolids } from "./station-map-geometry";
+import { BOARDING_VIEW, boardingFor, placementsFor, type StationPlacement } from "./station-map-placements";
+import type { CapitalStation } from "./capital-network";
+
+const Assets=lazy(()=>import("./station-map-assets"));
+const Line2Viaduct=lazy(()=>import("./line-2-viaduct-layer"));
+const emptyStations:CapitalStation[]=[];
+const emptyItems:StationPlacement[]=[];
+const emptyVolume:StationSolids={type:"FeatureCollection",features:[]};
+const initial={stations:emptyStations,detail:false,signature:""};
+export type VisibleFacilities=ReturnType<typeof visibleFacilities>;
+
+export default function StationMapVolumes({selected,reference,closeup,onFacilities,onPhase}:{
+  selected?:string;reference?:string;closeup:boolean;onFacilities:(f:VisibleFacilities|null)=>void;onPhase:(phase:string)=>void;
+}) {
+  const {current:ref}=useMap();
+  const [view,setView]=useState(initial);
+  useEffect(()=>{
+    const map=ref?.getMap();
+    if(!map) return;
+    let timer:ReturnType<typeof setTimeout>|undefined;
+    function update(){
+      if(timer!==undefined) clearTimeout(timer);
+      timer=undefined;
+      const zoom=map!.getZoom();
+      if(zoom<STATION_VOLUME_ZOOM){setView(initial);return;}
+      const b=map!.getBounds(),c=map!.getCenter();
+      const pad=.004;
+      const stations=mapStationsIn([b.getWest()-pad,b.getSouth()-pad,b.getEast()+pad,b.getNorth()+pad]);
+      const distance=(s:CapitalStation)=>(s.latitude-c.lat)**2+((s.longitude-c.lng)*.8)**2;
+      stations.sort((a,b)=>distance(a)-distance(b));
+      const detail=zoom>=STATION_DETAIL_ZOOM;
+      const signature=Number(detail)+":"+stations.map(s=>s.id).join("|");
+      setView(old=>old.signature===signature?old:{stations,detail,signature});
+    }
+    const queue=()=>{timer??=setTimeout(update,140);};
+    map.on("move",queue);map.on("moveend",update);update();
+    return ()=>{map.off("move",queue);map.off("moveend",update);clearTimeout(timer);};
+  },[ref]);
+  const facilities=useMemo(()=>visibleFacilities(view.stations),[view.stations]);
+  useEffect(()=>{onFacilities(view.detail?facilities:null);return ()=>onFacilities(null);},[facilities,view.detail,onFacilities]);
+  const items=useMemo(()=>{
+    if(!view.detail) return emptyItems;
+    const wanted=new Map<string,StationPlacement>();
+    const sorted=selected ? [...view.stations].sort((a,b)=>Number(b.id===selected)-Number(a.id===selected)) : view.stations;
+    for(const station of sorted) {
+      const list=placementsFor(station);
+      if(station.id===selected && !closeup && !/^[1-8]$/.test(station.line)) {
+        const berth=boardingFor(station);
+        const key="arrival:"+station.id;
+        wanted.set(key,{...berth,key,previewTrain:true});
+      }
+      const picked=station.id===selected ? (reference===BOARDING_VIEW ? boardingFor(station) : list.find(i=>i.key===reference)) : undefined;
+      const parts=new Set<string>();
+      for(const item of picked ? [picked,...list] : list) {
+        const part=item.exitId ?? (item.buildingWay ? "building" : item.fixed ? item.key : "interior");
+        if(parts.has(part)) continue;
+        parts.add(part);
+        if(!wanted.has(item.key)) wanted.set(item.key,item);
+        if(wanted.size===8) return [...wanted.values()];
+      }
+    }
+    return [...wanted.values()];
+  },[view,selected,reference,closeup]);
+  const [loaded,setLoaded]=useState<string[]>([]);
+  const data=useMemo(()=>{
+    if(!view.stations.length) return emptyVolume;
+    const hidden=new Set(items.filter(i=>loaded.includes(i.key)&&i.buildingWay).map(i=>"building:way/"+i.buildingWay));
+    const focus=items.find(i=>i.station===selected && (!reference || i.key===reference || (reference===BOARDING_VIEW && i.boarding)));
+    const hiddenExits=new Set(items.filter(i=>loaded.includes(i.key)).map(i=>i.exitId));
+    const seen=new Set<string>();
+    const owners=new Map<string,string>();
+    const features=view.stations.flatMap(station=>solidsForStation(station,view.detail).filter(f=>{
+      const part=f.properties.part;
+      if(hidden.has(part)) return false;
+      const facility=f.properties.facility;
+      if(facility) {
+        if(hiddenExits.has(facility)) return false;
+        const owner=owners.get(facility);
+        if(owner && owner!==station.id) return false;
+        owners.set(facility,station.id);
+      }
+      if(closeup && focus && loaded.includes(focus.key) && selected===station.id && !focus.fixed &&
+          !facility && part!=="platform" && !part.startsWith("platform:") && !["foundation","track-deck","viaduct-pier","viaduct-foot","pier-cap"].includes(part)) return false;
+      if(!part.includes(":")) return true;
+      if(seen.has(part)) return false;
+      seen.add(part);return true;
+    }));
+    return {type:"FeatureCollection" as const,features};
+  },[view,loaded,items,selected,reference,closeup]);
+  const exits=useMemo(()=>({type:"FeatureCollection" as const,features:facilities.features.filter(f=>f.properties.kind==="entrance" && f.geometry.type==="Point").map(f=>({
+    ...f,properties:{ref:f.properties.ref,station:facilityStationIds(f)[0]}
+  }))}),[facilities]);
+  return <>
+    <Source id="station-map-volumes" type="geojson" data={data} tolerance={.03} maxzoom={19}
+      attribution='<a href="/station-models/credits.txt" target="_blank">역사 모형</a> · <a href="/station-surfaces-2026/credits.txt" target="_blank">촬영 재질</a> · <a href="/rolling-stock/credits.txt" target="_blank">차량</a>'>
+      <Layer id="station-map-solids" type="fill-extrusion" minzoom={STATION_VOLUME_ZOOM}
+        paint={{"fill-extrusion-height":["get","top"],"fill-extrusion-base":["get","base"],
+          "fill-extrusion-color":["get","color"],"fill-extrusion-opacity":1,"fill-extrusion-vertical-gradient":true}}/>
+    </Source>
+    <Source id="station-map-exits" type="geojson" data={exits}>
+      <Layer id="station-map-exit-labels" type="symbol" minzoom={16} layout={{"text-field":["concat",["get","ref"],"번"],
+        "text-font":["Noto Sans Regular"],"text-size":12,"text-offset":[0,-1],"text-allow-overlap":false}}
+        filter={["!=",["get","ref"],""]} paint={{"text-color":"#ffe6ae","text-halo-color":"#29291f","text-halo-width":1.7}}/>
+    </Source>
+    {view.detail && <Suspense fallback={null}><Line2Viaduct/></Suspense>}
+    {items.length>0 && <Suspense fallback={null}><Assets items={items} onLoaded={setLoaded} onPhase={onPhase}/></Suspense>}
+  </>;
+}

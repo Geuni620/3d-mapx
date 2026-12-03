@@ -1,7 +1,24 @@
-import type { StyleSpecification } from "maplibre-gl";
+import type { FillExtrusionLayerSpecification, StyleSpecification } from "maplibre-gl";
 import type { MapTheme } from "./seoul-daylight";
+import { STATION_SHELL_PROPERTY } from "../features/subway/station-building-footprints";
 
 const OPENMAPTILES_SOURCE = "openmaptiles";
+export const BUILDING_LAYER_ID = "building";
+const nativeStationLayer = "building-station-overview";
+
+const buildings = {
+  type: "fill-extrusion",
+  source: OPENMAPTILES_SOURCE,
+  "source-layer": "building",
+  minzoom: 14,
+  paint: {
+    "fill-extrusion-color": "#111619",
+    "fill-extrusion-height": ["coalesce", ["get", "render_height"], ["get", "height"], 12],
+    "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], ["get", "min_height"], 0],
+    // 지표에 그린 광역 선로가 가까운 건물의 벽과 지붕을 비치지 않게 한다.
+    "fill-extrusion-opacity": 1,
+  },
+} satisfies Omit<FillExtrusionLayerSpecification, "id">;
 
 // MapLibre 스타일 객체입니다. 어두운 베이스맵, 폰트/아이콘 리소스,
 // OpenFreeMap 벡터 타일 소스, 기본 지도 레이어를 여기서 제어합니다.
@@ -106,27 +123,16 @@ export const SEOUL_TRANSIT_DARK_STYLE = {
       },
     },
     {
-      id: "building",
-      type: "fill-extrusion",
-      source: OPENMAPTILES_SOURCE,
-      "source-layer": "building",
-      minzoom: 14,
-      paint: {
-        "fill-extrusion-color": "#111619",
-        "fill-extrusion-height": [
-          "coalesce",
-          ["get", "render_height"],
-          ["get", "height"],
-          12,
-        ],
-        "fill-extrusion-base": [
-          "coalesce",
-          ["get", "render_min_height"],
-          ["get", "min_height"],
-          0,
-        ],
-        "fill-extrusion-opacity": 0.5,
-      },
+      ...buildings,
+      id: BUILDING_LAYER_ID,
+      filter: ["!", ["has", STATION_SHELL_PROPERTY]],
+    },
+    {
+      ...buildings,
+      id: nativeStationLayer,
+      // 정수 줌마다 재평가되는 벡터 타일 필터 대신 레이어의 소수 줌 경계를 쓴다.
+      maxzoom: 14.3,
+      filter: ["has", STATION_SHELL_PROPERTY],
     },
   ],
 } satisfies StyleSpecification;
@@ -140,7 +146,8 @@ const LIGHT_COLORS = new Map<string, [property: string, color: string]>([
   ["road-minor", ["line-color", "#b8bdb4"]],
   ["road-major", ["line-color", "#9ca9a5"]],
   ["rail", ["line-color", "#7d8c8e"]],
-  ["building", ["fill-extrusion-color", "#aeb8b8"]],
+  [BUILDING_LAYER_ID, ["fill-extrusion-color", "#aeb8b8"]],
+  [nativeStationLayer, ["fill-extrusion-color", "#aeb8b8"]],
 ]);
 
 const SEOUL_TRANSIT_LIGHT_STYLE: StyleSpecification = {
@@ -148,7 +155,10 @@ const SEOUL_TRANSIT_LIGHT_STYLE: StyleSpecification = {
   name: "Seoul Transit Light",
   layers: SEOUL_TRANSIT_DARK_STYLE.layers.map(layer => {
     const color = LIGHT_COLORS.get(layer.id);
-    return color ? { ...layer, paint: { ...layer.paint, [color[0]]: color[1] } } : layer;
+    if (!color) return layer;
+    const lightLayer = { ...layer };
+    lightLayer.paint = { ...layer.paint, [color[0]]: color[1] };
+    return lightLayer;
   }),
 };
 

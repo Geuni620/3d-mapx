@@ -1,0 +1,165 @@
+import { MercatorCoordinate, type CustomRenderMethodInput, type Map as MapLibreMap } from "maplibre-gl";
+import { BoxGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Scene, type Camera } from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { afterEach, expect, it, vi } from "vitest";
+import { createSubwayTrainCustomLayer } from "./subway-train-custom-layer";
+import { MIN_SUBWAY_RAIL_ALTITUDE } from "./subway-elevation";
+import { createTrainClock } from "../night-pulse/train-clock";
+import { createSubwayRollingStock } from "./subway-rolling-stock";
+import { getActiveSubwayTrips, getSubwayServiceSecond, sampleSubwayTrip } from "./subway-timetable";
+
+const rendererCreated = vi.hoisted(() => vi.fn());
+vi.mock("three", async original => ({
+  ...await original<typeof import("three")>(),
+  WebGLRenderer: class { constructor(options: unknown) { return rendererCreated(options); } },
+}));
+
+function setup({ pulse = false, playing = false } = {}) {
+  vi.useFakeTimers();
+  const surface = Object.assign(new EventTarget(), { dataset: {}, style: {}, setAttribute: vi.fn(), remove: vi.fn() });
+  const doc = Object.assign(new EventTarget(), { hidden: false, createElement: vi.fn(() => surface) });
+  vi.stubGlobal("document", doc);
+  vi.stubGlobal("devicePixelRatio", 2);
+  const clock = createTrainClock({ readWall: () => Date.UTC(2026, 10, 23, 2), search: new URLSearchParams(),
+    replaceTime: () => {}, reduced: !playing });
+  const canvas = { clientWidth: 320, clientHeight: 180, after: vi.fn(), remove: vi.fn(), style: {} };
+  const context = { drawingBufferWidth: 640, drawingBufferHeight: 360 } as WebGL2RenderingContext;
+  const render = vi.fn<(_scene: Scene, _camera: Camera) => void>();
+  const renderer = { render, autoClear: true, setClearColor: vi.fn(), setPixelRatio: vi.fn(),
+    setSize: vi.fn(), setViewport: vi.fn(), clear: vi.fn(), resetState: vi.fn(), dispose: vi.fn(), forceContextLoss: vi.fn() };
+  rendererCreated.mockReset().mockReturnValue(renderer);
+  const transform = {
+    nearZ: 7, farZ: 700, autoCalculateNearFarZ: true, pixelsPerMeter: 3, pitchInRadians: 0.8,
+    clone: () => deeper,
+    overrideNearFarZ(near: number, far: number) { this.nearZ = near; this.farZ = far; this.autoCalculateNearFarZ = false; },
+    clearNearFarZOverride() { this.nearZ = 7; this.farZ = 700; this.autoCalculateNearFarZ = true; },
+  };
+  const deeper = { nearZ: 7, farZ: 900, setMinElevationForCurrentTile: vi.fn(), clearNearFarZOverride: vi.fn() };
+  const map = {
+    on: vi.fn(), off: vi.fn(), triggerRepaint: vi.fn(), transform, getCanvas: () => canvas,
+    getCenter: () => ({ lng: 127.09, lat: 37.53 }), getTerrain: () => null, getZoom: () => 18, isMoving: () => false,
+    getBounds: () => ({ getSouth: () => 37.5, getNorth: () => 37.6, getWest: () => 127, getEast: () => 127.2 }),
+  };
+  const content = { update: vi.fn(() => true), dispose: vi.fn() };
+  const layer = createSubwayTrainCustomLayer({ pulse, clock, renderedTrains: new Set(), getLine2: () => null, createContent: () => content });
+  const input = { nearZ: 7, farZ: 900, defaultProjectionData: { mainMatrix: new Matrix4().makeScale(2, 3, 4).toArray() } } as CustomRenderMethodInput;
+  const add = () => layer.onAdd!(map as unknown as MapLibreMap, context);
+  const draw = () => layer.render(context, input);
+  const remove = () => layer.onRemove!(map as unknown as MapLibreMap, context);
+  return { add, draw, remove, clock, map, canvas, surface, doc, renderer, content, context, input, deeper };
+}
+
+afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+
+it("일반 편성은 MapLibre 캔버스·깊이·행렬에 그리며 공유 자원은 지도에 돌려준다", () => {
+  const f = setup();
+  f.add();
+  expect(rendererCreated).toHaveBeenCalledWith({ canvas: f.canvas, context: f.context });
+  expect(f.doc.createElement).not.toHaveBeenCalled();
+  expect(f.renderer.autoClear).toBe(false);
+  expect(f.deeper.setMinElevationForCurrentTile).toHaveBeenCalledWith(MIN_SUBWAY_RAIL_ALTITUDE - 2);
+  expect(f.map.transform.farZ).toBe(900);
+  f.draw();
+  const origin = MercatorCoordinate.fromLngLat(f.map.getCenter());
+  const expected = new Matrix4().fromArray(f.input.defaultProjectionData.mainMatrix)
+    .multiply(new Matrix4().makeScale(1, -1, 1).setPosition(origin.x, origin.y, origin.z));
+  expect(f.renderer.render.mock.calls[0][1].projectionMatrix.elements).toEqual(expected.elements);
+  expect(f.renderer.resetState).toHaveBeenCalledTimes(2);
+  expect(f.renderer.setViewport).toHaveBeenCalledWith(0, 0, 640, 360);
+  expect(f.renderer.setSize).not.toHaveBeenCalled();
+  expect(f.renderer.clear).not.toHaveBeenCalled();
+  f.renderer.render.mockImplementationOnce(() => { throw new Error("draw"); });
+  expect(f.draw).toThrow("draw");
+  expect(f.renderer.resetState).toHaveBeenCalledTimes(4);
+  f.remove();
+  expect(f.map.transform.autoCalculateNearFarZ).toBe(true);
+  expect(f.renderer.dispose).toHaveBeenCalledOnce();
+  expect(f.content.dispose).toHaveBeenCalledOnce();
+  expect(f.canvas.remove).not.toHaveBeenCalled();
+  expect(f.renderer.forceContextLoss).not.toHaveBeenCalled();
+});
+
+it("재생 타이머는 지도 프레임만 요청하고 빈 화면·일시정지·숨김에서는 렌더를 줄인다", () => {
+  const f = setup({ playing: true });
+  f.add();
+  f.content.update.mockReturnValue(false);
+  f.draw();
+  expect(f.renderer.render).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(999);
+  expect(f.map.triggerRepaint).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
+  expect(f.map.triggerRepaint).toHaveBeenCalledOnce();
+  f.content.update.mockReturnValue(true);
+  f.draw();
+  vi.advanceTimersByTime(35);
+  expect(f.map.triggerRepaint).toHaveBeenCalledOnce();
+  vi.advanceTimersByTime(8);
+  expect(f.map.triggerRepaint).toHaveBeenCalledTimes(2);
+  expect(f.renderer.render).toHaveBeenCalledOnce();
+  f.clock.togglePlaying();
+  f.draw();
+  expect(vi.getTimerCount()).toBe(0);
+  f.clock.togglePlaying();
+  f.draw();
+  expect(vi.getTimerCount()).toBe(1);
+  f.doc.hidden = true;
+  f.doc.dispatchEvent(new Event("visibilitychange"));
+  expect(vi.getTimerCount()).toBe(0);
+  f.remove();
+});
+
+it("야간 맥박은 전용 캔버스의 합성·해상도와 자원 소유권을 유지한다", () => {
+  const f = setup({ pulse: true });
+  f.add();
+  expect(rendererCreated).toHaveBeenCalledWith({ canvas: f.surface, alpha: true, antialias: true });
+  expect(f.canvas.after).toHaveBeenCalledWith(f.surface);
+  f.draw();
+  expect(f.renderer.setSize).toHaveBeenCalledWith(320, 180, false);
+  expect(f.renderer.render).toHaveBeenCalledOnce();
+  expect(f.map.transform.autoCalculateNearFarZ).toBe(true);
+  f.remove();
+  expect(f.surface.remove).toHaveBeenCalledOnce();
+  expect(f.renderer.forceContextLoss).toHaveBeenCalledOnce();
+  expect(f.canvas.remove).not.toHaveBeenCalled();
+});
+
+it("GLB 도착 전의 시간표 편성도 동일 위치·수량의 입체 차체에서 실차 모형으로 교체된다", () => {
+  const timestamp = Date.parse("2026-11-23T08:30:00+09:00");
+  const trip = getActiveSubwayTrips(timestamp, [4])[0];
+  const train = sampleSubwayTrip(trip, getSubwayServiceSecond(timestamp))!;
+  const [lng, lat] = train.front;
+  const bounds = { west: lng - 0.000001, east: lng + 0.000001, south: lat - 0.000001, north: lat + 0.000001 };
+  const origin = MercatorCoordinate.fromLngLat(train.front);
+  const scene = new Scene(), drawn = new Set<typeof trip>();
+  const stock = createSubwayRollingStock(scene, { triggerRepaint() {} } as MapLibreMap, () => [4], new Set(), drawn, true);
+  const load = vi.spyOn(GLTFLoader.prototype, "load").mockImplementation(() => {});
+  try {
+    expect(stock.update(timestamp, origin, bounds)).toBe(true);
+    const placeholder = scene.getObjectByName("scheduled-train-placeholder") as InstancedMesh;
+    expect(drawn.has(trip)).toBe(true);
+    expect(placeholder.count).toBe(train.carCount);
+    const before = new Matrix4();
+    placeholder.getMatrixAt(0, before);
+    const asset = new Group();
+    for (const part of ["cab", "trailer"]) {
+      const group = new Group(), mesh = new Mesh(new BoxGeometry(), new MeshStandardMaterial());
+      group.name = part;
+      mesh.name = part + "-fixture";
+      group.add(mesh);
+      asset.add(group);
+    }
+    const loaded = load.mock.calls[0][1]!;
+    loaded({ scene: asset } as Parameters<typeof loaded>[0]);
+    expect(stock.update(timestamp, origin, bounds)).toBe(true);
+    expect(placeholder.count).toBe(0);
+    const cab = scene.getObjectByName("cab-fixture") as InstancedMesh;
+    const after = new Matrix4();
+    cab.getMatrixAt(0, after);
+    expect(after.elements.slice(12)).toEqual(before.elements.slice(12));
+    expect(cab.count).toBe(2);
+    expect((scene.getObjectByName("trailer-fixture") as InstancedMesh).count).toBe(train.carCount - 2);
+  } finally {
+    stock.dispose();
+    load.mockRestore();
+  }
+});

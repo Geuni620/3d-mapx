@@ -1,7 +1,7 @@
 import { useLine2Fleet } from "../features/subway/line-2-fleet-context";
 import type { RefObject } from "react";
 import type { CinemaTrainInput } from "../features/cinema/cinema-tour";
-import { useTrainClock } from "../features/night-pulse/train-clock";
+import { useTrainClockStore } from "../features/night-pulse/train-clock";
 import { useEffect, useRef } from "react";
 import { useMap } from "react-map-gl/maplibre";
 import { SUBWAY_LINE_COLORS, type SubwayLineNumber } from "../features/subway/subway-constants";
@@ -20,7 +20,7 @@ import { createSubwayScreenProjector } from "../features/subway/subway-screen-pr
 import { startSubwayOverlayFrames } from "../features/subway/subway-overlay-frames";
 import { SubwayTrainHover } from "./subway-train-hover";
 
-export default function SubwayFleetOverview({ selectedTrip, onSelectTrip, cinemaInput, selectedLines, onLine2Focus, pulse, renderedTrains }: {
+export default function SubwayFleetOverview({ selectedTrip, onSelectTrip, cinemaInput, selectedLines, onLine2Focus, pulse, renderedTrains, showOverview = true }: {
   selectedTrip: TimetableTrip | null;
   onSelectTrip: (trip: TimetableTrip | null) => void;
   cinemaInput: RefObject<CinemaTrainInput>;
@@ -28,9 +28,11 @@ export default function SubwayFleetOverview({ selectedTrip, onSelectTrip, cinema
   onLine2Focus: (train: { id: string | null; clearStation?: boolean }) => void;
   pulse: boolean;
   renderedTrains: RenderedTrains;
+  showOverview?: boolean;
 }) {
   const getLine2Fleet = useLine2Fleet();
-  const now = useTrainClock();
+  const clock = useTrainClockStore();
+  const now = clock.now;
   const { current: mapRef } = useMap();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const lines = useRef(selectedLines);
@@ -48,14 +50,15 @@ export default function SubwayFleetOverview({ selectedTrip, onSelectTrip, cinema
       if (map.getZoom() < (pulse ? PULSE_DETAIL_START : DETAIL_START) || map.getLayer(SUBWAY_TRAIN_LAYER_ID) ||
           !map.getLayer(SUBWAY_STATION_LABEL_LAYER_ID)) return;
       try {
+        // 기본 건물 다음에 설치한다. 나중에 붙는 불투명 역사·지붕도 같은 깊이 버퍼를 쓴다.
         map.addLayer(createSubwayTrainCustomLayer({
-          now, pulse, renderedTrains,
+          clock, pulse, renderedTrains,
           getLine2: (frameTime) => {
             if (!lines.current.includes(2)) return null;
             return { trains: getLine2Fleet(frameTime), timestamp: frameTime };
           },
           createContent: (scene, instance) =>
-            createSubwayRollingStock(scene, instance, () => lines.current, ready.current, renderedTrains),
+            createSubwayRollingStock(scene, instance, () => lines.current, ready.current, renderedTrains, !pulse),
         }), SUBWAY_STATION_LABEL_LAYER_ID);
       } catch (error) {
         console.error("Three.js 열차 레이어를 초기화하지 못했습니다.", error);
@@ -69,13 +72,13 @@ export default function SubwayFleetOverview({ selectedTrip, onSelectTrip, cinema
       map.off("styledata", attach);
       if (map.getLayer(SUBWAY_TRAIN_LAYER_ID)) map.removeLayer(SUBWAY_TRAIN_LAYER_ID);
     };
-  }, [mapRef, now, pulse, renderedTrains, getLine2Fleet]);
+  }, [mapRef, clock, pulse, renderedTrains, getLine2Fleet]);
 
   useEffect(() => {
     const map = mapRef?.getMap();
     const canvas = canvasRef.current;
     const context = canvas?.getContext("2d");
-    if (pulse || !map || !canvas || !context) return;
+    if (pulse || !showOverview || !map || !canvas || !context) return;
 
     let viewport: Viewport = { width: 0, height: 0 };
     const project = createSubwayScreenProjector(map);
@@ -125,10 +128,10 @@ export default function SubwayFleetOverview({ selectedTrip, onSelectTrip, cinema
       stopFrames();
       map.off("resize", resize);
     };
-  }, [mapRef, now, pulse, renderedTrains]);
+  }, [mapRef, now, pulse, renderedTrains, showOverview]);
 
   return <>
-    {!pulse && <canvas ref={canvasRef} role="img" aria-label="시간표 기준 열차 위치"
+    {!pulse && showOverview && <canvas ref={canvasRef} role="img" aria-label="시간표 기준 열차 위치"
       className="pointer-events-none absolute inset-0 z-2 h-full w-full" />}
     <SubwayTrainHover selectedTrip={selectedTrip} onSelectTrip={onSelectTrip} pulse={pulse} cinemaInput={cinemaInput} selectedLines={selectedLines} onLine2Focus={onLine2Focus} />
   </>;

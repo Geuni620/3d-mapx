@@ -137,21 +137,28 @@ function buildTrack(
   return group;
 }
 
-export const STATION_SAMPLE = {
+interface StationSample {
+  station: string;
+  trainNumber: string;
+  direction: "inner-loop" | "outer-loop";
+  arrivalMs: number;
+}
+
+export const STATION_SAMPLE: StationSample = {
   station: "왕십리",
   trainNumber: "2004",
+  direction: "inner-loop",
   arrivalMs: Date.parse("2026-11-20T05:51:30+09:00"),
 };
 
-function stationPlayback() {
-  const { trainNumber, station, arrivalMs } = STATION_SAMPLE;
+function stationPlayback({ trainNumber, station, arrivalMs, direction }: StationSample) {
   const train = getScheduledFleet(arrivalMs).find(
-    (trip) => trip.number === trainNumber && trip.direction === "inner-loop",
+    (trip) => trip.number === trainNumber && trip.direction === direction,
   );
   const event = train?.getStopEvent(arrivalMs);
-  const side = getPlatformSide(station, "inner-loop");
+  const side = getPlatformSide(station, direction);
   if (!train || !event || event.station !== station || event.arrivalMs !== arrivalMs || !side) {
-    throw new Error("왕십리 정차 시연에 필요한 시간표 또는 승강장 정보를 확인해 주세요.");
+    throw new Error(`${station} 정차 시연에 필요한 시간표 또는 승강장 정보를 확인해 주세요.`);
   }
   const start = arrivalMs - 5_000;
   const duration = event.departureMs + 12_000 - start;
@@ -177,8 +184,9 @@ export function mountLine2ModelStory(
   canvas: HTMLCanvasElement,
   initialView: TrainView | "station",
   onStationFrame?: (status: StationPlaybackStatus) => void,
+  sample = STATION_SAMPLE,
 ) {
-  const station = initialView === "station" ? stationPlayback() : null;
+  const station = initialView === "station" ? stationPlayback(sample) : null;
   const section = createSection(
     station?.train.sampler ?? inspectionSampler,
     station?.center ?? inspectionCenter,
@@ -220,7 +228,7 @@ export function mountLine2ModelStory(
     setCamera = true;
   let front = center + 56;
   let playing = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-  let elapsed = station && !playing ? STATION_SAMPLE.arrivalMs - station.start + 4_000 : 0;
+  let elapsed = station && !playing ? sample.arrivalMs - station.start + 4_000 : 0;
   let clockRefresh = -Infinity;
   let reportedElapsed = -1,
     reportedPlaying = playing;
@@ -336,6 +344,8 @@ export function mountLine2ModelStory(
       if (station) elapsed = Math.max(0, Math.min(station.duration, ms));
       resetClock();
       clockRefresh = -Infinity;
+      positionScene();
+      renderer.render(scene, camera);
     },
     setView(next: TrainView) {
       view = next;
