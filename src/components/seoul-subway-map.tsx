@@ -2,7 +2,8 @@ import { lazy, Suspense, useMemo, useState, useEffect, type RefObject } from "re
 import Map, { useMap, useControl, type MapRef } from "react-map-gl/maplibre";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import type { LayersList } from "@deck.gl/core";
-import { SEOUL_TRANSIT_STYLES } from "../app/map-style";
+import { getSeoulTransitColors, SEOUL_TRANSIT_STYLES } from "../app/map-style";
+import type { MapTheme } from "../app/seoul-daylight";
 import { SUBWAY_LINES } from "../features/subway/subway-constants";
 import { INITIAL_VIEW_STATE } from "../app/map-config";
 import { SEOUL_SUBWAY_OSM_NETWORK } from "../features/subway/osm-subway-network";
@@ -30,10 +31,12 @@ const visibility={isRouteLayerVisible:true,isStationCircleLayerVisible:true,isTr
 const blank:LayersList=[];
 type FacilityModule=typeof import("../features/subway/station-facilities");
 
-export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,menuOpen,closeTravel}:{
+export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,menuOpen,closeTravel,theme}:{
   mapRef:RefObject<MapRef|null>;entry:ReturnType<typeof mapEntry>;select:(s:AtlasSelection|null,boarding?:boolean)=>void;
-  changeReference:(key:string,close:boolean)=>void;travel:boolean;menuOpen:boolean;closeTravel:()=>void;
+  changeReference:(key:string,close:boolean)=>void;travel:boolean;menuOpen:boolean;closeTravel:()=>void;theme:MapTheme;
 }) {
+  // 스타일을 통째로 바꾸면 React로 붙인 소스·레이어가 지워지므로 첫 스타일만 쓰고 색은 MapThemeColors가 바꾼다.
+  const [initialStyle]=useState(()=>SEOUL_TRANSIT_STYLES[theme]);
   const {selection,reference,closeup}=entry;
   const selectedLine=focusedOperatingLine(selection);
   const focusedLineId=selectedLine?.id;
@@ -47,7 +50,7 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,menuO
     if(nearby && !facilityModule) void import("../features/subway/station-facilities").then(setFacilityModule);
   },[nearby,facilityModule]);
   const transit=useMemo(()=>closeup ? blank : createSubwayDeckLayers(paths,circles,visibility,level,focusedLineId),[level,closeup,focusedLineId]);
-  const decks=useMemo(()=>[...(nearby && facilityModule ? facilityModule.platformLayers(nearby.features,"dark",true,true) : blank),...transit],[nearby,facilityModule,transit]);
+  const decks=useMemo(()=>[...(nearby && facilityModule ? facilityModule.platformLayers(nearby.features,theme,true,true) : blank),...transit],[nearby,facilityModule,transit,theme]);
   const selectedStation=selection?.kind==="station" ? selection.id : undefined;
   useEffect(()=>{
     const map=mapRef.current?.getMap();
@@ -55,7 +58,7 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,menuO
     if(entry.camera) map.jumpTo(entry.camera);
     else {map.jumpTo({elevation:0});map.fitBounds(capitalBounds,{duration:0,padding:38,pitch:0,bearing:0});}
   },[entry,mapRef,selection,travel]);
-  return <Map ref={mapRef} initialViewState={{...INITIAL_VIEW_STATE,zoom:9,pitch:0}} mapStyle={SEOUL_TRANSIT_STYLES.dark}
+  return <Map ref={mapRef} initialViewState={{...INITIAL_VIEW_STATE,zoom:9,pitch:0}} mapStyle={initialStyle}
     transformRequest={transformJayangTile} centerClampedToGround={false} maxPitch={75} maxZoom={24} style={{width:"100%",height:"100%"}}
     onLoad={e=>{if(!selection && !travel)e.target.fitBounds(capitalBounds,{duration:0,padding:38});}}
     onZoom={e=>{
@@ -80,18 +83,36 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,menuO
         select({kind,id:String(key)},id==="station-map-solids");return;
       }
     }}>
-    <Suspense fallback={null}><Plans dark districtId={selection?.kind==="district"?selection.id:""} railId={selection?.kind==="rail"?selection.id:""} routeFocused={Boolean(selectedLine)}/></Suspense>
-    <CapitalRailLayers theme="dark" routes={!closeup} stations={!closeup} focusedLineId={focusedLineId}/>
-    <SeoulSubwayLayers stations={stations} theme="dark" showRouteLabels={false} focusedLineId={focusedLineId}/>
-    {selectedLine && !closeup && <Suspense fallback={null}><FocusedLineStops line={selectedLine} stationId={selectedStation}/></Suspense>}
+    <MapThemeColors theme={theme}/>
+    <Suspense fallback={null}><Plans dark={theme==="dark"} districtId={selection?.kind==="district"?selection.id:""} railId={selection?.kind==="rail"?selection.id:""} routeFocused={Boolean(selectedLine)}/></Suspense>
+    <CapitalRailLayers theme={theme} routes={!closeup} stations={!closeup} focusedLineId={focusedLineId}/>
+    <SeoulSubwayLayers stations={stations} theme={theme} showRouteLabels={false} focusedLineId={focusedLineId}/>
+    {selectedLine && !closeup && <Suspense fallback={null}><FocusedLineStops line={selectedLine} stationId={selectedStation} theme={theme}/></Suspense>}
     <DeckRouteOverlay layers={decks}/>
-    {zoom>=14.3 && <Suspense fallback={null}><Volumes selected={selectedStation} reference={reference} closeup={closeup} onFacilities={setNearby} onPhase={setPhase}/></Suspense>}
+    {zoom>=14.3 && <Suspense fallback={null}><Volumes theme={theme} selected={selectedStation} reference={reference} closeup={closeup} onFacilities={setNearby} onPhase={setPhase}/></Suspense>}
     {zoom>=13 && !travel && reference!=="boarding" && trainLines.length>0 && <Suspense fallback={null}><MapTrains zoom={zoom} lines={trainLines}/></Suspense>}
     {selection && <Suspense fallback={null}><Focus selection={selection} reference={reference} closeup={closeup} phase={phase} restore={entry.camera}
       change={changeReference} onClose={()=>select(null)}/></Suspense>}
-    {travel && <Suspense fallback={null}><TravelRoute theme="dark" settingsOpen={menuOpen} onClose={closeTravel}/></Suspense>}
+    {travel && <Suspense fallback={null}><TravelRoute theme={theme} settingsOpen={menuOpen} onClose={closeTravel}/></Suspense>}
     {!selection && !travel && zoom>=14.3 && <small className="station-map-key">역사 입체 · 지하층은 지표에 펼친 단면</small>}
   </Map>;
+}
+
+function MapThemeColors({ theme }: { theme: MapTheme }) {
+  const { current: mapReference } = useMap();
+  useEffect(() => {
+    const map = mapReference?.getMap();
+    if (!map) return;
+    const apply = () => {
+      for (const { layerId, property, value } of getSeoulTransitColors(theme)) {
+        if (map.getLayer(layerId) && map.getPaintProperty(layerId, property) !== value) map.setPaintProperty(layerId, property, value);
+      }
+    };
+    apply();
+    map.on("style.load", apply);
+    return () => { map.off("style.load", apply); };
+  }, [mapReference, theme]);
+  return null;
 }
 
 interface DeckRouteOverlayProps {

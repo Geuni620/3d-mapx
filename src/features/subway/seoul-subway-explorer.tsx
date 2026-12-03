@@ -1,11 +1,16 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { SeoulSubwayMap } from "../../components/seoul-subway-map";
 import type { AtlasSelection } from "../atlas/map-search";
 import type { MapRef } from "react-map-gl/maplibre";
 import { mapEntry, readMapCamera, selectionUrl, travelEntry } from "../atlas/map-navigation";
+import type { MapThemePreference } from "../../app/seoul-daylight";
+import { createTrainClock, TrainClock } from "../night-pulse/train-clock";
+import { readThemePreference, resolveMapTheme, saveThemePreference, THEME_OPTIONS } from "./map-theme-preference";
 import "./subway-map-theme.css";
 
 const MapSearch=lazy(()=>import("../atlas/map-search"));
+// 사생활 보호 모드 등에서는 localStorage 접근 자체가 예외를 던진다.
+const storage=()=>{try{return window.localStorage;}catch{return undefined;}};
 
 export function SeoulSubwayExplorer() {
   const [entry,setEntry]=useState(()=>mapEntry(location.search));
@@ -13,6 +18,15 @@ export function SeoulSubwayExplorer() {
   const mapRef=useRef<MapRef>(null);
   const [searchOpen,setSearchOpen]=useState(false);
   const menu=useRef<HTMLDivElement>(null);
+  const [clock]=useState(()=>createTrainClock());
+  useEffect(()=>clock.start(),[clock]);
+  const [preference,setPreference]=useState<MapThemePreference>(()=>readThemePreference(storage()));
+  // 시계는 125ms마다 알리지만 스냅샷이 낮/밤 문자열이라 테마가 바뀔 때만 다시 그린다.
+  const theme=useSyncExternalStore(clock.subscribe,()=>resolveMapTheme(preference,clock.getSnapshot().time));
+  function selectTheme(next:MapThemePreference) {
+    setPreference(next);
+    saveThemePreference(storage(),next);
+  }
   useEffect(()=>{
     const back=(e:PopStateEvent)=>{
       const restored=mapEntry(location.search);
@@ -47,10 +61,17 @@ export function SeoulSubwayExplorer() {
     }
     setEntry({...entry,reference:key,closeup:close,camera:undefined});
   }
-  return <main className="subway-map relative h-dvh w-full" data-map-theme="dark" data-travel={travel ? "" : undefined}>
-    <SeoulSubwayMap mapRef={mapRef} entry={entry} select={select} changeReference={changeReference}
-      travel={travel} menuOpen={searchOpen} closeTravel={()=>setTravel(false)}/>
+  return <main className="subway-map relative h-dvh w-full" data-map-theme={theme} data-travel={travel ? "" : undefined}>
+    <TrainClock.Provider value={clock}>
+      <SeoulSubwayMap mapRef={mapRef} entry={entry} select={select} changeReference={changeReference}
+        travel={travel} menuOpen={searchOpen} closeTravel={()=>setTravel(false)} theme={theme}/>
+    </TrainClock.Provider>
     <div className="subway-theme-switch">
+      <div className="subway-theme-options" role="group" aria-label="지도 테마">
+        {THEME_OPTIONS.map(({value,label})=><button key={value} type="button" data-mode={value} aria-pressed={preference===value}
+          title={value==="auto" ? "서울 일출·일몰 기준(재생 시각을 따름)" : undefined} onClick={()=>selectTheme(value)}>{label}
+          {value==="auto" && preference==="auto" && <small>서울 {theme==="light"?"낮":"밤"}</small>}</button>)}
+      </div>
       <button type="button" className="subway-pulse-toggle subway-travel-toggle" aria-pressed={travel} onClick={toggleTravel}>소요시간</button>
       <button type="button" className="subway-pulse-toggle map-search-toggle" popoverTarget="map-search" aria-expanded={searchOpen}>탐색</button>
       <div ref={menu} id="map-search" popover="auto" className="map-search-menu" aria-label="지도 탐색"

@@ -122,6 +122,20 @@ it("동명이역을 분리하고 호선별 명칭이 다른 환승역도 같은 
   expect(overlay.get("focused-line-selected-station")).toMatchObject({filter: ["==", ["get", "id"], "GJ:신촌"]});
 });
 
+it("낮 테마에서는 지도 위 노선·역·개발계획 라벨이 밝은 바탕용 색으로 바뀐다", () => {
+  const line = operatingLineById.get("GJ")!;
+  const textColor = (layers: Map<string, LayerSpecification>, id: string) =>
+    (layers.get(id) as {paint: Record<string, unknown>}).paint["text-color"];
+  const night = mapLayers(<FocusedLineStops line={line} stationId="GJ:신촌" theme="dark"/>);
+  const day = mapLayers(<FocusedLineStops line={line} stationId="GJ:신촌" theme="light"/>);
+  expect(textColor(night, "focused-line-stop-label")).toBe("#e5f2eb");
+  expect(textColor(day, "focused-line-stop-label")).toBe("#183327");
+  const rails = (theme: "light" | "dark") => mapLayers(<CapitalRailLayers theme={theme} routes stations/>);
+  expect([...rails("light").values()].map(l => JSON.stringify(l))).not.toEqual([...rails("dark").values()].map(l => JSON.stringify(l)));
+  const plans = (dark: boolean) => JSON.stringify([...mapLayers(<AtlasLayers dark={dark} districtId="" railId=""/>).values()]);
+  expect(plans(false)).not.toBe(plans(true));
+});
+
 it("역에서 노선 전체를 보아도 선택역과 환승 노선, 역으로 복귀하는 동작을 남긴다", () => {
   const station = findMapEntries("GTX-A 성남역", "station")[0];
   const panel = renderToStaticMarkup(<StationMapFocus selection={station} reference="route" closeup={false} phase="정차"
