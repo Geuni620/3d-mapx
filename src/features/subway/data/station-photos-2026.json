@@ -1,0 +1,6300 @@
+[
+  {
+    "page": 184650966,
+    "stations": [
+      "osm-node-6033544236"
+    ],
+    "subject": "승강장",
+    "file": "20260117 3호선 수서역 승강장.jpg",
+    "taken": "2026-01-17",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "회색 바닥 옆에 노란 점자블록과 유리 안전문이 이어진다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 183804423,
+    "stations": [
+      "osm-node-6048954804"
+    ],
+    "subject": "승강장",
+    "file": "20260212 7호선 가산디지털단지역 승강장.jpg",
+    "taken": "2026-02-12",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "곡면 천장과 분홍빛이 도는 바닥, 안전문 앞 노란 띠가 보인다.",
+    "platform": {
+      "floor": "rose",
+      "roof": "arch",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5"
+    }
+  },
+  {
+    "page": 183804208,
+    "stations": [
+      "osm-node-6048953573"
+    ],
+    "subject": "승강장",
+    "file": "20260212 7호선 대림역 승강장.jpg",
+    "taken": "2026-02-12",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "격자 천장 아래 밝은 회색 바닥과 어두운 유리 안전문이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "roofColor": "#cac3b5"
+    }
+  },
+  {
+    "page": 184547584,
+    "stations": [
+      "osm-node-6036161332"
+    ],
+    "subject": "승강장",
+    "file": "20260220 4호선 삼각지역 승강장.jpg",
+    "taken": "2026-02-20",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "적갈색 벽돌벽을 청색 띠가 가로지른다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5",
+      "stripe": "#6487a0"
+    }
+  },
+  {
+    "page": 184547579,
+    "stations": [
+      "osm-node-355173107"
+    ],
+    "subject": "승강장",
+    "file": "20260220 6호선 삼각지역 승강장.jpg",
+    "taken": "2026-02-20",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "각진 기둥 아래 회색 바닥과 노란 유도 띠가 만난다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true,
+      "pillarColor": "#b5b7b0"
+    }
+  },
+  {
+    "page": 185045680,
+    "stations": [
+      "osm-node-6033544537"
+    ],
+    "subject": "승강장",
+    "file": "20260226 학여울역 승강장.jpg",
+    "taken": "2026-02-26",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "흰 타일 기둥과 벽에 주황색 띠가 둘려 있다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5",
+      "stripe": "#c87840"
+    }
+  },
+  {
+    "page": 185472609,
+    "stations": [
+      "osm-node-6049150862"
+    ],
+    "subject": "승강장",
+    "file": "20260304 신답역 승강장.jpg",
+    "taken": "2026-03-04",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "노출된 지붕 골조 사이로 청록색 채광부가 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "skylight",
+      "pillar": "round",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#477267",
+      "pillarColor": "#83a296"
+    }
+  },
+  {
+    "page": 185636906,
+    "stations": [
+      "osm-node-6033544526"
+    ],
+    "subject": "승강장",
+    "file": "20260307 대청역 승강장.jpg",
+    "taken": "2026-03-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "밝은 타일 기둥과 주황색 띠, 유리 안전문이 보인다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5"
+    }
+  },
+  {
+    "page": 186456603,
+    "stations": [
+      "osm-node-6036161689"
+    ],
+    "subject": "승강장",
+    "file": "20260319 4호선 사당역 승강장.jpg",
+    "taken": "2026-03-19",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "흰 타일 원기둥과 사각 천장 패널이 보인다.",
+    "platform": {
+      "floor": "cream",
+      "roof": "flat",
+      "pillar": "round",
+      "pillarColor": "#b5b7b0"
+    }
+  },
+  {
+    "page": 189813034,
+    "stations": [
+      "osm-node-6048955206"
+    ],
+    "subject": "출입구",
+    "file": "20260416 자양역 1번출구 입구.jpg",
+    "taken": "2026-04-16",
+    "author": "Wikihyo",
+    "license": "CC0",
+    "note": "자양역 1번 출입구는 옅은 회색 아치형 덮개와 유리 측벽으로 둘러싸여 있다."
+  },
+  {
+    "page": 190673393,
+    "stations": [
+      "osm-node-5855371072"
+    ],
+    "subject": "승강장",
+    "file": "20260429 4호선 수인분당선 초지역 승강장.jpg",
+    "taken": "2026-04-29",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "승강장 지붕 아래 녹색 철골이 드러나고 바깥빛이 들어온다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "screenDoors": true,
+      "roofColor": "#477267"
+    }
+  },
+  {
+    "page": 191420446,
+    "stations": [
+      "osm-node-5935554448"
+    ],
+    "subject": "승강장",
+    "file": "20260501 뚝섬역 승강장.jpg",
+    "taken": "2026-05-01",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "금속 지붕 하부의 보와 바깥쪽 창 사이로 자연광이 들어온다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "screenDoors": true,
+      "roofColor": "#7c8177",
+      "stripe": "#4b916e"
+    }
+  },
+  {
+    "page": 190878371,
+    "stations": [
+      "osm-node-5864568510"
+    ],
+    "subject": "승강장",
+    "file": "20260501 성수역 승강장.jpg",
+    "taken": "2026-05-01",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "섬식 승강장 양쪽에 유리 안전문이 있고 지붕에는 녹색 보와 채광부가 보인다.",
+    "platform": {
+      "floor": "rose",
+      "roof": "skylight",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#477267"
+    }
+  },
+  {
+    "page": 191161332,
+    "stations": [
+      "osm-node-6041673025"
+    ],
+    "subject": "승강장",
+    "file": "20260504 6호선 태릉입구역 승강장.jpg",
+    "taken": "2026-05-04",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "흰 원기둥과 패널 천장 아래 밝은색 바닥이 이어진다.",
+    "platform": {
+      "floor": "cream",
+      "roof": "flat",
+      "pillar": "round",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5",
+      "pillarColor": "#b5b7b0"
+    }
+  },
+  {
+    "page": 191161658,
+    "stations": [
+      "osm-node-6046633872"
+    ],
+    "subject": "승강장",
+    "file": "20260504 7호선 태릉입구역 승강장.jpg",
+    "taken": "2026-05-04",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "옅은 녹색 천장 패널과 굵은 흰 원기둥이 보인다.",
+    "platform": {
+      "floor": "rose",
+      "roof": "flat",
+      "pillar": "round",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#a7ad8e",
+      "pillarColor": "#b5b7b0",
+      "stripe": "#81875f"
+    }
+  },
+  {
+    "page": 191160570,
+    "stations": [
+      "osm-node-355173413"
+    ],
+    "subject": "출입구",
+    "file": "20260504 화랑대역 6번 출구.jpg",
+    "taken": "2026-05-04",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "화랑대역 6번 출구의 지상 보도와 세로형 출입구 표지를 담은 사진이다.",
+    "publicSpace": "exit-pylon"
+  },
+  {
+    "page": 191360290,
+    "stations": [
+      "osm-node-6033315353"
+    ],
+    "subject": "대합실",
+    "file": "20260505 서울대입구역 대합실.jpg",
+    "taken": "2026-05-05",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "대합실의 금속 개찰구와 노란 바닥 안내 표시가 보인다."
+  },
+  {
+    "page": 192075246,
+    "stations": [
+      "osm-node-6033315314"
+    ],
+    "subject": "승강장",
+    "file": "20260516 2호선 사당역 승강장.jpg",
+    "taken": "2026-05-16",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "흰 원기둥이 이어지고, 맞은편 타일 벽에는 녹색 띠가 있다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "pillar": "round",
+      "roofColor": "#cac3b5",
+      "pillarColor": "#b5b7b0"
+    }
+  },
+  {
+    "page": 192075953,
+    "stations": [
+      "osm-node-6033315083"
+    ],
+    "subject": "승강장",
+    "file": "20260516 방배역 승강장.jpg",
+    "taken": "2026-05-16",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "베이지색 패널 천장 아래 밝은 기둥과 노란 점자블록이 보인다.",
+    "platform": {
+      "floor": "rose",
+      "roof": "flat",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5"
+    }
+  },
+  {
+    "page": 193585841,
+    "stations": [
+      "osm-node-6033315033"
+    ],
+    "subject": "출입구",
+    "file": "20260609 삼성역 8번 출구.jpg",
+    "taken": "2026-06-09",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "삼성역 8번 출구 계단에서 노출 천장과 기둥을 바라본 모습이다."
+  },
+  {
+    "page": 193585457,
+    "stations": [
+      "osm-node-6033315033"
+    ],
+    "subject": "승강장",
+    "file": "20260609 삼성역 승강장.jpg",
+    "taken": "2026-06-09",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "촬영 당시 천장 구조가 노출돼 있고 원기둥에는 파란 보호재가 둘려 있다.",
+    "platform": {
+      "floor": "cream",
+      "roof": "exposed",
+      "pillar": "round",
+      "screenDoors": true,
+      "pillarColor": "#61778a"
+    }
+  },
+  {
+    "page": 194034953,
+    "stations": [
+      "osm-node-6039314705"
+    ],
+    "subject": "승강장",
+    "file": "20260617 5호선 김포공항역 승강장.jpg",
+    "taken": "2026-06-17",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "둥근 흰 기둥과 긴 조명, 유리 안전문이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "pillar": "round",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 194565310,
+    "stations": [
+      "osm-node-6050655811"
+    ],
+    "subject": "승강장",
+    "file": "20260622 7호선 온수역 승강장 장암방면.jpg",
+    "taken": "2026-06-22",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "흰 타일을 두른 둥근 기둥과 점자블록이 보인다.",
+    "platform": {
+      "floor": "rose",
+      "roof": "flat",
+      "pillar": "round",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5",
+      "pillarColor": "#b5b7b0"
+    }
+  },
+  {
+    "page": 194565576,
+    "stations": [
+      "osm-node-6048953570"
+    ],
+    "subject": "승강장",
+    "file": "20260622 남구로역 승강장.jpg",
+    "taken": "2026-06-22",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "벽의 녹색 띠 아래 나무색 벤치가 놓여 있다.",
+    "platform": {
+      "floor": "rose",
+      "roof": "flat",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5",
+      "stripe": "#81875f"
+    }
+  },
+  {
+    "page": 194578683,
+    "stations": [
+      "osm-node-6041674922"
+    ],
+    "subject": "승강장",
+    "file": "20260626 6호선 연신내역 승강장.jpg",
+    "taken": "2026-06-26",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "기울어진 벽면 마감과 주황색 띠가 보인다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5"
+    }
+  },
+  {
+    "page": 194732587,
+    "stations": [
+      "osm-node-8675959918"
+    ],
+    "subject": "승강장",
+    "file": "20260627 1호선 서울역 승강장.jpg",
+    "taken": "2026-06-27",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "어두운 천장 아래 직선 조명과 승강장 가장자리의 노란 띠가 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "exposed",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#535b5c"
+    }
+  },
+  {
+    "page": 194644987,
+    "stations": [
+      "osm-node-6033314401"
+    ],
+    "subject": "승강장",
+    "file": "20260627 2호선 영등포구청역 승강장.jpg",
+    "taken": "2026-06-27",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "회색 바닥에 대비되는 사선 무늬와 노란 점자블록이 있다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true,
+      "pattern": "diagonal"
+    }
+  },
+  {
+    "page": 194642266,
+    "stations": [
+      "osm-node-5935738082"
+    ],
+    "subject": "승강장",
+    "file": "20260627 2호선 을지로3가역 승강장.jpg",
+    "taken": "2026-06-27",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "짙은 녹색 벽면과 밝은 천장, 유리 안전문이 보인다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "pillar": "square",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 194641695,
+    "stations": [
+      "osm-node-6033544618"
+    ],
+    "subject": "승강장",
+    "file": "20260627 3호선 을지로3가역 승강장.jpg",
+    "taken": "2026-06-27",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "천장 패널과 길게 이어진 조명, 안전문 옆 노란 띠가 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true,
+      "stripe": "#c87840"
+    }
+  },
+  {
+    "page": 194645296,
+    "stations": [
+      "osm-node-6033315602"
+    ],
+    "subject": "승강장",
+    "file": "20260627 문래역 승강장.jpg",
+    "taken": "2026-06-27",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "회색 바닥과 천장 아래 긴 유리 안전문이 이어진다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true,
+      "stripe": "#4b916e"
+    }
+  },
+  {
+    "page": 194866827,
+    "stations": [
+      "osm-node-6033544692"
+    ],
+    "subject": "승강장",
+    "file": "20260630 3호선 연신내역 승강장.jpg",
+    "taken": "2026-06-30",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "흰 원기둥에 주황색 띠가 둘려 있다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "pillar": "round",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5",
+      "pillarColor": "#b5b7b0"
+    }
+  },
+  {
+    "page": 195038818,
+    "stations": [
+      "osm-node-5900500321"
+    ],
+    "subject": "승강장",
+    "file": "20260703 1호선 소사역 승강장.jpg",
+    "taken": "2026-07-03",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "노출된 파란 지붕 골조 아래 양쪽 안전문 사이로 바깥이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "pillar": "square",
+      "screenDoors": true,
+      "roofColor": "#466f83",
+      "pillarColor": "#557f96"
+    }
+  },
+  {
+    "page": 195038599,
+    "stations": [
+      "osm-node-355172683"
+    ],
+    "subject": "승강장",
+    "file": "20260703 영등포역 승강장.jpg",
+    "taken": "2026-07-03",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "청록색 기둥과 노출된 지붕 골조, 선로가 비치는 유리문이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "pillar": "round",
+      "screenDoors": true,
+      "roofColor": "#477267",
+      "pillarColor": "#668677"
+    }
+  },
+  {
+    "page": 195337488,
+    "stations": [
+      "osm-node-6033315045"
+    ],
+    "subject": "승강장",
+    "file": "20260707 2호선 강남역 승강장.jpg",
+    "taken": "2026-07-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "작은 사각 바닥 타일과 밝은 천장, 녹색 띠가 있는 안전문이 보인다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true,
+      "pattern": "small-tiles",
+      "stripe": "#4b916e"
+    }
+  },
+  {
+    "page": 195279847,
+    "stations": [
+      "osm-node-3426723675"
+    ],
+    "subject": "승강장",
+    "file": "20260707 명학역 승강장 2.jpg",
+    "taken": "2026-07-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "맞은편 승강장의 파란 지붕 테두리와 낮은 금속 골조가 보인다.",
+    "platform": {
+      "roof": "steel",
+      "screenDoors": true,
+      "roofColor": "#466f83"
+    }
+  },
+  {
+    "page": 195284759,
+    "stations": [
+      "osm-node-5896638421"
+    ],
+    "subject": "승강장",
+    "file": "20260707 안양역 승강장.jpg",
+    "taken": "2026-07-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "흰 기둥과 어두운 천장 사이에서 갈색 타일 바닥이 드러난다.",
+    "platform": {
+      "floor": "brown",
+      "roof": "exposed",
+      "pillar": "square",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 195332377,
+    "stations": [
+      "osm-node-5204562065"
+    ],
+    "subject": "승강장",
+    "file": "20260708 1호선 인천역 승강장 2.jpg",
+    "taken": "2026-07-08",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "촬영 구간은 승강장 위로 하늘이 열려 있고 양쪽에 안전문이 있다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "open",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 195332705,
+    "stations": [
+      "osm-node-5902086019"
+    ],
+    "subject": "승강장",
+    "file": "20260708 동인천역 승강장.jpg",
+    "taken": "2026-07-08",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "녹청색 철골 기둥과 보 사이로 하늘이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#466f83",
+      "pillarColor": "#557f96"
+    }
+  },
+  {
+    "page": 195333763,
+    "stations": [
+      "osm-node-5907965099"
+    ],
+    "subject": "승강장",
+    "file": "20260708 오이도역 승강장.jpg",
+    "taken": "2026-07-08",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "중앙 기둥에서 지붕을 양쪽으로 받치는 철골 보가 뻗어 있다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#477267",
+      "pillarColor": "#668677"
+    }
+  },
+  {
+    "page": 195486010,
+    "stations": [
+      "osm-node-5349743240"
+    ],
+    "subject": "승강장",
+    "file": "20260708 중앙역 승강장.jpg",
+    "taken": "2026-07-08",
+    "author": "Striker9498",
+    "license": "CC BY-SA 4.0",
+    "note": "녹색 철골 지붕과 투광 부분이 보인다. 4호선과 수인분당선이 함께 이용하는 역이다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "skylight",
+      "pillar": "round",
+      "screenDoors": true,
+      "roofColor": "#477267"
+    }
+  },
+  {
+    "page": 195485556,
+    "stations": [
+      "osm-node-5826529389"
+    ],
+    "subject": "승강장",
+    "file": "20260710 1호선 창동역 승강장.jpg",
+    "taken": "2026-07-10",
+    "author": "Striker9498",
+    "license": "CC BY-SA 4.0",
+    "note": "큰 회색 원기둥과 천장에 드러난 보가 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "exposed",
+      "pillar": "round",
+      "screenDoors": true,
+      "roofColor": "#535b5c",
+      "pillarColor": "#b5b7b0"
+    }
+  },
+  {
+    "page": 195760314,
+    "stations": [
+      "osm-node-5935738307"
+    ],
+    "subject": "승강장",
+    "file": "20260716 상왕십리역 승강장.jpg",
+    "taken": "2026-07-16",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "짧은 조명 모듈이 평평한 천장에 놓이고 벽에는 녹색 역명이 있다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 195796344,
+    "stations": [
+      "osm-node-6039313643"
+    ],
+    "subject": "승강장",
+    "file": "20260717 5호선 종로3가역 승강장 2.jpg",
+    "taken": "2026-07-17",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "밝은 경사 천장의 양쪽 면이 중앙에서 만나고 기둥에는 색 띠가 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "pitched",
+      "pillar": "round",
+      "screenDoors": true,
+      "roofColor": "#cac3b5",
+      "pillarColor": "#b5b7b0"
+    }
+  },
+  {
+    "page": 195799180,
+    "stations": [
+      "osm-node-6039314371"
+    ],
+    "subject": "승강장",
+    "file": "20260717 마포역 승강장 (마천, 하남풍산 방면).jpg",
+    "taken": "2026-07-17",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "연두색 천장과 밝은 벽 타일, 노란 승강장 가장자리가 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#a7ad8e"
+    }
+  },
+  {
+    "page": 195857767,
+    "stations": [
+      "osm-node-5937884722"
+    ],
+    "subject": "승강장",
+    "file": "20260718 2호선 신촌역 승강장.jpg",
+    "taken": "2026-07-18",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "금속빛 원기둥과 벽의 갈색 세로 띠가 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "pillar": "round",
+      "screenDoors": true,
+      "tactile": true,
+      "pillarColor": "#b5b7b0"
+    }
+  },
+  {
+    "page": 195857610,
+    "stations": [
+      "osm-node-5937884729"
+    ],
+    "subject": "승강장",
+    "file": "20260718 아현역 승강장.jpg",
+    "taken": "2026-07-18",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "밝은 타일 벽과 기둥에 녹색 수평 띠가 이어진다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "exposed",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 195893444,
+    "stations": [
+      "osm-node-6039313636"
+    ],
+    "subject": "승강장",
+    "file": "20260719 5호선 왕십리역 승강장.jpg",
+    "taken": "2026-07-19",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "연두색 천장 패널과 밝은 사각 바닥 타일이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "pillar": "square",
+      "screenDoors": true,
+      "roofColor": "#a7ad8e"
+    }
+  },
+  {
+    "page": 195892252,
+    "stations": [
+      "osm-node-6039314304"
+    ],
+    "subject": "승강장",
+    "file": "20260719 행당역 승강장.jpg",
+    "taken": "2026-07-19",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "세로로 좁은 흰 타일이 원기둥을 감싸고 있다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "pillar": "round",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5",
+      "pillarColor": "#b5b7b0",
+      "stripe": "#825b90"
+    }
+  },
+  {
+    "page": 195957908,
+    "stations": [
+      "osm-node-6039314384"
+    ],
+    "subject": "승강장",
+    "file": "20260721 5호선 신길역 승강장.jpg",
+    "taken": "2026-07-21",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "흰 기둥과 평평한 천장, 승강장의 노란 점자블록이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "pillar": "round",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5",
+      "stripe": "#825b90"
+    }
+  },
+  {
+    "page": 195963179,
+    "stations": [
+      "osm-node-6039314032"
+    ],
+    "subject": "승강장",
+    "file": "20260721 개화산역 승강장.jpg",
+    "taken": "2026-07-21",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "갈색 천장과 기둥의 파란 표지, 벽의 보라색 띠가 보인다.",
+    "platform": {
+      "floor": "rose",
+      "roof": "flat",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#a89683"
+    }
+  },
+  {
+    "page": 195962932,
+    "stations": [
+      "osm-node-6039314040"
+    ],
+    "subject": "승강장",
+    "file": "20260721 방화역 승강장.jpg",
+    "taken": "2026-07-21",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "금속 마감 원기둥 양쪽으로 유리 안전문이 보인다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "pillar": "round",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5",
+      "pillarColor": "#b5b7b0"
+    }
+  },
+  {
+    "page": 195957952,
+    "stations": [
+      "osm-node-6039313684"
+    ],
+    "subject": "승강장",
+    "file": "20260721 양평역(서울) 승강장.jpg",
+    "taken": "2026-07-21",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "청록빛 패널 천장과 벽의 보라색 띠, 긴 벤치가 보인다.",
+    "platform": {
+      "floor": "rose",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#9fa9a7"
+    }
+  },
+  {
+    "page": 195958051,
+    "stations": [
+      "osm-node-6039313989"
+    ],
+    "subject": "승강장",
+    "file": "20260721 오목교역 승강장.jpg",
+    "taken": "2026-07-21",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "베이지색 천장과 벽에 놓인 좌석, 노란 점자블록이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#a89683"
+    }
+  },
+  {
+    "page": 196049090,
+    "stations": [
+      "osm-node-5935738069"
+    ],
+    "subject": "승강장",
+    "file": "20260723 2호선 동대문역사문화공원역 스크린도어.jpg",
+    "taken": "2026-07-23",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "녹색 호선 띠 아래 검은 안전문과 앞쪽 노란 점자블록을 볼 수 있다.",
+    "platform": {
+      "floor": "sand",
+      "screenDoors": true,
+      "tactile": true,
+      "stripe": "#4b916e"
+    }
+  },
+  {
+    "page": 196048716,
+    "stations": [
+      "osm-node-6036161342"
+    ],
+    "subject": "승강장",
+    "file": "20260723 4호선 이촌역 승강장.jpg",
+    "taken": "2026-07-23",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "밝고 어두운 사각 타일이 섞인 바닥과 유리문 앞 노란 띠가 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "exposed",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5",
+      "pattern": "crossbands"
+    }
+  },
+  {
+    "page": 196176753,
+    "stations": [
+      "osm-node-1700849959"
+    ],
+    "subject": "승강장",
+    "file": "20260725 과천역 스크린도어.jpg",
+    "taken": "2026-07-25",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "바닥의 명암 차가 큰 격자 무늬와 안전문 앞 점자블록이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true,
+      "pattern": "checker"
+    }
+  },
+  {
+    "page": 196176111,
+    "stations": [
+      "osm-node-9357694467"
+    ],
+    "subject": "승강장",
+    "file": "20260725 남태령역 승강장(불암산 방면).jpg",
+    "taken": "2026-07-25",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "벽을 주황·청록·회색 면으로 나눴고, 바닥에도 서로 다른 색 타일이 놓였다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5",
+      "pattern": "crossbands",
+      "stripe": "#6487a0"
+    }
+  },
+  {
+    "page": 196177157,
+    "stations": [
+      "osm-node-355173127"
+    ],
+    "subject": "승강장",
+    "file": "20260725 인덕원역 승강장.jpg",
+    "taken": "2026-07-25",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "긴 백색 조명과 맞은편 벽의 푸른 띠가 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5"
+    }
+  },
+  {
+    "page": 196167369,
+    "stations": [
+      "osm-node-5895878281"
+    ],
+    "subject": "승강장",
+    "file": "20260725 천안역 승강장.jpg",
+    "taken": "2026-07-25",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "철골 지붕 끝 너머로 하늘이 열리고, 문 위에 전철역명이 표시돼 있다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 196227332,
+    "stations": [
+      "osm-node-6039313680"
+    ],
+    "subject": "승강장",
+    "file": "20260726 영등포시장역 승강장.jpg",
+    "taken": "2026-07-26",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "벽 쪽 긴 흰 마감과 광택이 있는 갈색 바닥이 보인다.",
+    "platform": {
+      "floor": "brown",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5"
+    }
+  },
+  {
+    "page": 197680439,
+    "stations": [
+      "osm-node-5911861569"
+    ],
+    "subject": "승강장",
+    "file": "20260727 한대앞역 승강장.jpg",
+    "taken": "2026-07-27",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "중앙 철골 기둥 위에 지붕이 펼쳐지고 양쪽 유리문으로 바깥이 보인다.",
+    "platform": {
+      "floor": "brown",
+      "roof": "steel",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#7c8177"
+    }
+  },
+  {
+    "page": 196415375,
+    "stations": [
+      "osm-node-6046634591"
+    ],
+    "subject": "승강장",
+    "file": "20260729 7호선 군자역 승강장.jpg",
+    "taken": "2026-07-29",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "밝은 바닥과 사각 기둥 옆으로 승강장 가장자리가 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5",
+      "pillarColor": "#b5b7b0"
+    }
+  },
+  {
+    "page": 196418284,
+    "stations": [
+      "osm-node-6046633867"
+    ],
+    "subject": "승강장",
+    "file": "20260729 7호선 상봉역 승강장.jpg",
+    "taken": "2026-07-29",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "작은 타일의 벽과 벽 쪽 벤치가 보인다.",
+    "platform": {
+      "floor": "brown",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 197680281,
+    "stations": [
+      "osm-node-6048954881"
+    ],
+    "subject": "승강장",
+    "file": "20260729 숭실대입구역 승강장.jpg",
+    "taken": "2026-07-29",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "밝은 기둥과 회녹색 벽 타일, 길게 이어지는 안전문이 보인다.",
+    "platform": {
+      "floor": "rose",
+      "roof": "flat",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5"
+    }
+  },
+  {
+    "page": 196487429,
+    "stations": [
+      "osm-node-6033312681"
+    ],
+    "subject": "승강장",
+    "file": "20260730 2호선 당산역 승강장.jpg",
+    "taken": "2026-07-30",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "짙은 금속 지붕 가운데 긴 채광 띠가 있고, 사각 기둥 옆 바닥에 노란 점자블록이 이어진다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "skylight",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#535b5c",
+      "pillarColor": "#83a296",
+      "pattern": "small-tiles",
+      "stripe": "#4b916e",
+      "hangingSign": "transfer-exit"
+    }
+  },
+  {
+    "page": 196782083,
+    "stations": [
+      "osm-node-6033315041"
+    ],
+    "subject": "승강장",
+    "file": "20260730 2호선 선릉역 스크린도어.jpg",
+    "taken": "2026-07-30",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "안전문 상부의 녹색 띠와 밝은 타일 바닥을 담은 사진이다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "screenDoors": true,
+      "roofColor": "#cac3b5",
+      "stripe": "#4b916e"
+    }
+  },
+  {
+    "page": 196500714,
+    "stations": [
+      "osm-node-6033315024"
+    ],
+    "subject": "승강장",
+    "file": "20260730 2호선 잠실역 승강장.jpg",
+    "taken": "2026-07-30",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "밝은 패널 천장과 분홍빛 바닥 타일, 유리 안전문이 보인다.",
+    "platform": {
+      "floor": "rose",
+      "roof": "flat",
+      "screenDoors": true,
+      "roofColor": "#cac3b5"
+    }
+  },
+  {
+    "page": 196509471,
+    "stations": [
+      "osm-node-6039313607"
+    ],
+    "subject": "승강장",
+    "file": "20260730 5호선 천호역 승강장.jpg",
+    "taken": "2026-07-30",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "짙은 갈색 천장 패널과 노란 점자블록이 보인다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#a89683"
+    }
+  },
+  {
+    "page": 196509818,
+    "stations": [
+      "osm-node-6039314079"
+    ],
+    "subject": "승강장",
+    "file": "20260730 광나루역 승강장 2.jpg",
+    "taken": "2026-07-30",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "큰 사각 바닥 타일과 명암이 나뉜 천장 면이 보인다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "screenDoors": true,
+      "pattern": "small-tiles"
+    }
+  },
+  {
+    "page": 196487574,
+    "stations": [
+      "osm-node-6033314467"
+    ],
+    "subject": "승강장",
+    "file": "20260730 신대방역 승강장.jpg",
+    "taken": "2026-07-30",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "천장의 트러스와 채광부 아래 연분홍 원기둥이 놓여 있다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "skylight",
+      "pillar": "round",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#7c8177",
+      "pillarColor": "#d0a18f",
+      "stripe": "#4b916e"
+    }
+  },
+  {
+    "page": 196611614,
+    "stations": [
+      "osm-node-5899527478"
+    ],
+    "subject": "승강장",
+    "file": "20260801 1호선 회기역 승강장.jpg",
+    "taken": "2026-08-01",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "녹색 지붕 골조와 넓게 벌어진 보, 밝은 원기둥이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "pillar": "round",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#477267",
+      "pillarColor": "#668677"
+    }
+  },
+  {
+    "page": 196611721,
+    "stations": [
+      "osm-node-6039314320"
+    ],
+    "subject": "승강장",
+    "file": "20260801 5호선 청구역 스크린도어.jpg",
+    "taken": "2026-08-01",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "유리 안전문 위에 보라색 호선 띠가 있다.",
+    "platform": {
+      "floor": "gray",
+      "screenDoors": true,
+      "stripe": "#825b90"
+    }
+  },
+  {
+    "page": 196596580,
+    "stations": [
+      "osm-node-6033315362"
+    ],
+    "subject": "승강장",
+    "file": "20260801 봉천역 승강장.jpg",
+    "taken": "2026-08-01",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "밝은 벽과 천장, 노란 유도 띠가 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5",
+      "stripe": "#4b916e"
+    }
+  },
+  {
+    "page": 196611390,
+    "stations": [
+      "osm-node-5935738081"
+    ],
+    "subject": "승강장",
+    "file": "20260801 을지로입구역 승강장.jpg",
+    "taken": "2026-08-01",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "작은 사각 타일 바닥과 유리 안전문 앞 황색 띠가 보인다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5",
+      "pattern": "small-tiles",
+      "stripe": "#4b916e"
+    }
+  },
+  {
+    "page": 196959205,
+    "stations": [
+      "osm-node-6033544415"
+    ],
+    "subject": "승강장",
+    "file": "20260807 3호선 약수역 승강장.jpg",
+    "taken": "2026-08-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "주황색 타일을 두른 둥근 기둥이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "pillar": "round",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5",
+      "pillarColor": "#d0a18f",
+      "stripe": "#c87840"
+    }
+  },
+  {
+    "page": 196958753,
+    "stations": [
+      "osm-node-5916874393"
+    ],
+    "subject": "승강장",
+    "file": "20260807 6호선 공덕역 승강장.jpg",
+    "taken": "2026-08-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "밝은 곡면 천장과 유리 안전문, 노란 점자블록이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "pillar": "round",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5"
+    }
+  },
+  {
+    "page": 196959207,
+    "stations": [
+      "osm-node-3846532985"
+    ],
+    "subject": "승강장",
+    "file": "20260807 6호선 약수역 승강장.jpg",
+    "taken": "2026-08-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "벽의 주황빛 마감과 밝은 원기둥, 바닥의 녹색 안내 띠가 있다.",
+    "platform": {
+      "floor": "cream",
+      "roof": "flat",
+      "pillar": "round",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5",
+      "pillarColor": "#b5b7b0"
+    }
+  },
+  {
+    "page": 196952420,
+    "stations": [
+      "osm-node-355173451"
+    ],
+    "subject": "승강장",
+    "file": "20260807 버티고개역 승강장.jpg",
+    "taken": "2026-08-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "곡면의 밝은 천장과 승강장 가장자리의 노란 띠가 보인다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "arch",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5"
+    }
+  },
+  {
+    "page": 196958506,
+    "stations": [
+      "osm-node-6033544404"
+    ],
+    "subject": "승강장",
+    "file": "20260807 압구정역 승강장.jpg",
+    "taken": "2026-08-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "밝은 벽과 옅은 베이지색 바닥이 유리 안전문과 맞닿는다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5",
+      "stripe": "#c87840"
+    }
+  },
+  {
+    "page": 197229036,
+    "stations": [
+      "osm-node-6036160365"
+    ],
+    "subject": "승강장",
+    "file": "20260811 4호선 총신대입구역 승강장 2.jpg",
+    "taken": "2026-08-11",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "정방형 기둥과 밝은 바닥, 안전문 위 청색 띠가 보인다.",
+    "platform": {
+      "floor": "cream",
+      "roof": "flat",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5",
+      "stripe": "#6487a0"
+    }
+  },
+  {
+    "page": 197229156,
+    "stations": [
+      "osm-node-6048954924"
+    ],
+    "subject": "승강장",
+    "file": "20260811 7호선 이수역 스크린도어.jpg",
+    "taken": "2026-08-11",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "유리 안전문 앞에서 노란 점자블록과 분홍빛 타일을 확인할 수 있다.",
+    "platform": {
+      "floor": "rose",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 197679756,
+    "stations": [
+      "osm-node-6048954880"
+    ],
+    "subject": "승강장",
+    "file": "20260811 상도역 승강장.jpg",
+    "taken": "2026-08-11",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "녹색 띠가 들어간 기둥과 연분홍 천장이 보인다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#baa79d"
+    }
+  },
+  {
+    "page": 197297576,
+    "stations": [
+      "osm-node-6048954789"
+    ],
+    "subject": "승강장",
+    "file": "20260812 광명사거리역 승강장.jpg",
+    "taken": "2026-08-12",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "회색 천장 패널과 점자블록, 분홍빛이 도는 타일 바닥이 보인다.",
+    "platform": {
+      "floor": "rose",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#9fa9a7",
+      "stripe": "#81875f"
+    }
+  },
+  {
+    "page": 197435016,
+    "stations": [
+      "osm-node-6033544273"
+    ],
+    "subject": "승강장",
+    "file": "20260814 3호선 양재역 수서방면 승강장.jpg",
+    "taken": "2026-08-14",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "밝은 바닥에 짙은 타일 띠가 있고 그 옆에 노란 점자블록이 놓였다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5",
+      "pattern": "crossbands"
+    }
+  },
+  {
+    "page": 197526046,
+    "stations": [
+      "osm-node-5900362223"
+    ],
+    "subject": "승강장",
+    "file": "20260815 1호선 신도림역 승강장.jpg",
+    "taken": "2026-08-15",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "외부 빛이 들어오는 트러스 지붕과 안전문이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "screenDoors": true,
+      "roofColor": "#7c8177"
+    }
+  },
+  {
+    "page": 198008587,
+    "stations": [
+      "osm-node-6033314750"
+    ],
+    "subject": "승강장",
+    "file": "20260817 2호선 신림역 스크린도어.jpg",
+    "taken": "2026-08-17",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "어두운 테두리의 유리문과 노란 점자블록이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 198626652,
+    "stations": [
+      "osm-node-6033314750"
+    ],
+    "subject": "대합실",
+    "file": "20260817 신림역 대합실 2.jpg",
+    "taken": "2026-08-17",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "대합실의 원기둥과 금속 천장, 상점 전면이 보인다."
+  },
+  {
+    "page": 198626165,
+    "stations": [
+      "osm-node-6033314750"
+    ],
+    "subject": "출입구 주변",
+    "file": "20260901 신림역 2번출구.jpg",
+    "taken": "2026-09-01",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "야간에 촬영한 2번 출구의 지상 거리 모습이다."
+  },
+  {
+    "page": 198920245,
+    "stations": [
+      "osm-node-3405090091"
+    ],
+    "subject": "승강장",
+    "file": "20260905 1호선 금정역 스크린도어.jpg",
+    "taken": "2026-09-05",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "지붕이 덮인 구간에서 유리문으로 열차가 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "screenDoors": true,
+      "roofColor": "#535b5c"
+    }
+  },
+  {
+    "page": 198920346,
+    "stations": [
+      "osm-node-3427906851"
+    ],
+    "subject": "승강장",
+    "file": "20260905 오산역 전철 승강장.jpg",
+    "taken": "2026-09-05",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "두꺼운 사각 기둥 아래 어두운 바닥과 노란 점자블록이 놓여 있다.",
+    "platform": {
+      "floor": "charcoal",
+      "roof": "steel",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#cac3b5"
+    }
+  },
+  {
+    "page": 200565823,
+    "stations": [
+      "osm-node-5812233466"
+    ],
+    "subject": "승강장",
+    "file": "20260929 4호선 창동역 승강장.jpg",
+    "taken": "2026-09-29",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "철골 지붕에 채광 띠가 있고, 승강장 바깥빛이 안전문에 비친다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "skylight",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#466f83",
+      "pillarColor": "#557f96"
+    }
+  },
+  {
+    "page": 202146598,
+    "stations": [
+      "osm-node-5896638407"
+    ],
+    "subject": "승강장",
+    "file": "20261023 독산역 승강장 2.jpg",
+    "taken": "2026-10-23",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "흰 타일 원기둥에 갈색 띠가 있고 승강장 옆에 바깥창이 보인다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "pillar": "round",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 202403395,
+    "stations": [
+      "osm-node-3834816087"
+    ],
+    "subject": "역사 외관",
+    "file": "20261029 용산역 역사.jpg",
+    "taken": "2026-10-29",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "공용 역사 전면에 유리로 둘러싸인 둥근 모서리와 층별 수평 띠가 보인다.",
+    "facade": "rounded-glass"
+  },
+  {
+    "page": 189425143,
+    "stations": [
+      "osm-node-6048955206"
+    ],
+    "subject": "역사 외관",
+    "file": "Jayang Station 20260416.jpg",
+    "taken": "2026-04-16",
+    "author": "Motoko C. K.",
+    "license": "CC BY 4.0",
+    "note": "고가 선로에 면한 청회색 외벽, 긴 가로 창, 지상으로 내려가는 외부 계단이 보인다.",
+    "facade": "elevated-blue"
+  },
+  {
+    "page": 203325602,
+    "stations": [
+      "osm-node-8068257770"
+    ],
+    "subject": "대합실",
+    "file": "소요산역 대합실.png",
+    "taken": "2026-11-16",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "note": "공용 대합실의 밝은색 벽과 개찰구 앞 노란 바닥 띠가 보인다."
+  },
+  {
+    "page": 203325603,
+    "stations": [
+      "osm-node-8068257770"
+    ],
+    "subject": "승강장",
+    "file": "소요산역 승강장 남행.png",
+    "taken": "2026-11-16",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "note": "짙은 노출 천장과 바깥 창, 승강장 옆 노란 점자블록이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "exposed",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#535b5c"
+    }
+  },
+  {
+    "page": 203325610,
+    "stations": [
+      "osm-node-8068257770"
+    ],
+    "subject": "역사 외관",
+    "file": "소요산역 역사 주간.png",
+    "taken": "2026-11-16",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "note": "옅은색 사각 프레임과 녹색 계열의 유리창이 전면을 이룬다.",
+    "facade": "green-grid"
+  },
+  {
+    "page": 199836808,
+    "stations": [
+      "osm-node-5896286340"
+    ],
+    "subject": "승강장",
+    "file": "송탄역 승강장 스크린도어.jpg",
+    "taken": "2026-09-16",
+    "author": "Bykim2012",
+    "license": "CC0",
+    "note": "녹색 보 아래 금속 테두리 안전문과 노란 점자블록이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "screenDoors": true,
+      "tactile": true,
+      "roofColor": "#477267"
+    }
+  },
+  {
+    "page": 203562823,
+    "stations": [
+      "osm-node-5896399353"
+    ],
+    "subject": "승강장",
+    "file": "수원 화서역 스크린도어.jpg",
+    "taken": "2026-11-16",
+    "author": "Bykim2012",
+    "license": "CC0",
+    "note": "근접 사진에 유리 안전문의 검은 테두리와 금속 상부 마감이 보인다.",
+    "platform": {
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 195841324,
+    "stations": [
+      "osm-node-12119884929"
+    ],
+    "subject": "공용 환승공간",
+    "file": "20260716 별내역 환승통로.jpg",
+    "taken": "2026-07-16",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "공용공간의 밝은 패널 벽과 둥근 기둥이 보인다."
+  },
+  {
+    "page": 196500952,
+    "stations": [
+      "osm-node-6033315024",
+      "osm-node-6094327359"
+    ],
+    "subject": "공용 환승공간",
+    "file": "20260730 잠실역 환승통로.jpg",
+    "taken": "2026-07-30",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "공용 통로의 양쪽 벽에 분홍색과 녹색 호선 띠가 이어진다."
+  },
+  {
+    "page": 185636584,
+    "stations": [
+      "osm-node-6033544236"
+    ],
+    "subject": "공용 환승공간",
+    "file": "20260307 수서역 환승통로.jpg",
+    "taken": "2026-03-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "회색 사각 바닥과 푸른 벽 마감 위로 흰 선형 조명이 이어진다."
+  },
+  {
+    "page": 190290637,
+    "stations": [
+      "osm-node-6039314378"
+    ],
+    "subject": "출입구",
+    "file": "20260424 여의나루역 2번 출구.jpg",
+    "taken": "2026-04-24",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "2번 출구의 지상 광장에 현대식 캐노피와 세로 출구 표지가 서 있다."
+  },
+  {
+    "page": 191257453,
+    "stations": [
+      "osm-node-6094327310"
+    ],
+    "subject": "공용 환승공간",
+    "file": "20260505 모란역 환승통로 2.jpg",
+    "taken": "2026-05-05",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "푸른 사각 타일의 벽을 노란 띠가 가로지르고, 밝은색 바닥과 천장 패널이 보인다.",
+    "publicSpace": "blue-tile-hall"
+  },
+  {
+    "page": 191655076,
+    "stations": [
+      "osm-node-6039313648"
+    ],
+    "subject": "출입구",
+    "file": "20260509 광화문역 5번 출구.jpg",
+    "taken": "2026-05-09",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "야간의 5번 출구에 각진 금속 프레임과 흰색 조명이 보인다.",
+    "publicSpace": "metal-entrance"
+  },
+  {
+    "page": 192173458,
+    "stations": [
+      "osm-node-6039313669"
+    ],
+    "subject": "공용 환승공간",
+    "file": "20260517 여의도역 환승게이트 2.jpg",
+    "taken": "2026-05-17",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "공용 환승부에 보라색 호선 표지가 붙은 금속 개찰구가 보인다."
+  },
+  {
+    "page": 193518465,
+    "stations": [
+      "osm-node-6048954840"
+    ],
+    "subject": "출입구",
+    "file": "20260606 신풍역 2번 출구.jpg",
+    "taken": "2026-06-06",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "2번 출구에 유리와 금속 프레임으로 만든 덮개가 있다.",
+    "publicSpace": "exit-pylon"
+  },
+  {
+    "page": 194866979,
+    "stations": [
+      "osm-node-6033544692",
+      "osm-node-6041674922",
+      "GTXA:연신내"
+    ],
+    "subject": "공용 출입구",
+    "file": "20260630 연신내역 6번 출구.jpg",
+    "taken": "2026-06-30",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "광장 쪽 독립 표지에 GTX-A와 3·6호선이 함께 적혀 있다. 회색 패널 아래 열린 출입문과 옆면의 유리창이 보인다.",
+    "publicSpace": "gray-street-entrance",
+    "view": "6번 출구 광장 쪽 전면"
+  },
+  {
+    "page": 195039212,
+    "stations": [
+      "osm-node-5900500321"
+    ],
+    "subject": "대합실",
+    "file": "20260703 소사역 개찰구.jpg",
+    "taken": "2026-07-03",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "금속 천장 아래 푸른 출구 안내와 개찰구가 보인다."
+  },
+  {
+    "page": 195283812,
+    "stations": [
+      "osm-node-5896399354"
+    ],
+    "subject": "공용 환승공간",
+    "file": "20260707 수원역 환승통로.jpg",
+    "taken": "2026-07-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "밝은 원기둥 사이에 노란 바닥 띠와 천장형 안내판이 보인다."
+  },
+  {
+    "page": 195332376,
+    "stations": [
+      "osm-node-5204562065"
+    ],
+    "subject": "공용 환승공간",
+    "file": "20260708 인천역 환승통로.jpg",
+    "taken": "2026-07-08",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "외부 빛이 들어오는 통로의 금속 지붕과 가는 기둥이 보인다."
+  },
+  {
+    "page": 195485711,
+    "stations": [
+      "osm-node-5812233466",
+      "osm-node-5826529389"
+    ],
+    "subject": "공용 환승공간",
+    "file": "20260710 창동역 환승통로.jpg",
+    "taken": "2026-07-10",
+    "author": "Striker9498",
+    "license": "CC BY-SA 4.0",
+    "note": "밝은색 벽과 기둥 사이로 파란 환승 표지가 이어진다."
+  },
+  {
+    "page": 195963417,
+    "stations": [
+      "osm-node-6039314384",
+      "osm-node-3213703909"
+    ],
+    "subject": "공용 환승공간",
+    "file": "20260721 신길역 환승통로.jpg",
+    "taken": "2026-07-21",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "원기둥의 타일 마감과 넓은 공용 통로가 보인다."
+  },
+  {
+    "page": 196227484,
+    "stations": [
+      "osm-node-6033314401",
+      "osm-node-6039314039"
+    ],
+    "subject": "공용 환승공간",
+    "file": "20260726 영등포구청역 환승통로.jpg",
+    "taken": "2026-07-26",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "밝은 사각 타일 벽과 원기둥에 녹색 띠가 둘려 있다."
+  },
+  {
+    "page": 196426490,
+    "stations": [
+      "osm-node-6039314378"
+    ],
+    "subject": "대합실",
+    "file": "20260729 여의나루역 개찰구.jpg",
+    "taken": "2026-07-29",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "어두운 천장과 기둥 아래 금속 개찰구가 놓여 있다."
+  },
+  {
+    "page": 196495709,
+    "stations": [
+      "osm-node-6033315041"
+    ],
+    "subject": "공용 환승공간",
+    "file": "20260730 선릉역 환승통로.jpg",
+    "taken": "2026-07-30",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "촬영 당시 천장 일부가 노출돼 있고 바닥에는 두 색의 띠가 보인다."
+  },
+  {
+    "page": 196611613,
+    "stations": [
+      "osm-node-5899527478"
+    ],
+    "subject": "대합실",
+    "file": "20260801 회기역 개찰구.jpg",
+    "taken": "2026-08-01",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "개찰구와 상점 사이로 노란 출구 표지가 매달려 있다."
+  },
+  {
+    "page": 197029669,
+    "stations": [
+      "osm-node-6033544282",
+      "osm-node-6048954955"
+    ],
+    "subject": "공용 환승공간",
+    "file": "20260807 고속터미널역 환승통로.jpg",
+    "taken": "2026-08-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "높게 휘어진 천장 아래 공용 통로와 측면 조명이 보인다."
+  },
+  {
+    "page": 197229158,
+    "stations": [
+      "osm-node-6048954924"
+    ],
+    "subject": "공용 환승공간",
+    "file": "20260811 7호선 이수역 환승통로.jpg",
+    "taken": "2026-08-11",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "초록빛 호선 안내와 나란히 놓인 계단·에스컬레이터가 보인다."
+  },
+  {
+    "page": 197526047,
+    "stations": [
+      "osm-node-6033364439",
+      "osm-node-5900362223"
+    ],
+    "subject": "공용 환승공간",
+    "file": "20260815 신도림역 환승통로.jpg",
+    "taken": "2026-08-15",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "밝은 천장과 띠가 둘린 원기둥, 사각 바닥 타일이 보인다."
+  },
+  {
+    "page": 196214200,
+    "stations": [
+      "osm-node-3426724599"
+    ],
+    "subject": "출입구",
+    "file": "Entrance to Jihaeng Station - 지행역 1번 입구.jpg",
+    "taken": "2026-07-25",
+    "author": "RyuMinjoo",
+    "license": "CC BY-SA 4.0",
+    "note": "1번 출입문 위에 파란 역명판이 있고 양쪽에 회색 원기둥이 있다.",
+    "publicSpace": "blue-portal"
+  },
+  {
+    "page": 193374674,
+    "stations": [
+      "osm-node-6039313648"
+    ],
+    "subject": "대합실",
+    "file": "Gwanghwamun station in 2026.jpg",
+    "taken": "2026-06-03",
+    "author": "Sadopaul",
+    "license": "CC BY-SA 4.0",
+    "note": "전통 석조 문 모티프와 어두운 루버 천장, 밝은 석재 마감이 보인다."
+  },
+  {
+    "page": 194930879,
+    "stations": [
+      "osm-node-355173440"
+    ],
+    "subject": "출입구",
+    "file": "Itaewon Station (Line 6) Exit 2.jpg",
+    "taken": "2026-06-22",
+    "author": "Qhairy",
+    "license": "CC BY 4.0",
+    "note": "2번 출구의 금속 프레임과 유리 덮개, 세로형 역명 표지가 보인다."
+  },
+  {
+    "page": 181702100,
+    "stations": [
+      "osm-node-5900500305"
+    ],
+    "subject": "대합실",
+    "file": "부천역 나가는 곳 풍경.jpg",
+    "taken": "2026-01-10",
+    "author": "Narubaru7",
+    "license": "CC BY 4.0",
+    "note": "넓은 공용 대합실에 노란 안내판과 밝은 선형 조명이 있다."
+  },
+  {
+    "page": 191173085,
+    "stations": [
+      "osm-node-6046634585"
+    ],
+    "subject": "역명 표지",
+    "file": "20260504 7호선 건대입구역 역명판.jpg",
+    "taken": "2026-05-04",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "7호선의 역명판과 올리브색 기하 무늬가 흰 사각 타일 벽에 붙어 있다."
+  },
+  {
+    "page": 185635443,
+    "stations": [
+      "GTXA:동탄"
+    ],
+    "subject": "승강장",
+    "file": "20260307GTX A 동탄역 승강장.jpg",
+    "taken": "2026-03-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "승강장 안전문 사이에 보라색 기둥이 있고 천장에 길게 조명이 이어진다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 190319270,
+    "stations": [
+      "L9:여의도"
+    ],
+    "subject": "승강장",
+    "file": "20260425 9호선 여의도역 승강장.jpg",
+    "taken": "2026-04-25",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "짙은 유리 안전문 위로 연속 조명과 천장 패널이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 190685477,
+    "stations": [
+      "GJ:홍대입구"
+    ],
+    "subject": "승강장",
+    "file": "20260429 경의중앙선 홍대입구역 승강장.jpg",
+    "taken": "2026-04-29",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "어두운 바닥 타일과 청록색 띠가 있는 안전문이 보인다.",
+    "platform": {
+      "floor": "brown",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 190673391,
+    "stations": [
+      "SH:초지"
+    ],
+    "subject": "승강장",
+    "file": "20260429 서해선 초지역 승강장.jpg",
+    "taken": "2026-04-29",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "흰 천장과 광택 바닥, 안전문 상단의 녹색 띠가 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 191253829,
+    "stations": [
+      "SB:서울숲"
+    ],
+    "subject": "승강장",
+    "file": "20260505 서울숲역 승강장.jpg",
+    "taken": "2026-05-05",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "연속 조명 아래 유리 안전문 위에 노란 호선 띠가 이어진다.",
+    "platform": {
+      "floor": "brown",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 191254321,
+    "stations": [
+      "SB:선정릉"
+    ],
+    "subject": "승강장",
+    "file": "20260505 수인분당선 선정릉역 승강장.jpg",
+    "taken": "2026-05-05",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "사각 천장 패널, 유리문과 색이 섞인 사각 바닥 무늬가 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 192014911,
+    "stations": [
+      "L9:사평"
+    ],
+    "subject": "승강장",
+    "file": "20260513 사평역 승강장.jpg",
+    "taken": "2026-05-13",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "밝은 바닥과 짙은색 문 테두리, 노란 점자블록이 이어진다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 192014893,
+    "stations": [
+      "L9:당산"
+    ],
+    "subject": "승강장",
+    "file": "20260515 9호선 당산역 승강장.jpg",
+    "taken": "2026-05-15",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "환승 안내판 뒤로 높은 천장과 넓은 승강장 바닥이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "pillar": "square",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 194730423,
+    "stations": [
+      "AREX:서울역"
+    ],
+    "subject": "승강장",
+    "file": "20260529 공항철도 서울역 종착역 승강장.jpg",
+    "taken": "2026-05-29",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "어두운 바닥과 긴 선형 조명이 보인다.",
+    "platform": {
+      "floor": "charcoal",
+      "roof": "flat",
+      "pillar": "square",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 194565183,
+    "stations": [
+      "L9:김포공항"
+    ],
+    "subject": "승강장",
+    "file": "20260618 9호선 김포공항역 승강장 개화역 방면.jpg",
+    "taken": "2026-06-18",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "둥근 기둥과 밝은 바닥, 금속색 문틀이 이어진다.",
+    "platform": {
+      "floor": "cream",
+      "roof": "flat",
+      "pillar": "round",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 194564913,
+    "stations": [
+      "L9:개화"
+    ],
+    "subject": "승강장",
+    "file": "20260618 개화역 승강장.jpg",
+    "taken": "2026-06-18",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "실외 승강장 지붕의 노출 골조와 양측 유리문이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 194731936,
+    "stations": [
+      "AREX:김포공항"
+    ],
+    "subject": "승강장",
+    "file": "20260618 공항철도 김포공항역 승강장.jpg",
+    "taken": "2026-06-18",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "둥근 금속빛 기둥과 푸른 호선 띠가 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "pillar": "round",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 194564961,
+    "stations": [
+      "GOLD:김포공항"
+    ],
+    "subject": "승강장",
+    "file": "20260618 김포 도시철도 김포공항역 승강장.jpg",
+    "taken": "2026-06-18",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "흰 천장과 녹색 계열의 문틀, 광택 바닥이 보인다.",
+    "platform": {
+      "floor": "brown",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 194629738,
+    "stations": [
+      "GTXA:서울역"
+    ],
+    "subject": "승강장",
+    "file": "20260627 GTX A 서울역 승강장.jpg",
+    "taken": "2026-06-27",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "광택 있는 회색 바닥과 연속 조명, 안전문 위의 보라색 역명 띠가 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "continuousLighting": true,
+      "stripe": "#a76f8c"
+    }
+  },
+  {
+    "page": 194723066,
+    "stations": [
+      "SL:대방"
+    ],
+    "subject": "승강장",
+    "file": "20260628 신림선 대방역 승강장.jpg",
+    "taken": "2026-06-28",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "흰색 안전문 틀과 넓은 사각 바닥 타일이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 194979286,
+    "stations": [
+      "IC2:서해구청"
+    ],
+    "subject": "승강장",
+    "file": "20260702 서해구청역 승강장.jpg",
+    "taken": "2026-07-02",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "승강장의 색 타일 무늬와 노란 점자블록이 보인다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 195039516,
+    "stations": [
+      "SH:소사"
+    ],
+    "subject": "승강장",
+    "file": "20260703 서해선 소사역 승강장.jpg",
+    "taken": "2026-07-03",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "밝은 천장과 광택 바닥, 벽면의 역명 표지가 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 195040070,
+    "stations": [
+      "SH:원종"
+    ],
+    "subject": "승강장",
+    "file": "20260703 원종역 승강장.jpg",
+    "taken": "2026-07-03",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "벤치와 바닥의 짙은 띠, 양쪽 안전문이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 195042199,
+    "stations": [
+      "GJ:한국항공대"
+    ],
+    "subject": "승강장",
+    "file": "20260703 한국항공대역 승강장 2.jpg",
+    "taken": "2026-07-03",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "바깥빛이 드는 지붕 골조와 네모 기둥이 보인다.",
+    "platform": {
+      "floor": "brown",
+      "roof": "steel",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 195088040,
+    "stations": [
+      "GJ:강매"
+    ],
+    "subject": "승강장",
+    "file": "20260704 강매역 승강장 2.jpg",
+    "taken": "2026-07-04",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "맞은편 승강장의 옥외 지붕과 금속 난간이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel"
+    }
+  },
+  {
+    "page": 195285015,
+    "stations": [
+      "GG:판교"
+    ],
+    "subject": "승강장",
+    "file": "20260707 경강선 판교역 승강장.jpg",
+    "taken": "2026-07-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "밝은 천장과 청색 문 상단 띠가 보인다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "pillar": "square",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 195279157,
+    "stations": [
+      "SB:수내"
+    ],
+    "subject": "승강장",
+    "file": "20260707 수내역 승강장.jpg",
+    "taken": "2026-07-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "금속빛 원기둥과 길게 이어지는 밝은 바닥이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "pillar": "round",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 195283813,
+    "stations": [
+      "SB:수원"
+    ],
+    "subject": "승강장",
+    "file": "20260707 수인분당선 수원역 승강장.jpg",
+    "taken": "2026-07-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "밝은 원기둥과 유리 안전문 위의 노란 띠가 보인다.",
+    "platform": {
+      "floor": "cream",
+      "roof": "flat",
+      "pillar": "round",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 195332640,
+    "stations": [
+      "SB:송도"
+    ],
+    "subject": "승강장",
+    "file": "20260708 송도역 승강장.jpg",
+    "taken": "2026-07-08",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "지상 승강장의 노출 지붕과 중앙 기둥이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "pillar": "square",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 195332382,
+    "stations": [
+      "SB:인천"
+    ],
+    "subject": "승강장",
+    "file": "20260708 수인분당선 인천역 승강장.jpg",
+    "taken": "2026-07-08",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "흰 계열 벽면·천장과 유리 안전문이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 195332830,
+    "stations": [
+      "SB:연수"
+    ],
+    "subject": "승강장",
+    "file": "20260708 연수역 승강장.jpg",
+    "taken": "2026-07-08",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "중앙 기둥이 지붕을 받치고 양쪽에서 바깥빛이 들어온다.",
+    "platform": {
+      "floor": "brown",
+      "roof": "steel",
+      "pillar": "square",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 196228109,
+    "stations": [
+      "GJ:왕십리"
+    ],
+    "subject": "승강장",
+    "file": "20260719 경의중앙선 왕십리역 승강장.jpg",
+    "taken": "2026-07-19",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "열린 지붕 아래 양쪽에 안전문과 노란 점자블록이 있다.",
+    "platform": {
+      "floor": "rose",
+      "roof": "steel",
+      "pillar": "square",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 195928087,
+    "stations": [
+      "SL:샛강"
+    ],
+    "subject": "승강장",
+    "file": "20260719 신림선 샛강역 승강장.jpg",
+    "taken": "2026-07-19",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "밝은 천장과 광택 바닥, 오른편 안전문이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 196283381,
+    "stations": [
+      "L9:샛강"
+    ],
+    "subject": "승강장",
+    "file": "20260727 9호선 샛강역 스크린도어.jpg",
+    "taken": "2026-07-27",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "문 위 금속 마감과 유리 안전문 앞의 노란 띠가 보인다.",
+    "platform": {
+      "floor": "gray",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 197526649,
+    "stations": [
+      "SH:김포공항"
+    ],
+    "subject": "승강장",
+    "file": "20260815 서해선 김포공항역 승강장.jpg",
+    "taken": "2026-08-15",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "둥근 기둥과 흰색 천장, 문 위의 연두색 띠가 보인다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "pillar": "round",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 196418333,
+    "stations": [
+      "GJ:상봉"
+    ],
+    "subject": "승강장",
+    "file": "20260729 경의중앙선 상봉역 승강장.jpg",
+    "taken": "2026-07-29",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "실외 승강장의 지붕 보와 유리문 앞 점자블록이 보인다.",
+    "platform": {
+      "floor": "brown",
+      "roof": "steel",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 196418335,
+    "stations": [
+      "GC:상봉"
+    ],
+    "subject": "승강장",
+    "file": "20260729 경춘선 상봉역 승강장.jpg",
+    "taken": "2026-07-29",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "지붕이 덮인 승강장 양쪽으로 유리 안전문과 창이 보인다.",
+    "platform": {
+      "floor": "charcoal",
+      "roof": "steel",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 196489136,
+    "stations": [
+      "L9:마곡나루"
+    ],
+    "subject": "승강장",
+    "file": "20260730 9호선 마곡나루역 승강장.jpg",
+    "taken": "2026-07-30",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "밝은 타일과 흰색 원기둥이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "pillar": "round",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 196495710,
+    "stations": [
+      "SB:선릉"
+    ],
+    "subject": "승강장",
+    "file": "20260730 수인분당선 선릉역 승강장.jpg",
+    "taken": "2026-07-30",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "촬영 당시 노출된 천장과 어두운 문틀이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "exposed",
+      "pillar": "square",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 196611616,
+    "stations": [
+      "GJ:회기"
+    ],
+    "subject": "승강장",
+    "file": "20260801 경의중앙선 회기역 승강장.jpg",
+    "taken": "2026-08-01",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "녹색 지붕 골조와 양측으로 열려 있는 승강장이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "pillar": "round",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 197029476,
+    "stations": [
+      "L9:고속터미널"
+    ],
+    "subject": "승강장",
+    "file": "20260807 9호선 고속터미널역 승강장.jpg",
+    "taken": "2026-08-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "어두운 유리문과 밝은 타일 바닥이 보인다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "pillar": "square",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 197419886,
+    "stations": [
+      "L9:신논현"
+    ],
+    "subject": "승강장",
+    "file": "20260814 9호선 신논현역 승강장 2.jpg",
+    "taken": "2026-08-14",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "넓고 광택이 있는 바닥과 금속색 천장이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 197420262,
+    "stations": [
+      "SBD:양재"
+    ],
+    "subject": "승강장",
+    "file": "20260814 신분당선 양재역 승강장.jpg",
+    "taken": "2026-08-14",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "둥근 흰 기둥과 밝은 승강장 바닥이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "pillar": "round",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 198008846,
+    "stations": [
+      "SB:강남구청"
+    ],
+    "subject": "승강장",
+    "file": "20260817 수인분당선 강남구청역 승강장 (인천방면).jpg",
+    "taken": "2026-08-17",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "밝은 바닥과 천장, 노란 문 상단 띠가 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 198007508,
+    "stations": [
+      "SH:부천종합운동장"
+    ],
+    "subject": "승강장",
+    "file": "20260822 서해선 부천종합운동장역 승강장.jpg",
+    "taken": "2026-08-22",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "어두운 유리 안전문과 밝은 기둥이 보인다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "pillar": "square",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 198401999,
+    "stations": [
+      "AREX:홍대입구"
+    ],
+    "subject": "승강장",
+    "file": "20260829 인천국제공항철도 홍대입구역 승강장.jpg",
+    "taken": "2026-08-29",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "금속색 천장과 안전문 앞 점자블록이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 198920582,
+    "stations": [
+      "L9:노량진"
+    ],
+    "subject": "승강장",
+    "file": "20260905 9호선 노량진역 승강장.jpg",
+    "taken": "2026-09-05",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "흰 원기둥에 노란 띠가 둘려 있다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "pillar": "round",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 199414400,
+    "stations": [
+      "L9:종합운동장"
+    ],
+    "subject": "승강장",
+    "file": "20260913 9호선 종합운동장역 스크린도어.jpg",
+    "taken": "2026-09-13",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "어두운 유리문과 바닥의 노란 점자블록이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 192670585,
+    "stations": [
+      "GC:가평"
+    ],
+    "subject": "승강장",
+    "file": "가평역 승강장.png",
+    "taken": "2026-05-23",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "note": "청록색 기둥과 노출된 지붕, 바깥빛이 드는 유리 안전문이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "pillar": "round",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 199198624,
+    "stations": [
+      "GOLD:걸포북변"
+    ],
+    "subject": "승강장",
+    "file": "걸포북변역 승강장.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "note": "밝은 천장과 연한 바닥 타일에 노란 점자블록이 놓였다.",
+    "platform": {
+      "floor": "cream",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 199747958,
+    "stations": [
+      "GOLD:구래"
+    ],
+    "subject": "승강장",
+    "file": "구래역 승강장.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "note": "굽은 천장과 큰 원형 조명 아래 승강장이 이어진다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "arch",
+      "pillar": "round",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 199073632,
+    "stations": [
+      "GOLD:고촌"
+    ],
+    "subject": "승강장",
+    "file": "김포고촌역 승강장.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "note": "밝은 벽면과 사각 타일 바닥에 짙은 띠가 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 199370264,
+    "stations": [
+      "GOLD:마산"
+    ],
+    "subject": "승강장",
+    "file": "김포마산역 승강장.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "note": "오른쪽 안전문 옆 바닥에 승차 대기선이 놓여 있다.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 199191159,
+    "stations": [
+      "GOLD:사우"
+    ],
+    "subject": "승강장",
+    "file": "사우역 승강장.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "note": "밝은 패널 천장과 바닥 타일, 유리 안전문이 보인다.",
+    "platform": {
+      "floor": "cream",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 192672244,
+    "stations": [
+      "GC:상천"
+    ],
+    "subject": "승강장",
+    "file": "상천역 승강장.png",
+    "taken": "2026-05-23",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "note": "옥외 승강장의 지붕 골조와 청록색 기둥, 바깥 난간이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "pillar": "square",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 181704093,
+    "stations": [
+      "SB:소래포구"
+    ],
+    "subject": "역사 외관",
+    "file": "소래포구역 소래역남로에서 바라본 역사.jpg",
+    "taken": "2026-01-09",
+    "author": "Narubaru7",
+    "license": "CC BY 4.0",
+    "note": "도로에서 본 고가 역사 외벽의 연속 창과 밝은 외장 패널이 보인다."
+  },
+  {
+    "page": 199754338,
+    "stations": [
+      "GOLD:양촌"
+    ],
+    "subject": "승강장",
+    "file": "양촌역 승강장.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "note": "지상 구간의 밝은 외벽과 어두운 바닥, 승강장 바깥 창이 보인다.",
+    "platform": {
+      "floor": "charcoal",
+      "roof": "exposed",
+      "pillar": "square",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 201665134,
+    "stations": [
+      "EVER:명지대"
+    ],
+    "subject": "대합실",
+    "file": "용인경전철 명지대역 대합실.jpg",
+    "taken": "2026-10-13",
+    "author": "Bykim2012",
+    "license": "CC0",
+    "note": "바깥빛이 드는 유리 외벽과 대합실의 광택 바닥이 보인다."
+  },
+  {
+    "page": 199363183,
+    "stations": [
+      "GOLD:운양"
+    ],
+    "subject": "승강장",
+    "file": "운양역 승강장.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "note": "반복되는 곡면 천장과 흰 벽면, 유리 안전문이 보인다.",
+    "platform": {
+      "floor": "cream",
+      "roof": "arch",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 199365860,
+    "stations": [
+      "GOLD:장기"
+    ],
+    "subject": "승강장",
+    "file": "장기역 승강장.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "note": "흰 천장과 승강장의 사각 타일 바닥이 보인다.",
+    "platform": {
+      "floor": "cream",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 192804582,
+    "stations": [
+      "GC:청평"
+    ],
+    "subject": "승강장",
+    "file": "청평역 승강장.png",
+    "taken": "2026-05-23",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "note": "노출된 지붕 골조와 파란색 기둥 마감, 양쪽 안전문이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "pillar": "square",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 196418283,
+    "file": "20260729 7호선 상봉역 역명판.jpg",
+    "taken": "2026-07-29",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6046633867"
+    ],
+    "subject": "역명 표지",
+    "note": "7호선 상봉역 역명판."
+  },
+  {
+    "page": 198628934,
+    "file": "20260729 상봉역 경의중앙선 문산방면 타는곳 에스컬레이터.jpg",
+    "taken": "2026-07-29",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "GJ:상봉"
+    ],
+    "subject": "대합실",
+    "note": "상봉역 경의중앙선 문산방면 타는곳 에스컬레이터."
+  },
+  {
+    "page": 198628931,
+    "file": "20260729 상봉역 경의중앙선 용문방면 타는곳 계단.jpg",
+    "taken": "2026-07-29",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "GJ:상봉"
+    ],
+    "subject": "대합실",
+    "note": "상봉역 경의중앙선 용문방면 타는곳 계단."
+  },
+  {
+    "page": 198628930,
+    "file": "20260729 상봉역 경춘선 타는곳 에스컬레이터 및 계단.jpg",
+    "taken": "2026-07-29",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "GC:상봉"
+    ],
+    "subject": "대합실",
+    "note": "상봉역 경춘선 타는곳 에스컬레이터 및 계단."
+  },
+  {
+    "page": 196509819,
+    "file": "20260730 광나루역 승강장.jpg",
+    "taken": "2026-07-30",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6039314079"
+    ],
+    "subject": "승강장",
+    "note": "광나루역 승강장.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "screenDoors": true,
+      "pillar": "square"
+    }
+  },
+  {
+    "page": 196509817,
+    "file": "20260730 광나루역 역명판.jpg",
+    "taken": "2026-07-30",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6039314079"
+    ],
+    "subject": "역명 표지",
+    "note": "광나루역 역명판."
+  },
+  {
+    "page": 196611389,
+    "file": "20260801 을지로입구역 역명판.jpg",
+    "taken": "2026-08-01",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-5935738081"
+    ],
+    "subject": "역명 표지",
+    "note": "을지로입구역 역명판."
+  },
+  {
+    "page": 199198625,
+    "file": "걸포북변역 1번출구.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:걸포북변"
+    ],
+    "subject": "출입구",
+    "note": "걸포북변역 1번출구."
+  },
+  {
+    "page": 199198627,
+    "file": "걸포북변역 대합실.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:걸포북변"
+    ],
+    "subject": "대합실",
+    "note": "걸포북변역 대합실."
+  },
+  {
+    "page": 199198635,
+    "file": "걸포북변역 역명판.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:걸포북변"
+    ],
+    "subject": "역명 표지",
+    "note": "걸포북변역 역명판."
+  },
+  {
+    "page": 194564912,
+    "file": "20260618 개화역 역명판.jpg",
+    "taken": "2026-06-18",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:개화"
+    ],
+    "subject": "역명 표지",
+    "note": "개화역 역명판."
+  },
+  {
+    "page": 195039517,
+    "file": "20260703 서해선 소사역 역명판.jpg",
+    "taken": "2026-07-03",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "SH:소사"
+    ],
+    "subject": "역명 표지",
+    "note": "서해선 소사역 역명판."
+  },
+  {
+    "page": 195285196,
+    "file": "20260707 판교역 환승통로.jpg",
+    "taken": "2026-07-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "GG:판교",
+      "SBD:판교"
+    ],
+    "subject": "공용 환승공간",
+    "note": "환승 통로에 경강선과 신분당선 색으로 나뉜 승차 방향 표지가 걸려 있다."
+  },
+  {
+    "page": 195963180,
+    "file": "20260721 개화산역 역명판.jpg",
+    "taken": "2026-07-21",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6039314032"
+    ],
+    "subject": "역명 표지",
+    "note": "개화산역 역명판."
+  },
+  {
+    "page": 196512613,
+    "file": "20260730 수인분당선 선릉역 역명판.jpg",
+    "taken": "2026-07-30",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "SB:선릉"
+    ],
+    "subject": "역명 표지",
+    "note": "수인분당선 선릉역 역명판."
+  },
+  {
+    "page": 197678479,
+    "file": "20260817 선릉역 환승통로.jpg",
+    "taken": "2026-08-17",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6033315041",
+      "SB:선릉"
+    ],
+    "subject": "공용 환승공간",
+    "note": "선릉역 환승통로."
+  },
+  {
+    "page": 192670587,
+    "file": "가평역 대합실.png",
+    "taken": "2026-05-23",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GC:가평"
+    ],
+    "subject": "대합실",
+    "note": "가평역 대합실."
+  },
+  {
+    "page": 192670586,
+    "file": "가평역 역명판 기둥형.png",
+    "taken": "2026-05-23",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GC:가평"
+    ],
+    "subject": "역명 표지",
+    "note": "가평역 역명판 기둥형."
+  },
+  {
+    "page": 199370265,
+    "file": "김포마산역 2번출구.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:마산"
+    ],
+    "subject": "출입구",
+    "note": "김포마산역 2번출구."
+  },
+  {
+    "page": 199370262,
+    "file": "김포마산역 대합실.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:마산"
+    ],
+    "subject": "대합실",
+    "note": "김포마산역 대합실."
+  },
+  {
+    "page": 199370270,
+    "file": "김포마산역 역명판.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:마산"
+    ],
+    "subject": "역명 표지",
+    "note": "김포마산역 역명판."
+  },
+  {
+    "page": 201640517,
+    "file": "부발역 승강장.png",
+    "taken": "2026-10-12",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GG:부발"
+    ],
+    "subject": "승강장",
+    "note": "여주·충주 방면 고상 승강장에 노출된 철골 지붕, 사각 기둥과 회색 바닥이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "screenDoors": true,
+      "pillar": "square"
+    }
+  },
+  {
+    "page": 199175419,
+    "file": "풍무역 대합실.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:풍무"
+    ],
+    "subject": "대합실",
+    "note": "흰 원형 기둥 사이로 개찰구와 노란 점자블록이 이어진다."
+  },
+  {
+    "page": 190673713,
+    "file": "20260429 서해선 초지역 역명판.jpg",
+    "taken": "2026-04-29",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "SH:초지"
+    ],
+    "subject": "역명 표지",
+    "note": "서해선 초지역 역명판."
+  },
+  {
+    "page": 196048714,
+    "file": "20260723 4호선 이촌역 역명판.jpg",
+    "taken": "2026-07-23",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6036161342"
+    ],
+    "subject": "역명 표지",
+    "note": "4호선 이촌역 역명판."
+  },
+  {
+    "page": 196275884,
+    "file": "20260727 서해선 초지역 승강장.jpg",
+    "taken": "2026-07-27",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "SH:초지"
+    ],
+    "subject": "승강장",
+    "note": "서해선 초지역 승강장.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 196275883,
+    "file": "20260727 서해선 초지역 승강장 2.jpg",
+    "taken": "2026-07-27",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "SH:초지"
+    ],
+    "subject": "승강장",
+    "note": "서해선 초지역 승강장 2.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 196509469,
+    "file": "20260730 5호선 천호역 역명판.jpg",
+    "taken": "2026-07-30",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6039313607"
+    ],
+    "subject": "역명 표지",
+    "note": "5호선 천호역 역명판."
+  },
+  {
+    "page": 198891279,
+    "file": "20260905 서해선 초지역 승강장 원시 방면.jpg",
+    "taken": "2026-09-05",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "SH:초지"
+    ],
+    "subject": "승강장",
+    "note": "서해선 초지역 승강장 원시 방면.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 198891280,
+    "file": "20260905 서해선 초지역 승강장 일산 방면.jpg",
+    "taken": "2026-09-05",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "SH:초지"
+    ],
+    "subject": "승강장",
+    "note": "서해선 초지역 승강장 일산 방면.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 199175421,
+    "file": "풍무역 2번출구.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:풍무"
+    ],
+    "subject": "출입구",
+    "note": "풍무역 2번출구."
+  },
+  {
+    "page": 199175420,
+    "file": "풍무역 승강장.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:풍무"
+    ],
+    "subject": "승강장",
+    "note": "보라색 표시가 있는 밝은 바닥을 따라 한쪽에 안전문이 이어진다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 199175436,
+    "file": "풍무역 역명판.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:풍무"
+    ],
+    "subject": "역명 표지",
+    "note": "풍무역 역명판."
+  },
+  {
+    "page": 192014892,
+    "file": "20260513 사평역 역명판.jpg",
+    "taken": "2026-05-13",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:사평"
+    ],
+    "subject": "역명 표지",
+    "note": "사평역 역명판."
+  },
+  {
+    "page": 195848187,
+    "file": "20260718 GTX-A 서울역 승강장.jpg",
+    "taken": "2026-07-18",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "GTXA:서울역"
+    ],
+    "subject": "승강장",
+    "note": "GTX-A의 보라색 역명 띠와 승강장 안전문을 볼 수 있다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 196176112,
+    "file": "20260725 남태령역 승강장(오이도 방면).jpg",
+    "taken": "2026-07-25",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-9357694467"
+    ],
+    "subject": "승강장",
+    "note": "남태령역 승강장(오이도 방면).",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 196176110,
+    "file": "20260725 남태령역 역명판.jpg",
+    "taken": "2026-07-25",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-9357694467"
+    ],
+    "subject": "역명 표지",
+    "note": "남태령역 역명판."
+  },
+  {
+    "page": 199747960,
+    "file": "구래역 1번출구.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:구래"
+    ],
+    "subject": "출입구",
+    "note": "구래역 1번출구."
+  },
+  {
+    "page": 199747959,
+    "file": "구래역 2번출구.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:구래"
+    ],
+    "subject": "출입구",
+    "note": "구래역 2번출구."
+  },
+  {
+    "page": 199747967,
+    "file": "구래역 역명판.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:구래"
+    ],
+    "subject": "역명 표지",
+    "note": "구래역 역명판."
+  },
+  {
+    "page": 192672245,
+    "file": "상천역 대합실.png",
+    "taken": "2026-05-23",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GC:상천"
+    ],
+    "subject": "대합실",
+    "note": "상천역 대합실."
+  },
+  {
+    "page": 192672243,
+    "file": "상천역 역명판 기둥형.png",
+    "taken": "2026-05-23",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GC:상천"
+    ],
+    "subject": "역명 표지",
+    "note": "상천역 역명판 기둥형."
+  },
+  {
+    "page": 192672257,
+    "file": "상천역 역사.png",
+    "taken": "2026-05-23",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GC:상천"
+    ],
+    "subject": "역사 외관",
+    "note": "입구 정면에서 옥상 역명판과 상부 유리창, 사각 출입문을 확인할 수 있다."
+  },
+  {
+    "page": 192672256,
+    "file": "상천역 폴사인.png",
+    "taken": "2026-05-23",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GC:상천"
+    ],
+    "subject": "역명 표지",
+    "note": "상천역 폴사인."
+  },
+  {
+    "page": 185045682,
+    "file": "20260226 학여울역 역명판.jpg",
+    "taken": "2026-02-26",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6033544537"
+    ],
+    "subject": "역명 표지",
+    "note": "학여울역 역명판."
+  },
+  {
+    "page": 190678383,
+    "file": "20260429 대곡역 경의중앙선 서해선 승강장.jpg",
+    "taken": "2026-04-29",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "GJ:대곡",
+      "SH:대곡"
+    ],
+    "subject": "공용 승강장",
+    "note": "경의중앙선과 서해선 공용 승강장에 둥근 기둥과 철골 지붕이 보인다.",
+    "platform": {
+      "floor": "brown",
+      "roof": "steel",
+      "pillar": "round"
+    }
+  },
+  {
+    "page": 190678566,
+    "file": "20260429 대곡역 서해선 경의중앙선 환승통로.jpg",
+    "taken": "2026-04-29",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "GJ:대곡",
+      "SH:대곡"
+    ],
+    "subject": "공용 환승공간",
+    "note": "대곡역 서해선 경의중앙선 환승통로."
+  },
+  {
+    "page": 195041666,
+    "file": "20260703 경의중앙선, 서해선 대곡역 승강장.jpg",
+    "taken": "2026-07-03",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "GJ:대곡",
+      "SH:대곡"
+    ],
+    "subject": "공용 승강장",
+    "note": "공용 승강장의 한쪽은 안전문, 다른 쪽은 난간으로 보이며 중앙에 원형 기둥이 서 있다.",
+    "platform": {
+      "floor": "brown",
+      "roof": "steel",
+      "pillar": "round"
+    }
+  },
+  {
+    "page": 196365002,
+    "file": "20260728 신목동역 승강장.jpg",
+    "taken": "2026-07-28",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:신목동"
+    ],
+    "subject": "승강장",
+    "note": "안전문과 오른쪽 벽 사이로 밝은 회색 바닥이 이어진다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 196365001,
+    "file": "20260728 신목동역 역명판.jpg",
+    "taken": "2026-07-28",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:신목동"
+    ],
+    "subject": "역명 표지",
+    "note": "신목동역 역명판."
+  },
+  {
+    "page": 196958754,
+    "file": "20260807 6호선 공덕역 역명판.jpg",
+    "taken": "2026-08-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-5916874393"
+    ],
+    "subject": "역명 표지",
+    "note": "6호선 공덕역 역명판."
+  },
+  {
+    "page": 197229157,
+    "file": "20260811 7호선 이수역 승강장.jpg",
+    "taken": "2026-08-11",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6048954924"
+    ],
+    "subject": "승강장",
+    "note": "7호선 이수역 승강장.",
+    "platform": {
+      "floor": "sand",
+      "roof": "exposed",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 196547444,
+    "file": "Guseong X110.jpg",
+    "taken": "2026-07-31",
+    "author": "Brilliantsun456",
+    "license": "CC BY-SA 4.0",
+    "stations": [
+      "GTXA:구성"
+    ],
+    "subject": "역명 표지",
+    "note": "안전문 위의 보라색 노선 띠와 구성 역명, 동탄·성남 방향 표지가 보인다."
+  },
+  {
+    "page": 195161145,
+    "file": "구성역 5번 출구 엘리베이터.jpg",
+    "taken": "2026-07-05",
+    "author": "Bykim2012",
+    "license": "CC0",
+    "stations": [
+      "GTXA:구성"
+    ],
+    "subject": "출입구",
+    "note": "5번 출구 유리 옆면에 구성 역명과 GTX-A 표지가 붙어 있다.",
+    "view": "역명이 보이는 유리 옆면"
+  },
+  {
+    "page": 195161143,
+    "file": "구성역 5번출구 주변.jpg",
+    "taken": "2026-07-05",
+    "author": "Bykim2012",
+    "license": "CC0",
+    "stations": [
+      "GTXA:구성"
+    ],
+    "subject": "출입구",
+    "note": "도로 건너편에서 본 5번 출구의 긴 유리면과 한쪽으로 경사진 지붕이다.",
+    "view": "신정로에서 본 차양"
+  },
+  {
+    "page": 195161144,
+    "file": "구성역 5번출구 탑승구.jpg",
+    "taken": "2026-07-05",
+    "author": "Bykim2012",
+    "license": "CC0",
+    "stations": [
+      "GTXA:구성"
+    ],
+    "subject": "출입구",
+    "note": "최상부에 보라색 구성역 5번 표지가 있고 아래에는 유리문과 접근 경사로가 있다.",
+    "view": "5번 출구 유리문 정면"
+  },
+  {
+    "page": 194979189,
+    "file": "분당선 복정역 표지.jpg",
+    "taken": "2026-07-02",
+    "author": "Bykim2012",
+    "license": "CC0",
+    "stations": [
+      "SB:복정"
+    ],
+    "subject": "역명 표지",
+    "note": "분당선 복정역 표지."
+  },
+  {
+    "page": 195040069,
+    "file": "20260703 원종역 역명판.jpg",
+    "taken": "2026-07-03",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "SH:원종"
+    ],
+    "subject": "역명 표지",
+    "note": "원종역 역명판."
+  },
+  {
+    "page": 195279849,
+    "file": "20260707 명학역 승강장.jpg",
+    "taken": "2026-07-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-3426723675"
+    ],
+    "subject": "승강장",
+    "note": "명학역 승강장.",
+    "platform": {
+      "floor": "brown",
+      "roof": "steel",
+      "screenDoors": true,
+      "pillar": "round"
+    }
+  },
+  {
+    "page": 202146599,
+    "file": "20261023 독산역 승강장.jpg",
+    "taken": "2026-10-23",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-5896638407"
+    ],
+    "subject": "승강장",
+    "note": "독산역 승강장.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "screenDoors": true,
+      "pillar": "round"
+    }
+  },
+  {
+    "page": 184547580,
+    "file": "20260220 4호선 삼각지역 역명판.jpg",
+    "taken": "2026-02-20",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6036161332"
+    ],
+    "subject": "역명 표지",
+    "note": "4호선 삼각지역 역명판."
+  },
+  {
+    "page": 184547578,
+    "file": "20260220 6호선 삼각지역 역명판.jpg",
+    "taken": "2026-02-20",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-355173107"
+    ],
+    "subject": "역명 표지",
+    "note": "6호선 삼각지역 역명판."
+  },
+  {
+    "page": 185636911,
+    "file": "20260307 대청역 역명판.jpg",
+    "taken": "2026-03-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6033544526"
+    ],
+    "subject": "역명 표지",
+    "note": "대청역 역명판."
+  },
+  {
+    "page": 185636586,
+    "file": "20260307 수서역 GTX A 개찰구.jpg",
+    "taken": "2026-03-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "GTXA:수서"
+    ],
+    "subject": "대합실",
+    "note": "GTX-A 수서역 개찰구 위로 승차 방향과 출구 안내판이 보인다."
+  },
+  {
+    "page": 197027068,
+    "file": "20260808 2호선 강남역 내선순환 승강장.jpg",
+    "taken": "2026-08-08",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6033315045"
+    ],
+    "subject": "승강장",
+    "note": "2호선 강남역 내선순환 승강장.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 199414399,
+    "file": "20260913 9호선 종합운동장역 환승통로 주변.jpg",
+    "taken": "2026-09-13",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:종합운동장"
+    ],
+    "subject": "공용 환승공간",
+    "note": "9호선 종합운동장역 환승통로 주변."
+  },
+  {
+    "page": 199991690,
+    "file": "20260922 4호선 삼각지역 승강장.jpg",
+    "taken": "2026-09-22",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6036161332"
+    ],
+    "subject": "승강장",
+    "note": "4호선 삼각지역 승강장.",
+    "platform": {
+      "floor": "brown",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 200138005,
+    "file": "20260924 수인분당선 수서역 게이트.jpg",
+    "taken": "2026-09-24",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "SB:수서"
+    ],
+    "subject": "대합실",
+    "note": "수인분당선 수서역 개찰구 위로 둥근 조명이 줄지어 있다."
+  },
+  {
+    "page": 199073628,
+    "file": "김포고촌역 1번출구.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:고촌"
+    ],
+    "subject": "출입구",
+    "note": "김포고촌역 1번출구."
+  },
+  {
+    "page": 199073629,
+    "file": "김포고촌역 대합실.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:고촌"
+    ],
+    "subject": "대합실",
+    "note": "김포고촌역 대합실."
+  },
+  {
+    "page": 199073636,
+    "file": "김포고촌역 역명판.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:고촌"
+    ],
+    "subject": "역명 표지",
+    "note": "김포고촌역 역명판."
+  },
+  {
+    "page": 185635442,
+    "file": "20260307 GTX A 동탄역 역명판.jpg",
+    "taken": "2026-03-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "GTXA:동탄"
+    ],
+    "subject": "역명 표지",
+    "note": "GTX A 동탄역 역명판."
+  },
+  {
+    "page": 195796167,
+    "file": "20260717 5호선 종로3가역 승강장.jpg",
+    "taken": "2026-07-17",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6039313643"
+    ],
+    "subject": "승강장",
+    "note": "5호선 종로3가역 승강장.",
+    "platform": {
+      "floor": "sand",
+      "roof": "pitched",
+      "screenDoors": true,
+      "pillar": "square"
+    }
+  },
+  {
+    "page": 195796166,
+    "file": "20260717 5호선 종로3가역 역명판.jpg",
+    "taken": "2026-07-17",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6039313643"
+    ],
+    "subject": "역명 표지",
+    "note": "5호선 종로3가역 역명판."
+  },
+  {
+    "page": 196177156,
+    "file": "20260725 인덕원역 역명판.jpg",
+    "taken": "2026-07-25",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-355173127"
+    ],
+    "subject": "역명 표지",
+    "note": "인덕원역 역명판."
+  },
+  {
+    "page": 196488965,
+    "file": "20260730 마곡나루역 환승통로.jpg",
+    "taken": "2026-07-30",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:마곡나루",
+      "AREX:마곡나루"
+    ],
+    "subject": "공용 환승공간",
+    "note": "두 노선 사이의 환승 통로에 무빙워크와 갈색 벽면이 이어진다."
+  },
+  {
+    "page": 196488192,
+    "file": "20260730 인천공항철도 마곡나루역 승강장.jpg",
+    "taken": "2026-07-30",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "AREX:마곡나루"
+    ],
+    "subject": "승강장",
+    "note": "인천공항철도 마곡나루역 승강장.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "pillar": "square"
+    }
+  },
+  {
+    "page": 196488193,
+    "file": "20260730 인천공항철도 마곡나루역 역명판.jpg",
+    "taken": "2026-07-30",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "AREX:마곡나루"
+    ],
+    "subject": "역명 표지",
+    "note": "인천공항철도 마곡나루역 역명판."
+  },
+  {
+    "page": 197422649,
+    "file": "20260814 9호선 신논현역 승강장 3.jpg",
+    "taken": "2026-08-14",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:신논현"
+    ],
+    "subject": "승강장",
+    "note": "9호선 신논현역 승강장 3.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "pillar": "round"
+    }
+  },
+  {
+    "page": 197419749,
+    "file": "20260814 9호선 신논현역 승강장 및 스크린도어.jpg",
+    "taken": "2026-08-14",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:신논현"
+    ],
+    "subject": "승강장",
+    "note": "9호선 신논현역 승강장 및 스크린도어.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 197419750,
+    "file": "20260814 9호선 신논현역 역명판.jpg",
+    "taken": "2026-08-14",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:신논현"
+    ],
+    "subject": "역명 표지",
+    "note": "9호선 신논현역 역명판."
+  },
+  {
+    "page": 199191158,
+    "file": "사우역 3번출구.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:사우"
+    ],
+    "subject": "출입구",
+    "note": "사우역 3번출구."
+  },
+  {
+    "page": 199191156,
+    "file": "사우역 대합실.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:사우"
+    ],
+    "subject": "대합실",
+    "note": "사우역 대합실."
+  },
+  {
+    "page": 199191165,
+    "file": "사우역 역명판.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:사우"
+    ],
+    "subject": "역명 표지",
+    "note": "사우역 역명판."
+  },
+  {
+    "page": 194034954,
+    "file": "20260617 김포 도시철도 김포공항역 환승통로.jpg",
+    "taken": "2026-06-17",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "GOLD:김포공항"
+    ],
+    "subject": "공용 환승공간",
+    "note": "김포 도시철도 김포공항역 환승통로."
+  },
+  {
+    "page": 194034952,
+    "file": "20260617 서해선 김포공항역 만남의 광장.jpg",
+    "taken": "2026-06-17",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "SH:김포공항"
+    ],
+    "subject": "대합실",
+    "note": "서해선 김포공항역 만남의 광장."
+  },
+  {
+    "page": 194565186,
+    "file": "20260618 9호선 김포공항역 역명판 개화역 방면.jpg",
+    "taken": "2026-06-18",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:김포공항"
+    ],
+    "subject": "역명 표지",
+    "note": "9호선 김포공항역 역명판 개화역 방면."
+  },
+  {
+    "page": 194564960,
+    "file": "20260618 김포 도시철도 김포공항역 역명판.jpg",
+    "taken": "2026-06-18",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "GOLD:김포공항"
+    ],
+    "subject": "역명 표지",
+    "note": "김포 도시철도 김포공항역 역명판."
+  },
+  {
+    "page": 194565182,
+    "file": "20260618 인천국제공항철도 김포공항역 승강장.jpg",
+    "taken": "2026-06-18",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "AREX:김포공항"
+    ],
+    "subject": "승강장",
+    "note": "인천국제공항철도 김포공항역 승강장.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "screenDoors": true,
+      "pillar": "round"
+    }
+  },
+  {
+    "page": 194565181,
+    "file": "20260618 인천국제공항철도 김포공항역 역명판 계양역 방면.jpg",
+    "taken": "2026-06-18",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "AREX:김포공항"
+    ],
+    "subject": "역명 표지",
+    "note": "인천국제공항철도 김포공항역 역명판 계양역 방면."
+  },
+  {
+    "page": 196284183,
+    "file": "20260727 김포도시철도 김포공항역 승강장.jpg",
+    "taken": "2026-07-27",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "GOLD:김포공항"
+    ],
+    "subject": "승강장",
+    "note": "김포도시철도 김포공항역 승강장.",
+    "platform": {
+      "floor": "brown",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 196279373,
+    "file": "20260727 서해선 김포공항역 스크린도어.jpg",
+    "taken": "2026-07-27",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "SH:김포공항"
+    ],
+    "subject": "승강장",
+    "note": "서해선 김포공항역 스크린도어.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 196959206,
+    "file": "20260807 3호선 약수역 역명판.jpg",
+    "taken": "2026-08-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6033544415"
+    ],
+    "subject": "역명 표지",
+    "note": "3호선 약수역 역명판."
+  },
+  {
+    "page": 196959211,
+    "file": "20260807 6호선 약수역 역명판.jpg",
+    "taken": "2026-08-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-3846532985"
+    ],
+    "subject": "역명 표지",
+    "note": "6호선 약수역 역명판."
+  },
+  {
+    "page": 197679843,
+    "file": "20260809 국회의사당역 승강장.jpg",
+    "taken": "2026-08-09",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:국회의사당"
+    ],
+    "subject": "승강장",
+    "note": "유리 안전문을 따라 광택이 있는 회색 바닥과 밝은 천장이 이어진다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "pillar": "round"
+    }
+  },
+  {
+    "page": 197297845,
+    "file": "20260812 9호선 김포공항역 스크린도어.jpg",
+    "taken": "2026-08-12",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:김포공항"
+    ],
+    "subject": "승강장",
+    "note": "9호선 김포공항역 스크린도어.",
+    "platform": {
+      "floor": "gray",
+      "roof": "arch",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 197362968,
+    "file": "20260812 인천공항철도 김포공항역 스크린도어.jpg",
+    "taken": "2026-08-12",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "AREX:김포공항"
+    ],
+    "subject": "승강장",
+    "note": "인천공항철도 김포공항역 스크린도어.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 185472610,
+    "file": "20260304 신답역 역명판.jpg",
+    "taken": "2026-03-04",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6049150862"
+    ],
+    "subject": "역명 표지",
+    "note": "신답역 역명판."
+  },
+  {
+    "page": 191257452,
+    "file": "20260505 모란역 환승통로.jpg",
+    "taken": "2026-05-05",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6094327310",
+      "SB:모란"
+    ],
+    "subject": "공용 환승공간",
+    "note": "환승 통로에 파란 타일 벽과 점자블록이 꺾이는 곳이 보인다."
+  },
+  {
+    "page": 194645295,
+    "file": "20260627 문래역 역명판.jpg",
+    "taken": "2026-06-27",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6033315602"
+    ],
+    "subject": "역명 표지",
+    "note": "문래역 역명판."
+  },
+  {
+    "page": 195959465,
+    "file": "20260721 신방화역 승강장.jpg",
+    "taken": "2026-07-21",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:신방화"
+    ],
+    "subject": "승강장",
+    "note": "안전문 반대편에 흰 사각 기둥이 있고 상부에는 안내 화면이 걸려 있다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "pillar": "square"
+    }
+  },
+  {
+    "page": 195959466,
+    "file": "20260721 신방화역 역명판.jpg",
+    "taken": "2026-07-21",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:신방화"
+    ],
+    "subject": "역명 표지",
+    "note": "신방화역 역명판."
+  },
+  {
+    "page": 195958049,
+    "file": "20260721 오목교역 역명판.jpg",
+    "taken": "2026-07-21",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6039313989"
+    ],
+    "subject": "역명 표지",
+    "note": "오목교역 역명판."
+  },
+  {
+    "page": 195958048,
+    "file": "20260721 오목교역 역명판 2.jpg",
+    "taken": "2026-07-21",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6039313989"
+    ],
+    "subject": "역명 표지",
+    "note": "오목교역 역명판 2."
+  },
+  {
+    "page": 196952419,
+    "file": "20260807 버티고개역 역명판.jpg",
+    "taken": "2026-08-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-355173451"
+    ],
+    "subject": "역명 표지",
+    "note": "버티고개역 역명판."
+  },
+  {
+    "page": 197679066,
+    "file": "20260815 9호선 김포공항역 승강장.jpg",
+    "taken": "2026-08-15",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:김포공항"
+    ],
+    "subject": "승강장",
+    "note": "9호선 김포공항역 승강장.",
+    "platform": {
+      "floor": "sand",
+      "roof": "flat",
+      "screenDoors": true,
+      "pillar": "round"
+    }
+  },
+  {
+    "page": 203140588,
+    "file": "20261112 서해선 김포공항역 게이트.jpg",
+    "taken": "2026-11-12",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "SH:김포공항"
+    ],
+    "subject": "대합실",
+    "note": "서해선 김포공항역 게이트."
+  },
+  {
+    "page": 203140449,
+    "file": "20261112 서해선 김포공항역 승강장.jpg",
+    "taken": "2026-11-12",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "SH:김포공항"
+    ],
+    "subject": "승강장",
+    "note": "서해선 김포공항역 승강장.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "pillar": "round"
+    }
+  },
+  {
+    "page": 203928734,
+    "file": "20261112 서해선 김포공항역 승강장 일산 방면.jpg",
+    "taken": "2026-11-12",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "SH:김포공항"
+    ],
+    "subject": "승강장",
+    "note": "서해선 김포공항역 승강장 일산 방면.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "pillar": "round"
+    }
+  },
+  {
+    "page": 191254320,
+    "file": "20260505 수인분당선 선정릉역 역명판.jpg",
+    "taken": "2026-05-05",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "SB:선정릉"
+    ],
+    "subject": "역명 표지",
+    "note": "수인분당선 선정릉역 역명판."
+  },
+  {
+    "page": 195760315,
+    "file": "20260716 상왕십리역 역명판.jpg",
+    "taken": "2026-07-16",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-5935738307"
+    ],
+    "subject": "역명 표지",
+    "note": "상왕십리역 역명판."
+  },
+  {
+    "page": 198627235,
+    "file": "20260807 9호선 샛강역 개찰구.jpg",
+    "taken": "2026-08-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:샛강"
+    ],
+    "subject": "대합실",
+    "note": "9호선 샛강역 개찰구."
+  },
+  {
+    "page": 197438180,
+    "file": "20260814 샛강역 환승통로.jpg",
+    "taken": "2026-08-14",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:샛강",
+      "SL:샛강"
+    ],
+    "subject": "공용 환승공간",
+    "note": "샛강역 환승통로."
+  },
+  {
+    "page": 197435627,
+    "file": "20260814 선정릉역 3번 출구.jpg",
+    "taken": "2026-08-14",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "SB:선정릉",
+      "L9:선정릉"
+    ],
+    "subject": "공용 출입구",
+    "note": "선정릉역 3번 출구 전면에 낮은 계단, 넓은 차양과 노란 점자블록이 있다."
+  },
+  {
+    "page": 197438179,
+    "file": "20260814 신림선 샛강역 스크린도어.jpg",
+    "taken": "2026-08-14",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "SL:샛강"
+    ],
+    "subject": "승강장",
+    "note": "신림선 샛강역 스크린도어.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 194723065,
+    "file": "20260628 신림선 대방역 역명판.jpg",
+    "taken": "2026-06-28",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "SL:대방"
+    ],
+    "subject": "역명 표지",
+    "note": "신림선 대방역 역명판."
+  },
+  {
+    "page": 195283811,
+    "file": "20260707 수인분당선 수원역 역명판.jpg",
+    "taken": "2026-07-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "SB:수원"
+    ],
+    "subject": "역명 표지",
+    "note": "수인분당선 수원역 역명판."
+  },
+  {
+    "page": 195959390,
+    "file": "20260721 공항시장역 승강장.jpg",
+    "taken": "2026-07-21",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:공항시장"
+    ],
+    "subject": "승강장",
+    "note": "안전문 옆에 밝은 기둥과 광택 있는 바닥이 이어진다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "pillar": "square"
+    }
+  },
+  {
+    "page": 195959389,
+    "file": "20260721 공항시장역 역명판.jpg",
+    "taken": "2026-07-21",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:공항시장"
+    ],
+    "subject": "역명 표지",
+    "note": "공항시장역 역명판."
+  },
+  {
+    "page": 196176754,
+    "file": "20260725 과천역 승강장.jpg",
+    "taken": "2026-07-25",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-1700849959"
+    ],
+    "subject": "승강장",
+    "note": "과천역 승강장.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 196176752,
+    "file": "20260725 과천역 역명판.jpg",
+    "taken": "2026-07-25",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-1700849959"
+    ],
+    "subject": "역명 표지",
+    "note": "과천역 역명판."
+  },
+  {
+    "page": 198626434,
+    "file": "20260830 봉은사역 승강장.jpg",
+    "taken": "2026-08-30",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:봉은사"
+    ],
+    "subject": "승강장",
+    "note": "안전문 맞은편 벽을 따라 의자가 있고 천장 조명이 승강장 방향으로 이어진다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 198626436,
+    "file": "20260830 봉은사역 역명판.jpg",
+    "taken": "2026-08-30",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:봉은사"
+    ],
+    "subject": "역명 표지",
+    "note": "봉은사역 역명판."
+  },
+  {
+    "page": 183804422,
+    "file": "20260212 7호선 가산디지털단지역 역명판.jpg",
+    "taken": "2026-02-12",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6048954804"
+    ],
+    "subject": "역명 표지",
+    "note": "7호선 가산디지털단지역 역명판."
+  },
+  {
+    "page": 190685476,
+    "file": "20260429 경의중앙선 홍대입구역 역명판.jpg",
+    "taken": "2026-04-29",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "GJ:홍대입구"
+    ],
+    "subject": "역명 표지",
+    "note": "경의중앙선 홍대입구역 역명판."
+  },
+  {
+    "page": 191420445,
+    "file": "20260501 뚝섬역 역명판.jpg",
+    "taken": "2026-05-01",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-5935554448"
+    ],
+    "subject": "역명 표지",
+    "note": "뚝섬역 역명판."
+  },
+  {
+    "page": 195796003,
+    "file": "20260717 마포역 승강장.jpg",
+    "taken": "2026-07-17",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6039314371"
+    ],
+    "subject": "승강장",
+    "note": "마포역 승강장.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "pillar": "round"
+    }
+  },
+  {
+    "page": 195799181,
+    "file": "20260717 마포역 승강장 (방화 방면).jpg",
+    "taken": "2026-07-17",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6039314371"
+    ],
+    "subject": "승강장",
+    "note": "마포역 승강장 (방화 방면).",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 195796004,
+    "file": "20260717 마포역 역명판.jpg",
+    "taken": "2026-07-17",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6039314371"
+    ],
+    "subject": "역명 표지",
+    "note": "마포역 역명판."
+  },
+  {
+    "page": 198007507,
+    "file": "20260822 서해선 부천종합운동장역 스크린도어.jpg",
+    "taken": "2026-08-22",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "SH:부천종합운동장"
+    ],
+    "subject": "승강장",
+    "note": "서해선 부천종합운동장역 스크린도어.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 199363175,
+    "file": "운양역 3번출구.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:운양"
+    ],
+    "subject": "출입구",
+    "note": "운양역 3번출구."
+  },
+  {
+    "page": 199363173,
+    "file": "운양역 4번출구.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:운양"
+    ],
+    "subject": "출입구",
+    "note": "운양역 4번출구."
+  },
+  {
+    "page": 199363174,
+    "file": "운양역 대합실.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:운양"
+    ],
+    "subject": "대합실",
+    "note": "운양역 대합실."
+  },
+  {
+    "page": 199363181,
+    "file": "운양역 역명판.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:운양"
+    ],
+    "subject": "역명 표지",
+    "note": "운양역 역명판."
+  },
+  {
+    "page": 191161334,
+    "file": "20260504 6호선 태릉입구역 역명판.jpg",
+    "taken": "2026-05-04",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6041673025"
+    ],
+    "subject": "역명 표지",
+    "note": "6호선 태릉입구역 역명판."
+  },
+  {
+    "page": 191161656,
+    "file": "20260504 7호선 태릉입구역 역명판.jpg",
+    "taken": "2026-05-04",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6046633872"
+    ],
+    "subject": "역명 표지",
+    "note": "7호선 태릉입구역 역명판."
+  },
+  {
+    "page": 192014898,
+    "file": "20260515 9호선 당산역 역명판.jpg",
+    "taken": "2026-05-15",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:당산"
+    ],
+    "subject": "역명 표지",
+    "note": "9호선 당산역 역명판."
+  },
+  {
+    "page": 196487428,
+    "file": "20260730 9호선 당산역 스크린도어.jpg",
+    "taken": "2026-07-30",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:당산"
+    ],
+    "subject": "승강장",
+    "note": "9호선 당산역 스크린도어.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 196487426,
+    "file": "20260730 9호선 당산역 승강장.jpg",
+    "taken": "2026-07-30",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:당산"
+    ],
+    "subject": "승강장",
+    "note": "9호선 당산역 승강장.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "pillar": "round"
+    }
+  },
+  {
+    "page": 198627475,
+    "file": "20260807 9호선 고속터미널역 대합실 내려가는길.jpg",
+    "taken": "2026-08-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:고속터미널"
+    ],
+    "subject": "대합실",
+    "note": "9호선 고속터미널역 대합실 내려가는길."
+  },
+  {
+    "page": 198401997,
+    "file": "20260829 인천국제공항철도 홍대입구역 역명판.jpg",
+    "taken": "2026-08-29",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "AREX:홍대입구"
+    ],
+    "subject": "역명 표지",
+    "note": "인천국제공항철도 홍대입구역 역명판."
+  },
+  {
+    "page": 199365859,
+    "file": "장기역 1번출구.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:장기"
+    ],
+    "subject": "출입구",
+    "note": "장기역 1번출구."
+  },
+  {
+    "page": 199365862,
+    "file": "장기역 대합실.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:장기"
+    ],
+    "subject": "대합실",
+    "note": "장기역 대합실."
+  },
+  {
+    "page": 199365865,
+    "file": "장기역 역명판.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:장기"
+    ],
+    "subject": "역명 표지",
+    "note": "장기역 역명판."
+  },
+  {
+    "page": 192804583,
+    "file": "청평역 대합실.png",
+    "taken": "2026-05-23",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GC:청평"
+    ],
+    "subject": "대합실",
+    "note": "청평역 대합실."
+  },
+  {
+    "page": 192804581,
+    "file": "청평역 역명판 기둥형.png",
+    "taken": "2026-05-23",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GC:청평"
+    ],
+    "subject": "역명 표지",
+    "note": "청평역 역명판 기둥형."
+  },
+  {
+    "page": 196415376,
+    "file": "20260729 7호선 군자역 역명판.jpg",
+    "taken": "2026-07-29",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6046634591"
+    ],
+    "subject": "역명 표지",
+    "note": "7호선 군자역 역명판."
+  },
+  {
+    "page": 181702103,
+    "file": "경기도 부천역 자유로 방면 남부 광장.jpg",
+    "taken": "2026-01-10",
+    "author": "Narubaru7",
+    "license": "CC BY 4.0",
+    "stations": [
+      "osm-node-5900500305"
+    ],
+    "subject": "역 앞 광장",
+    "note": "경기도 부천역 자유로 방면 남부 광장."
+  },
+  {
+    "page": 181702095,
+    "file": "부천역 남부 자유로 방면의 계단 모습.jpg",
+    "taken": "2026-01-10",
+    "author": "Narubaru7",
+    "license": "CC BY 4.0",
+    "stations": [
+      "osm-node-5900500305"
+    ],
+    "subject": "출입구",
+    "note": "남부광장에서 보이는 넓은 계단 위에 부천역·매장 입구 표지가 걸려 있다. 양옆의 원기둥, 기둥 사이의 철골 차양, 광장 포장을 촬영본과 대조했다.",
+    "view": "남부광장 계단과 역명 표지"
+  },
+  {
+    "page": 181700529,
+    "file": "부천역 부천로 방면의 북부 광장.jpg",
+    "taken": "2026-01-10",
+    "author": "Narubaru7",
+    "license": "CC BY 4.0",
+    "stations": [
+      "osm-node-5900500305"
+    ],
+    "subject": "역 앞 광장",
+    "note": "부천역 부천로 방면의 북부 광장."
+  },
+  {
+    "page": 181702096,
+    "file": "부천역 타는 곳 풍경.jpg",
+    "taken": "2026-01-10",
+    "author": "Narubaru7",
+    "license": "CC BY 4.0",
+    "stations": [
+      "osm-node-5900500305"
+    ],
+    "subject": "대합실",
+    "note": "승강장으로 들어가는 개찰구와 위쪽의 타는 곳 안내판이다."
+  },
+  {
+    "page": 203325604,
+    "file": "소요산역 승강장 북행.png",
+    "taken": "2026-11-16",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "osm-node-8068257770"
+    ],
+    "subject": "승강장",
+    "note": "소요산역 승강장 북행.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 203325609,
+    "file": "소요산역 역사 야간.png",
+    "taken": "2026-11-16",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "osm-node-8068257770"
+    ],
+    "subject": "역사 외관",
+    "note": "소요산역 역사 야간."
+  },
+  {
+    "page": 203325612,
+    "file": "소요산역 폴사인.png",
+    "taken": "2026-11-16",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "osm-node-8068257770"
+    ],
+    "subject": "역명 표지",
+    "note": "소요산역 폴사인."
+  },
+  {
+    "page": 183804209,
+    "file": "20260212 7호선 대림역 역명판.jpg",
+    "taken": "2026-02-12",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6048953573"
+    ],
+    "subject": "역명 표지",
+    "note": "7호선 대림역 역명판."
+  },
+  {
+    "page": 195332375,
+    "file": "20260708 1호선 인천역 승강장.jpg",
+    "taken": "2026-07-08",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-5204562065"
+    ],
+    "subject": "승강장",
+    "note": "1호선 인천역 승강장.",
+    "platform": {
+      "floor": "brown",
+      "roof": "steel",
+      "screenDoors": true,
+      "pillar": "round"
+    }
+  },
+  {
+    "page": 195892253,
+    "file": "20260719 행당역 역명판.jpg",
+    "taken": "2026-07-19",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6039314304"
+    ],
+    "subject": "역명 표지",
+    "note": "행당역 역명판."
+  },
+  {
+    "page": 197679754,
+    "file": "20260811 상도역 역명판.jpg",
+    "taken": "2026-08-11",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6048954880"
+    ],
+    "subject": "역명 표지",
+    "note": "상도역 역명판."
+  },
+  {
+    "page": 197526449,
+    "file": "20260815 킨텍스역 개찰구.jpg",
+    "taken": "2026-08-15",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "GTXA:킨텍스"
+    ],
+    "subject": "대합실",
+    "note": "보라색 승차 방향 표지 아래로 개찰구가 나란히 놓여 있다."
+  },
+  {
+    "page": 191848136,
+    "file": "Heukseok Station Exit 1.jpg",
+    "taken": "2026-05-12",
+    "author": "Wrexhamfans123",
+    "license": "CC0",
+    "stations": [
+      "L9:흑석"
+    ],
+    "subject": "출입구",
+    "note": "흑석역 1번 출구의 차양과 계단을 볼 수 있다."
+  },
+  {
+    "page": 191848207,
+    "file": "Heukseok Station Exit 2.jpg",
+    "taken": "2026-05-12",
+    "author": "Wrexhamfans123",
+    "license": "CC0",
+    "stations": [
+      "L9:흑석"
+    ],
+    "subject": "출입구",
+    "note": "흑석역 2번 출구의 차양과 계단을 볼 수 있다."
+  },
+  {
+    "page": 191848245,
+    "file": "Heukseok Station Exit 3.jpg",
+    "taken": "2026-05-12",
+    "author": "Wrexhamfans123",
+    "license": "CC0",
+    "stations": [
+      "L9:흑석"
+    ],
+    "subject": "출입구",
+    "note": "흑석역 3번 출구의 차양과 계단을 볼 수 있다."
+  },
+  {
+    "page": 191848279,
+    "file": "Heukseok Station Exit 4.jpg",
+    "taken": "2026-05-12",
+    "author": "Wrexhamfans123",
+    "license": "CC0",
+    "stations": [
+      "L9:흑석"
+    ],
+    "subject": "출입구",
+    "note": "흑석역 4번 출구의 차양과 계단을 볼 수 있다."
+  },
+  {
+    "page": 194644986,
+    "file": "20260627 2호선 영등포구청역 역명판.jpg",
+    "taken": "2026-06-27",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6033314401"
+    ],
+    "subject": "역명 표지",
+    "note": "2호선 영등포구청역 역명판."
+  },
+  {
+    "page": 197420257,
+    "file": "20260814 3호선 양재역 승강장.jpg",
+    "taken": "2026-08-14",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6033544273"
+    ],
+    "subject": "승강장",
+    "note": "3호선 양재역 승강장.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 197420255,
+    "file": "20260814 3호선 양재역 역명판.jpg",
+    "taken": "2026-08-14",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6033544273"
+    ],
+    "subject": "역명 표지",
+    "note": "3호선 양재역 역명판."
+  },
+  {
+    "page": 197420256,
+    "file": "20260814 신분당선 양재역 역명판.jpg",
+    "taken": "2026-08-14",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "SBD:양재"
+    ],
+    "subject": "역명 표지",
+    "note": "신분당선 양재역 역명판."
+  },
+  {
+    "page": 199754332,
+    "file": "양촌역 1번출구.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:양촌"
+    ],
+    "subject": "출입구",
+    "note": "양촌역 1번출구."
+  },
+  {
+    "page": 199754331,
+    "file": "양촌역 2번출구.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:양촌"
+    ],
+    "subject": "출입구",
+    "note": "양촌역 2번출구."
+  },
+  {
+    "page": 199754330,
+    "file": "양촌역 대합실.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:양촌"
+    ],
+    "subject": "대합실",
+    "note": "양촌역 대합실."
+  },
+  {
+    "page": 199754340,
+    "file": "양촌역 역명판.png",
+    "taken": "2026-09-06",
+    "author": "YanggoK",
+    "license": "CC BY 4.0",
+    "stations": [
+      "GOLD:양촌"
+    ],
+    "subject": "역명 표지",
+    "note": "양촌역 역명판."
+  },
+  {
+    "page": 195569097,
+    "file": "20260712 9호선 여의도역 승강장.jpg",
+    "taken": "2026-07-12",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "L9:여의도"
+    ],
+    "subject": "승강장",
+    "note": "9호선 여의도역 승강장.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 196227165,
+    "file": "20260726 5호선 여의도역 승강장.jpg",
+    "taken": "2026-07-26",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6039313669"
+    ],
+    "subject": "승강장",
+    "note": "5호선 여의도역 승강장.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "pillar": "round"
+    }
+  },
+  {
+    "page": 196227330,
+    "file": "20260726 영등포시장역 역명판.jpg",
+    "taken": "2026-07-26",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6039313680"
+    ],
+    "subject": "역명 표지",
+    "note": "영등포시장역 역명판."
+  },
+  {
+    "page": 194732208,
+    "file": "20260626 6호선 연신내역 역명판.jpg",
+    "taken": "2026-06-26",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6041674922"
+    ],
+    "subject": "역명 표지",
+    "note": "6호선 연신내역 역명판."
+  },
+  {
+    "page": 195957951,
+    "file": "20260721 양평역(서울) 역명판.jpg",
+    "taken": "2026-07-21",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "osm-node-6039313684"
+    ],
+    "subject": "역명 표지",
+    "note": "양평역(서울) 역명판."
+  },
+  {
+    "page": 194979287,
+    "stations": [
+      "IC2:서해구청"
+    ],
+    "subject": "역명 표지",
+    "file": "20260702 서해구청역 역명판.jpg",
+    "taken": "2026-07-02",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "서해구청역 역명판."
+  },
+  {
+    "page": 195042201,
+    "stations": [
+      "GJ:한국항공대"
+    ],
+    "subject": "승강장",
+    "file": "20260703 한국항공대역 승강장.jpg",
+    "taken": "2026-07-03",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "유리 안전문과 외부로 열린 지붕 사이로 회색 승강장이 이어진다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 195087925,
+    "stations": [
+      "GJ:강매"
+    ],
+    "subject": "승강장",
+    "file": "20260704 강매역 승강장.jpg",
+    "taken": "2026-07-04",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "가운데 나무 의자가 놓인 지상 승강장이다. 지붕 위 철골과 양쪽의 승차 방향이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 195088386,
+    "stations": [
+      "GJ:곡산",
+      "SH:곡산"
+    ],
+    "subject": "공용 승강장",
+    "file": "20260704 곡산역 승강장.jpg",
+    "taken": "2026-07-04",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "지붕 기둥을 중심으로 한쪽에는 선로 쪽 안전문, 다른 쪽에는 화단 쪽 난간이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 195088583,
+    "stations": [
+      "GJ:백마",
+      "SH:백마"
+    ],
+    "subject": "공용 승강장",
+    "file": "20260704 백마역 승강장.jpg",
+    "taken": "2026-07-04",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "섬식 승강장 중앙에 타일 띠가 있는 기둥과 벤치가 있다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 195089140,
+    "stations": [
+      "GJ:풍산",
+      "SH:풍산"
+    ],
+    "subject": "공용 승강장",
+    "file": "20260704 풍산역 승강장.jpg",
+    "taken": "2026-07-04",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "선로 쪽 안전문 위로 녹색 띠가 지나가며, 승강장 가운데에 지붕을 받치는 철제 기둥이 있다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 195279159,
+    "stations": [
+      "SB:수내"
+    ],
+    "subject": "역명 표지",
+    "file": "20260707 수내역 역명판.jpg",
+    "taken": "2026-07-07",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "수내역 역명판."
+  },
+  {
+    "page": 195857445,
+    "stations": [
+      "osm-node-8675959918"
+    ],
+    "subject": "승강장",
+    "file": "20260718 1호선 서울역 섬식 승강장.jpg",
+    "taken": "2026-07-18",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "모니터가 설치된 큰 기둥 양쪽으로 안전문과 점자블록이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "exposed",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 197362761,
+    "stations": [
+      "SB:압구정로데오"
+    ],
+    "subject": "승강장",
+    "file": "20260813 압구정로데오역 승강장.jpg",
+    "taken": "2026-08-13",
+    "author": "Striker9498",
+    "license": "CC0",
+    "note": "안전문 위의 노란 역명 띠와 회색 바닥을 촬영한 모습이다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 194722090,
+    "stations": [
+      "SBD:동천"
+    ],
+    "subject": "출입구",
+    "file": "동천역 1번 출구.jpg",
+    "taken": "2026-06-28",
+    "author": "Bykim2012",
+    "license": "CC0",
+    "note": "동천역 1번 출구."
+  },
+  {
+    "page": 194722088,
+    "stations": [
+      "SBD:동천"
+    ],
+    "subject": "출입구",
+    "file": "동천역 2번 출구.jpg",
+    "taken": "2026-06-28",
+    "author": "Bykim2012",
+    "license": "CC0",
+    "note": "2번 출구의 역명 표지 뒤로 유리 차양과 내려가는 계단이 보인다."
+  },
+  {
+    "page": 194877097,
+    "stations": [
+      "SB:신갈"
+    ],
+    "subject": "출입구",
+    "file": "분당선 신갈역 1번 출구.jpg",
+    "taken": "2026-06-30",
+    "author": "Bykim2012",
+    "license": "CC0",
+    "note": "1번 출구의 사각 차양과 파란 역명 표지가 보인다."
+  },
+  {
+    "page": 199836812,
+    "stations": [
+      "osm-node-5896286340"
+    ],
+    "subject": "대합실",
+    "file": "송탄역 1번 출구 개찰구.jpg",
+    "taken": "2026-09-16",
+    "author": "Bykim2012",
+    "license": "CC0",
+    "note": "송탄역 1번 출구 개찰구."
+  },
+  {
+    "page": 199836819,
+    "stations": [
+      "osm-node-5896286340"
+    ],
+    "subject": "출입구",
+    "file": "송탄역 6번 출구 계단 및 주차장.jpg",
+    "taken": "2026-09-17",
+    "author": "Bykim2012",
+    "license": "CC0",
+    "note": "송탄역 6번 출구 계단 및 주차장."
+  },
+  {
+    "page": 199836818,
+    "stations": [
+      "osm-node-5896286340"
+    ],
+    "subject": "출입구",
+    "file": "송탄역 6번 출구 엘리베이터.jpg",
+    "taken": "2026-09-17",
+    "author": "Bykim2012",
+    "license": "CC0",
+    "note": "송탄역 6번 출구 엘리베이터."
+  },
+  {
+    "page": 203562822,
+    "stations": [
+      "osm-node-5896399353"
+    ],
+    "subject": "대합실",
+    "file": "수원 화서역 개찰구.jpg",
+    "taken": "2026-11-16",
+    "author": "Bykim2012",
+    "license": "CC0",
+    "note": "화서역 개찰구와 그 너머 완만하게 굽은 지붕이 보인다."
+  },
+  {
+    "page": 194692697,
+    "stations": [
+      "SB:오리"
+    ],
+    "subject": "출입구",
+    "file": "오리역 2번 출구.jpg",
+    "taken": "2026-06-27",
+    "author": "Bykim2012",
+    "license": "CC0",
+    "note": "2번 출구 옆 유리에 큰 노란 숫자와 파란 안내 표지가 붙어 있다."
+  },
+  {
+    "page": 198616717,
+    "stations": [
+      "IC1:송도달빛축제공원"
+    ],
+    "subject": "출입구",
+    "file": "Songdo Moonlight Festival Park Station exit 4.jpg",
+    "taken": "2026-08-28",
+    "author": "にのへ",
+    "license": "CC BY 4.0",
+    "note": "송도달빛축제공원역 4번 출구의 차양과 접근로."
+  },
+  {
+    "page": 196941236,
+    "stations": [
+      "AREX:운서"
+    ],
+    "subject": "승강장",
+    "file": "Unseo station platform 2026.jpg",
+    "taken": "2026-08-07",
+    "author": "ほっきー",
+    "license": "CC0",
+    "note": "안전문 맞은편의 유리벽, 회색 타일 바닥과 지붕의 길쭉한 채광부를 확인할 수 있다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "skylight",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 194692696,
+    "stations": [
+      "SB:오리"
+    ],
+    "subject": "승강장",
+    "file": "오리역 역명.jpg",
+    "taken": "2026-06-27",
+    "author": "Bykim2012",
+    "license": "CC0",
+    "note": "안전문 두 칸 위에 오리역과 다음 역을 알리는 띠가 있다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 203552621,
+    "stations": [
+      "osm-node-6033544408",
+      "GJ:옥수"
+    ],
+    "subject": "공용 출입구",
+    "file": "옥수역 3번 출입구 표시.jpg",
+    "taken": "2026-11-21",
+    "author": "Bykim2012",
+    "license": "CC0",
+    "note": "공용 3번 출입구의 옥수역 표지에 수도권 전철 노선색 두 가지가 보인다."
+  },
+  {
+    "page": 194850108,
+    "stations": [
+      "SB:죽전"
+    ],
+    "subject": "출입구",
+    "file": "죽전역 2번 출구.jpg",
+    "taken": "2026-06-29",
+    "author": "Bykim2012",
+    "license": "CC0",
+    "note": "죽전역 2번 출구."
+  },
+  {
+    "page": 194692121,
+    "stations": [
+      "SB:죽전"
+    ],
+    "subject": "승강장",
+    "file": "죽전역 스크린도어 및 역명.jpg",
+    "taken": "2026-06-27",
+    "author": "Bykim2012",
+    "license": "CC0",
+    "note": "노란 역명 띠 아래 안전문 한 쌍과 노란 점자블록을 정면에서 볼 수 있다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true
+    }
+  },
+  {
+    "page": 194850104,
+    "stations": [
+      "SB:죽전"
+    ],
+    "subject": "역사 외관",
+    "file": "죽전역 역사 고가다리.jpg",
+    "taken": "2026-06-29",
+    "author": "Bykim2012",
+    "license": "CC0",
+    "note": "도시 도로를 건너는 죽전역 고가 외벽의 파란 역명 표지다."
+  },
+  {
+    "page": 194850103,
+    "stations": [
+      "SB:죽전"
+    ],
+    "subject": "역사 외관",
+    "file": "죽전역 역사 지붕.jpg",
+    "taken": "2026-06-29",
+    "author": "Bykim2012",
+    "license": "CC0",
+    "note": "주변 건물에서 바라본 역사 지붕과 바깥쪽 창이다."
+  },
+  {
+    "page": 198616719,
+    "stations": [
+      "IC1:송도달빛축제공원"
+    ],
+    "subject": "출입구",
+    "file": "Songdo Moonlight Festival Park Station exit 1.jpg",
+    "taken": "2026-08-28",
+    "author": "にのへ",
+    "license": "CC BY 4.0",
+    "note": "송도달빛축제공원역 1번 출구의 차양과 접근로."
+  },
+  {
+    "page": 198616721,
+    "stations": [
+      "IC1:송도달빛축제공원"
+    ],
+    "subject": "출입구",
+    "file": "Songdo Moonlight Festival Park Station exit 2.jpg",
+    "taken": "2026-08-28",
+    "author": "にのへ",
+    "license": "CC BY 4.0",
+    "note": "송도달빛축제공원역 2번 출구의 차양과 접근로."
+  },
+  {
+    "page": 198616718,
+    "stations": [
+      "IC1:송도달빛축제공원"
+    ],
+    "subject": "출입구",
+    "file": "Songdo Moonlight Festival Park Station exit 3.jpg",
+    "taken": "2026-08-28",
+    "author": "にのへ",
+    "license": "CC BY 4.0",
+    "note": "송도달빛축제공원역 3번 출구의 차양과 접근로."
+  },
+  {
+    "page": 194866981,
+    "stations": [
+      "osm-node-6033544692",
+      "osm-node-6041674922",
+      "GTXA:연신내"
+    ],
+    "subject": "공용 출입구",
+    "publicSpace": "gray-street-entrance",
+    "view": "7번 출구 유리문",
+    "note": "7번 출구의 상단 역명 띠와 독립 표지에 GTX-A·3·6호선이 함께 보인다. 회색 패널 사이에 유리문이 있고 입구 앞에 노란 점자블록과 계단이 있다.",
+    "file": "20260630 연신내역 7번 출구.jpg",
+    "taken": "2026-06-30",
+    "license": "CC0",
+    "author": "Striker9498"
+  },
+  {
+    "page": 194578684,
+    "stations": [
+      "osm-node-6041674922",
+      "GTXA:연신내"
+    ],
+    "subject": "공용 환승공간",
+    "publicSpace": "transfer-hall",
+    "view": "6호선·GTX-A 방향 표지",
+    "note": "천장에 걸린 표지의 왼쪽은 6호선, 오른쪽은 GTX-A를 가리킨다. 청록색 타일 기둥과 바닥의 밝고 어두운 색 구획을 확인했다.",
+    "file": "20260626 연신내역 환승통로.jpg",
+    "taken": "2026-06-26",
+    "license": "CC0",
+    "author": "Striker9498"
+  },
+  {
+    "page": 196562069,
+    "file": "응봉역 260629 01.jpg",
+    "stations": [
+      "GJ:응봉"
+    ],
+    "subject": "역사 외관",
+    "view": "산책로에서 본 역사 외벽",
+    "taken": "2026-06-29",
+    "author": "Aspere",
+    "license": "CC0",
+    "note": "자전거 거치대 뒤 역사 외벽에 콘크리트 기둥과 낮은 창이 이어진다. 사진에 보이는 강변 쪽 입면을 사용했다."
+  },
+  {
+    "page": 196562071,
+    "file": "응봉역 260629 02.jpg",
+    "stations": [
+      "GJ:응봉"
+    ],
+    "subject": "역사 외관",
+    "view": "북동쪽에서 본 외벽 모서리",
+    "taken": "2026-06-29",
+    "author": "Aspere",
+    "license": "CC0",
+    "note": "교량 아래 산책로에서 찍은 같은 역사 모서리다. 열린 기둥 사이와 하단 창의 배치를 확인할 수 있다."
+  },
+  {
+    "page": 196562070,
+    "file": "응봉역 260629 03.jpg",
+    "stations": [
+      "GJ:응봉"
+    ],
+    "subject": "역사 외관",
+    "view": "승강장 외측의 청색 차양",
+    "taken": "2026-06-29",
+    "author": "Aspere",
+    "license": "CC0",
+    "note": "선로 옆에서 본 청색 차양과 삼각형 외장 패널이다. 차양 아래로 선형 보와 난간이 이어진다."
+  },
+  {
+    "page": 196562079,
+    "file": "응봉역 260629 04.jpg",
+    "stations": [
+      "GJ:응봉"
+    ],
+    "subject": "역사 외관",
+    "view": "고가 승강장 외측 전경",
+    "taken": "2026-06-29",
+    "author": "Aspere",
+    "license": "CC0",
+    "note": "산책로에서 고가 승강장 외측의 밝은색 보와 이를 받치는 기둥을 볼 수 있다."
+  },
+  {
+    "page": 200632401,
+    "file": "Baby globe at Guro digital complex station.jpg",
+    "stations": [
+      "osm-node-6033314428"
+    ],
+    "subject": "승강장",
+    "view": "안전문과 바닥 유도블록",
+    "taken": "2026-09-10",
+    "author": "Youngjin (WMKR)",
+    "license": "CC BY-SA 4.0",
+    "note": "승강장 위 역명 띠에 구로디지털단지가 적혀 있다. 회색 바닥 위로 점자블록이 꺾이고 안전문에 휠체어 승차 위치가 표시돼 있다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "skylight",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 181527171,
+    "file": "인천논현역 1번출입구 2026년 1월의 풍경.jpg",
+    "author": "Narubaru7",
+    "license": "CC BY 4.0",
+    "taken": "2026-01-08",
+    "stations": [
+      "SB:인천논현"
+    ],
+    "subject": "출입구",
+    "view": "1번 출입구 정면",
+    "note": "인천논현역 1번 출입구의 역명 띠와 짙은색 기둥, 그 뒤의 밝은 고가 역사 외벽이 보인다."
+  },
+  {
+    "page": 181527172,
+    "file": "인천논현역 2026년 1월의 풍경.jpg",
+    "author": "Narubaru7",
+    "license": "CC BY 4.0",
+    "taken": "2026-01-08",
+    "stations": [
+      "SB:인천논현"
+    ],
+    "subject": "역사 외관",
+    "view": "광장에서 본 고가 역사",
+    "note": "광장 건너편에서 본 역사 전체다. 길게 이어진 흰색 외벽과 아치 모양의 상부 창을 확인할 수 있다."
+  },
+  {
+    "page": 194979185,
+    "file": "분당선 서현역 표지.jpg",
+    "author": "Bykim2012",
+    "license": "CC0",
+    "taken": "2026-07-02",
+    "stations": [
+      "SB:서현"
+    ],
+    "subject": "역명 표지",
+    "view": "K228 역명판과 타일 벽",
+    "note": "서현 K228 역명판의 노란 테두리가 회색 타일 벽과 맞닿아 있다. 사진 아래쪽에는 갈색 벽면 띠가 보인다.",
+    "publicSpace": "tiled-nameboard",
+    "wallStripe": "#916e46"
+  },
+  {
+    "page": 197678595,
+    "file": "20260817 35179편성과 강남구청역 스크린도어.jpg",
+    "taken": "2026-08-17",
+    "author": "Striker9498",
+    "license": "CC0",
+    "stations": [
+      "SB:강남구청"
+    ],
+    "subject": "승강장",
+    "view": "수인분당선 승강장 출입문 상단",
+    "note": "출입문 위에 강남구청 K213과 압구정로데오 K212가 적혀 있다. 안전문 쪽 노란 띠와 역명 부분을 확인했다.",
+    "platform": {
+      "screenDoors": true,
+      "stripe": "#d1b444"
+    }
+  },
+  {
+    "page": 186462907,
+    "stations": [
+      "IC1:부평시장"
+    ],
+    "file": "Bupyeongsijang staion (plandent clinic).png",
+    "taken": "2026-03-16",
+    "license": "CC BY-SA 4.0",
+    "author": "Plan2026",
+    "subject": "역명 표지",
+    "view": "I119 역명판",
+    "note": "짙은 남색 역명판에 부평시장과 I119가 적혀 있다. 세로 줄눈이 촘촘한 타일 벽에 걸려 있다.",
+    "publicSpace": "tiled-nameboard"
+  },
+  {
+    "page": 181704087,
+    "stations": [
+      "SB:소래포구"
+    ],
+    "file": "소래포구역 2번 출구 소래역로 방면.jpg",
+    "taken": "2026-01-09",
+    "license": "CC BY 4.0",
+    "author": "Narubaru7",
+    "subject": "출입구",
+    "view": "동측 2번 출구",
+    "note": "동쪽에서 본 고가 역사 외벽과 소래포구역 역명, 출입구 위의 청록색 차양이다."
+  },
+  {
+    "page": 181704102,
+    "stations": [
+      "SB:소래포구"
+    ],
+    "file": "소래포구역 1번출구 서측 소래역남로 측면.jpg",
+    "taken": "2026-01-09",
+    "license": "CC BY 4.0",
+    "author": "Narubaru7",
+    "subject": "출입구",
+    "view": "서측 1번 출구",
+    "note": "소래역남로 쪽 출입문 양옆에 둥근 기둥이 서 있다. 상단의 역명과 유리 출입문 전면을 보정했다."
+  },
+  {
+    "page": 181704094,
+    "stations": [
+      "SB:소래포구"
+    ],
+    "file": "소래포구역 타는 곳.jpg",
+    "taken": "2026-01-09",
+    "license": "CC BY 4.0",
+    "author": "Narubaru7",
+    "subject": "대합실",
+    "view": "승차 개찰구",
+    "note": "대합실 안에서 흰 원형 기둥 사이로 승차 개찰구와 승강장을 안내하는 표지가 보인다."
+  },
+  {
+    "page": 196227913,
+    "stations": [
+      "osm-node-6039313669",
+      "L9:여의도"
+    ],
+    "file": "20260726 IFC몰과 여의도역 연결 통로.jpg",
+    "taken": "2026-07-26",
+    "license": "CC0",
+    "author": "Striker9498",
+    "subject": "공용 연결통로",
+    "view": "IFC몰 연결 보행통로",
+    "note": "여의도역에서 IFC몰로 이어지는 공용 보행통로다. 밝은 벽과 바닥, 천장에 매입된 사각 조명을 볼 수 있다.",
+    "publicSpace": "mall-passage"
+  },
+  {
+    "page": 199836814,
+    "stations": [
+      "osm-node-5896286340"
+    ],
+    "file": "송탄역 플랫폼.jpg",
+    "taken": "2026-09-16",
+    "license": "CC0",
+    "author": "Bykim2012",
+    "subject": "승강장",
+    "view": "플랫폼 계단 앞",
+    "note": "승강장 계단 위에 승차와 출구를 구분하는 안내판이 걸려 있다. 녹색 기둥과 바닥의 노란 점자블록이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "steel",
+      "pillar": "square",
+      "tactile": true
+    }
+  },
+  {
+    "page": 199837031,
+    "stations": [
+      "osm-node-5896286340"
+    ],
+    "file": "송탄역 플랫폼 및 에스컬레이터.jpg",
+    "taken": "2026-09-17",
+    "license": "CC0",
+    "author": "Bykim2012",
+    "subject": "승강장",
+    "view": "플랫폼과 에스컬레이터",
+    "note": "승강장 끝의 에스컬레이터와 지붕 아래 회색 바닥이다. 양쪽 유리 안전문과 가운데 점자블록이 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "flat",
+      "screenDoors": true,
+      "tactile": true
+    }
+  },
+  {
+    "page": 199836816,
+    "stations": [
+      "osm-node-5896286340"
+    ],
+    "file": "송탄역 맞이방.jpg",
+    "taken": "2026-09-17",
+    "license": "CC0",
+    "author": "Bykim2012",
+    "subject": "대합실",
+    "view": "맞이방",
+    "note": "격자 무늬 천장 아래 대합실 바닥에 넓은 회색 구획이 있고 개찰구와 방향 표지가 한쪽에 있다."
+  },
+  {
+    "page": 203562824,
+    "stations": [
+      "osm-node-5896399353"
+    ],
+    "file": "수원 화서역 섬 플랫폼.jpg",
+    "taken": "2026-11-16",
+    "license": "CC0",
+    "author": "Bykim2012",
+    "subject": "승강장",
+    "view": "섬식 승강장 원경",
+    "note": "맞은편에서 본 섬식 승강장 지붕과 계단이다. 선로 너머에서 확인되는 부분을 수록했다.",
+    "platform": {
+      "roof": "steel"
+    }
+  },
+  {
+    "page": 201665132,
+    "stations": [
+      "EVER:명지대"
+    ],
+    "file": "용인경전철 명지대 역 표시판.jpg",
+    "taken": "2026-10-13",
+    "license": "CC0",
+    "author": "Bykim2012",
+    "subject": "역명 표지",
+    "view": "역명 표지와 창",
+    "note": "유리창 앞의 녹색 역명 표지에 명지대와 열차 방향이 적혀 있다."
+  },
+  {
+    "page": 201665133,
+    "stations": [
+      "EVER:명지대"
+    ],
+    "file": "용인경전철 명지대역 플랫폼.jpg",
+    "taken": "2026-10-13",
+    "license": "CC0",
+    "author": "Bykim2012",
+    "subject": "승강장",
+    "view": "승강장 채광부",
+    "note": "지붕의 긴 채광창을 통해 햇빛이 들어온다. 녹색 역명 띠 아래 안전문, 노란 점자블록과 에스컬레이터가 보인다.",
+    "platform": {
+      "floor": "gray",
+      "roof": "skylight",
+      "screenDoors": true,
+      "tactile": true,
+      "stripe": "#518744"
+    }
+  },
+  {
+    "page": 201665137,
+    "stations": [
+      "EVER:명지대"
+    ],
+    "file": "명지대역 옆면 모습.jpg",
+    "taken": "2026-10-13",
+    "license": "CC0",
+    "author": "Bykim2012",
+    "subject": "역사 외관",
+    "view": "측면 역명",
+    "note": "회색 금속 외벽에 명지대역 글자가 설치되어 있고 그 아래로 수평 루버가 이어진다."
+  },
+  {
+    "page": 201665147,
+    "stations": [
+      "EVER:명지대"
+    ],
+    "file": "명지대역 고가시설 모습.jpg",
+    "taken": "2026-10-13",
+    "license": "CC0",
+    "author": "Bykim2012",
+    "subject": "역사 외관",
+    "view": "고가 역사 전경",
+    "note": "도로에서 본 고가 역사의 옆면이다. 원호 모양의 상부 구조와 역명판, 기둥 위에 놓인 하부 외벽이 보인다."
+  },
+  {
+    "page": -1,
+    "stations": ["EVER:기흥"],
+    "subject": "대합실",
+    "file": "용인특례시, 추석 대비 용인경전철 기흥역서 철도교통안전 캠페인",
+    "taken": "2026-09-17",
+    "license": "공공누리 제1유형",
+    "author": "용인특례시",
+    "sourceUrl": "https://www.yongin.go.kr/user/bbs/BD_selectBbs.do?q_bbsCode=1020&q_bbscttSn=20260921082133329",
+    "editNote": "용인시 촬영본(1412×933)에서 천장·벽·안내판 상부를 자른 뒤 WebP로 변환했다. 모형에는 이 범위에서 보정한 벽면과 표지 재질을 사용했다.",
+    "publicSpace": "transfer-sign-wall",
+    "view": "환승 안내 게시판 앞",
+    "note": "용인시가 9월 17일 용인경전철 기흥역 행사 현장을 촬영했다. 회색 타일과 매입등, 수인분당선 방면을 가리키는 천장걸이 안내판이 보인다. 천장 높이와 게시판 간격은 사진 비례로 근사했다."
+  }
+]

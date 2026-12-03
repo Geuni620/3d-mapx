@@ -1,0 +1,17 @@
+자양역 7호선 외관 시범 모형
+jayang-exterior.glb
+
+외벽 원본 Jayang Station 20260416.jpg · 2026-04-16 · Motoko C. K.
+https://commons.wikimedia.org/wiki/File:Jayang_Station_20260416.jpg
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+2번 출구 쪽 외벽 부분을 잘라 원근 보정하고, 표지 기둥·계단에 가려진 아래쪽 창 일부는 인접한 창으로 채웠다. 다른 면에는 역명이 없는 외장 표본을 반복 적용했다.
+같은 사진에서 2번 표지와 교각 표면도 분리해 사용했다. jayang-plaza.webp는 비교 화면 지면에 반복 적용하는 보도 포장 표본이다.
+
+역사 외곽과 출구 위치 © OpenStreetMap contributors, ODbL.
+https://www.openstreetmap.org/way/946455007
+https://www.openstreetmap.org/node/3401325746
+승강장 기준 높이 서울교통공사 역사심도정보 https://www.data.go.kr/data/15071319/fileData.do
+층별 구성 서울교통공사 2026-08-31 역이용안내도 https://www.data.go.kr/data/15004974/fileData.do
+촬영되지 않은 면, 교량 접속부와 계단·교각 세부 치수는 시각적 근사이며 측량값이 아니다.
+
+추가 역사 모형의 촬영본과 지도 근거는 같은 폴더의 photograph-credits.txt에 수록했다.

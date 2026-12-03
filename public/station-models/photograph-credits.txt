@@ -1,0 +1,165 @@
+수도권 역사 실사 모형
+촬영면을 분리하여 원근을 보정하고 지도 좌표에 배치했다. 기하와 촬영되지 않은 면은 근사다.
+
+soyosan-2026.glb · 1번 출구 전면
+https://www.openstreetmap.org/way/496422723
+소요산역 역사 주간.png
+2026-11-16  YanggoK  CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
+https://commons.wikimedia.org/wiki/File:%EC%86%8C%EC%9A%94%EC%82%B0%EC%97%AD_%EC%97%AD%EC%82%AC_%EC%A3%BC%EA%B0%84.png
+
+yongsan-2026.glb · 광장 쪽 곡면 외벽
+https://www.openstreetmap.org/way/210309806
+20261029 용산역 역사.jpg
+2026-10-29  Striker9498  CC0  https://creativecommons.org/publicdomain/zero/1.0/
+https://commons.wikimedia.org/wiki/File:20261029_%EC%9A%A9%EC%82%B0%EC%97%AD_%EC%97%AD%EC%82%AC.jpg
+
+soraepogu-2026.glb · 소래역남로 쪽 창면
+https://www.openstreetmap.org/way/385906247
+소래포구역 소래역남로에서 바라본 역사.jpg
+2026-01-09  Narubaru7  CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
+https://commons.wikimedia.org/wiki/File:%EC%86%8C%EB%9E%98%ED%8F%AC%EA%B5%AC%EC%97%AD_%EC%86%8C%EB%9E%98%EC%97%AD%EB%82%A8%EB%A1%9C%EC%97%90%EC%84%9C_%EB%B0%94%EB%9D%BC%EB%B3%B8_%EC%97%AD%EC%82%AC.jpg
+소래포구역 1번출구 서측 소래역남로 측면.jpg
+2026-01-09  Narubaru7  CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
+https://commons.wikimedia.org/wiki/File:%EC%86%8C%EB%9E%98%ED%8F%AC%EA%B5%AC%EC%97%AD_1%EB%B2%88%EC%B6%9C%EA%B5%AC_%EC%84%9C%EC%B8%A1_%EC%86%8C%EB%9E%98%EC%97%AD%EB%82%A8%EB%A1%9C_%EC%B8%A1%EB%A9%B4.jpg
+소래포구역 2번 출구 소래역로 방면.jpg
+2026-01-09  Narubaru7  CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
+https://commons.wikimedia.org/wiki/File:%EC%86%8C%EB%9E%98%ED%8F%AC%EA%B5%AC%EC%97%AD_2%EB%B2%88_%EC%B6%9C%EA%B5%AC_%EC%86%8C%EB%9E%98%EC%97%AD%EB%A1%9C_%EB%B0%A9%EB%A9%B4.jpg
+
+jihaeng-2026.glb · 1번 출입문
+https://www.openstreetmap.org/node/4656699753
+https://www.openstreetmap.org/way/471499231
+Entrance to Jihaeng Station - 지행역 1번 입구.jpg
+2026-07-25  RyuMinjoo  CC BY-SA 4.0  https://creativecommons.org/licenses/by-sa/4.0/
+https://commons.wikimedia.org/wiki/File:Entrance_to_Jihaeng_Station_-_%EC%A7%80%ED%96%89%EC%97%AD_1%EB%B2%88_%EC%9E%85%EA%B5%AC.jpg
+
+sangcheon-2026.glb · 광장 쪽 출입문
+https://www.openstreetmap.org/way/622737890
+상천역 역사.png
+2026-05-23  YanggoK  CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
+https://commons.wikimedia.org/wiki/File:%EC%83%81%EC%B2%9C%EC%97%AD_%EC%97%AD%EC%82%AC.png
+
+yeouinaru-2026.glb · 2번 출구 차양
+https://www.openstreetmap.org/way/617983154
+20260424 여의나루역 2번 출구.jpg
+2026-04-24  Striker9498  CC0  https://creativecommons.org/publicdomain/zero/1.0/
+https://commons.wikimedia.org/wiki/File:20260424_%EC%97%AC%EC%9D%98%EB%82%98%EB%A3%A8%EC%97%AD_2%EB%B2%88_%EC%B6%9C%EA%B5%AC.jpg
+
+eungbong-2026.glb · 산책로 쪽 역사 외벽
+https://www.openstreetmap.org/way/405481030
+응봉역 260629 01.jpg
+2026-06-29  Aspere  CC0  https://creativecommons.org/publicdomain/zero/1.0/
+https://commons.wikimedia.org/wiki/File:%EC%9D%91%EB%B4%89%EC%97%AD_260629_01.jpg
+응봉역 260629 02.jpg
+2026-06-29  Aspere  CC0  https://creativecommons.org/publicdomain/zero/1.0/
+https://commons.wikimedia.org/wiki/File:%EC%9D%91%EB%B4%89%EC%97%AD_260629_02.jpg
+
+incheon-nonhyeon-2026.glb · 남측 광장 쪽 창면
+https://www.openstreetmap.org/way/588907915
+인천논현역 2026년 1월의 풍경.jpg
+2026-01-08  Narubaru7  CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
+https://commons.wikimedia.org/wiki/File:%EC%9D%B8%EC%B2%9C%EB%85%BC%ED%98%84%EC%97%AD_2026%EB%85%84_1%EC%9B%94%EC%9D%98_%ED%92%8D%EA%B2%BD.jpg
+
+myongji-2026.glb · 도로 쪽 고가 역사
+https://www.openstreetmap.org/way/778206866
+명지대역 고가시설 모습.jpg
+2026-10-13  Bykim2012  CC0  https://creativecommons.org/publicdomain/zero/1.0/
+https://commons.wikimedia.org/wiki/File:%EB%AA%85%EC%A7%80%EB%8C%80%EC%97%AD_%EA%B3%A0%EA%B0%80%EC%8B%9C%EC%84%A4_%EB%AA%A8%EC%8A%B5.jpg
+명지대역 옆면 모습.jpg
+2026-10-13  Bykim2012  CC0  https://creativecommons.org/publicdomain/zero/1.0/
+https://commons.wikimedia.org/wiki/File:%EB%AA%85%EC%A7%80%EB%8C%80%EC%97%AD_%EC%98%86%EB%A9%B4_%EB%AA%A8%EC%8A%B5.jpg
+
+guseong-2026.glb · 5번 출구 유리면
+https://www.openstreetmap.org/node/13065432333
+구성역 5번 출구 엘리베이터.jpg
+2026-07-05  Bykim2012  CC0  https://creativecommons.org/publicdomain/zero/1.0/
+https://commons.wikimedia.org/wiki/File:%EA%B5%AC%EC%84%B1%EC%97%AD_5%EB%B2%88_%EC%B6%9C%EA%B5%AC_%EC%97%98%EB%A6%AC%EB%B2%A0%EC%9D%B4%ED%84%B0.jpg
+구성역 5번출구 탑승구.jpg
+2026-07-05  Bykim2012  CC0  https://creativecommons.org/publicdomain/zero/1.0/
+https://commons.wikimedia.org/wiki/File:%EA%B5%AC%EC%84%B1%EC%97%AD_5%EB%B2%88%EC%B6%9C%EA%B5%AC_%ED%83%91%EC%8A%B9%EA%B5%AC.jpg
+구성역 5번출구 주변.jpg
+2026-07-05  Bykim2012  CC0  https://creativecommons.org/publicdomain/zero/1.0/
+https://commons.wikimedia.org/wiki/File:%EA%B5%AC%EC%84%B1%EC%97%AD_5%EB%B2%88%EC%B6%9C%EA%B5%AC_%EC%A3%BC%EB%B3%80.jpg
+
+bucheon-2026.glb · 남부광장 계단
+https://www.openstreetmap.org/node/3406758801
+https://www.openstreetmap.org/way/191947328
+부천역 남부 자유로 방면의 계단 모습.jpg
+2026-01-10  Narubaru7  CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
+https://commons.wikimedia.org/wiki/File:%EB%B6%80%EC%B2%9C%EC%97%AD_%EB%82%A8%EB%B6%80_%EC%9E%90%EC%9C%A0%EB%A1%9C_%EB%B0%A9%EB%A9%B4%EC%9D%98_%EA%B3%84%EB%8B%A8_%EB%AA%A8%EC%8A%B5.jpg
+
+dongcheon-2026.glb · 2번 출구 정면
+https://www.openstreetmap.org/node/4820118361
+동천역 2번 출구.jpg
+2026-06-28  Bykim2012  CC0  https://creativecommons.org/publicdomain/zero/1.0/
+https://commons.wikimedia.org/wiki/File:%EB%8F%99%EC%B2%9C%EC%97%AD_2%EB%B2%88_%EC%B6%9C%EA%B5%AC.jpg
+
+singal-2026.glb · 1번 출구 정면
+https://www.openstreetmap.org/node/3406775031
+분당선 신갈역 1번 출구.jpg
+2026-06-30  Bykim2012  CC0  https://creativecommons.org/publicdomain/zero/1.0/
+https://commons.wikimedia.org/wiki/File:%EB%B6%84%EB%8B%B9%EC%84%A0_%EC%8B%A0%EA%B0%88%EC%97%AD_1%EB%B2%88_%EC%B6%9C%EA%B5%AC.jpg
+
+현장 사진 원문을 보고 자체 도형과 재질로 구성한 모형
+
+observations/munjeong-sunken-plaza.glb · 문정 운동정원 선큰광장
+이혜숙 · 2026년 9월 18일
+https://mediahub.seoul.go.kr/archives/2019436
+
+observations/city-hall-culture-entrance.glb · K-문화 스테이션 입구
+김은주 · 2026년 8월 24~27일 사이
+https://mediahub.seoul.go.kr/archives/2019195
+
+observations/sinmokdong-runner-foyer.glb · 러너지원공간 열린 대기석
+백승훈 · 2026년 11월 초
+https://mediahub.seoul.go.kr/archives/2019917
+
+observations/gajeong-exit-two.glb · 가정역 2번 출구 지상 입구
+인천교통공사 · 2026년 9월 초 완공 후~12월 3일
+https://www.ictr.or.kr/main/bbs/bbsMsgDetail.do?bcd=report&msg_seq=3479
+
+observations/seohaegucheong-piano.glb · 서해구청역 대합실의 누구나 피아노
+인천교통공사 · 2026년 7월 14일
+https://www.ictr.or.kr/main/bbs/bbsMsgDetail.do?bcd=report&msg_seq=3406
+
+observations/unjeong-jungang-tourist-lobby.glb · 운정중앙역 지하 1층 관광안내소 앞 로비
+파주시 · 2026년 8월 14일
+https://www.paju.go.kr/user/board/BD_board.view.do?bbsCd=1023&seq=20260818082616417
+
+observations/hoeryong-open-piano-stage.glb · 회룡역 경전철 승강장의 오픈 피아노 스테이지
+경기도 기회기자단 유애형 · 2026년 6월 6일
+https://gnews.gg.go.kr/news/news_detail.do?number=202606082221338443C094&s_code=C094
+
+observations/seongnam-gtx-platform.glb · 성남역 GTX-A 승강장 대기 공간
+모노레일 갤러리 게시자 ㅇㅇ · 2026년 7월 6일
+https://gall.dcinside.com/mgallery/board/view/?id=monorail&no=657605
+
+observations/hongik-line-two-platform.glb · 홍대입구역 2호선 신촌 방면 승강장 안내판
+서울교통공사 제공 · 서울신문 게재 · 2026년 7월 6일
+https://www.seoul.co.kr/news/peoples/2026/07/08/20260708023004
+
+observations/daegok-gtx-platform.glb · 대곡역 GTX-A 서울역 방면 승강장
+わたかわ(와타카와) · 2026년 5월 5일
+https://watakawa.hatenablog.com/entry/2026/10/12/190000
+
+observations/gyeyang-shared-frontage.glb · 계양역 공용 정면 출입구
+인천교통공사 · 2026년 10월 15일
+https://www.ictr.or.kr/main/bbs/bbsMsgDetail.do?bcd=report&msg_seq=3441
+https://www.openstreetmap.org/way/94974929
+
+observations/imae-suin-bundang-platform.glb · 이매역 수인분당선 지하 2층 승강장
+하헌국 · 2026년 6월 15일
+https://hhk2001.tistory.com/8056
+
+observations/imae-gyeonggang-platform.glb · 이매역 경강선 삼동 방면 승강장
+하헌국 · 2026년 6월 15일
+https://hhk2001.tistory.com/8056
+
+observations/unjeong-jungang-exit-two-sign.glb · 운정중앙역 GTX-A 2번 출구 기둥 표지
+にっき · 新時々日記 · 2026년 9월 25일 12:29:43
+https://www.tokidokinikki.net/2026/09/25koreanoritsubushi3rd2/
+https://www.tokidokinikki.net/wp-content/uploads/20260925122943ss-rotated.jpg
+
+observations/daegok-gtx-wall-sign.glb · 대곡역 GTX-A 승강장 벽면 역명판
+tamaneko · たまねこトラベル · 2026년 3월 11일 17:00:26
+https://tamanekotravel.com/?p=21159
+https://tamanekotravel.com/wp-content/uploads/2026/03/IMG_6165.jpeg
