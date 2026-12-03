@@ -30,6 +30,8 @@ def main():
     args = parser.parse_args()
     raw = args.csv.read_bytes()
     rows = list(csv.DictReader(io.StringIO(raw.decode("cp949"))))
+    by_name = {(int(row["호선"]), station_name(row["역명"])): row for row in rows}
+    structures = {}
     meters = {
         (int(row["호선"]), station_name(row["역명"])):
             (float(row["지반고"]), float(row["레일면고"]))
@@ -48,6 +50,14 @@ def main():
         for station in network["stations"]:
             name = station_name(station["name"])
             key = (line, CSV_NAMES.get(line, {}).get(name, name))
+            if key in by_name:
+                row = by_name[key]
+                depth = row["정거장깊이"]
+                structures[station["id"]] = {
+                    "floor": row["층수"], "layout": row["형식"],
+                    "depth": None if depth in {"", "-"} else float(depth),
+                    "railDepth": track_depths.get(key),
+                }
             if key not in meters:
                 if key in track_depths:
                     altitudes[station["id"]] = -track_depths[key]
@@ -72,6 +82,9 @@ def main():
                "stations": dict(sorted(altitudes.items()))}
     (DATA / "subway-station-elevations.json").write_text(
         json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
+    )
+    (DATA / "station-structures.json").write_text(
+        json.dumps(structures, ensure_ascii=False, separators=(",", ":")) + "\n"
     )
 
 

@@ -1,4 +1,4 @@
-import { LINE_1_OPERATOR_COLORS, LINE_1_SECTIONS } from "../features/subway/line-1-sections";
+import { LINE_1_OPERATOR_COLORS, LINE_1_SECTIONS } from "../features/subway/line-1-track-sections";
 import "./line-1-display.css";
 
 export function Line1SectionKey({ details = false }: { details?: boolean }) {

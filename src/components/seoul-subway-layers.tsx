@@ -12,9 +12,10 @@ interface SeoulSubwayLayersProps {
   stations: SubwayStationMapPoint[];
   theme: MapTheme;
   showRouteLabels: boolean;
+  focusedLineId?: string;
 }
 
-export function SeoulSubwayLayers({ stations, theme, showRouteLabels }: SeoulSubwayLayersProps) {
+export function SeoulSubwayLayers({ stations, theme, showRouteLabels, focusedLineId }: SeoulSubwayLayersProps) {
   const stationGeoJson = useMemo(() => createSubwayStationGeoJson(stations), [stations]);
 
   const sectionLabels = useMemo(() => createLine1SectionLabelGeoJson(stations), [stations]);
@@ -25,6 +26,7 @@ export function SeoulSubwayLayers({ stations, theme, showRouteLabels }: SeoulSub
         id={SUBWAY_STATION_LABEL_LAYER_ID}
         type="symbol"
         minzoom={12.5}
+        filter={focusedLineId ? ["==", ["get", "lineNumber"], focusedLineId] : ["all"]}
         layout={{
           "text-field": ["get", "name"],
           "text-font": ["Noto Sans Regular"],

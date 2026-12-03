@@ -2,11 +2,12 @@ import type { SubwayCoordinate } from "./osm-subway-network";
 import type { SubwayRouteSampler } from "./subway-route-sampler";
 import { SUBWAY_TRAIN_CAR_SPACING_METERS } from "./subway-train-dimensions";
 import { DETAIL_START } from "./line-2-main-simulation";
+import { trackContrast, type TrackPosition } from "./track-position";
 
 export type Pixel = { x: number; y: number };
 export type Viewport = { width: number; height: number };
 export type Project = (coordinate: SubwayCoordinate, altitude?: number) => Pixel;
-export type CarSegment = { front: Pixel; rear: Pixel };
+export type CarSegment = { front: Pixel; rear: Pixel; position?: TrackPosition };
 
 const CAR_PIXELS = 2;
 const CAB_PIXELS = 4;
@@ -22,6 +23,7 @@ export function pulseHeadRadius(zoom: number, viewport: Viewport) {
 }
 
 export interface OverviewTrainIcon {
+  position?: TrackPosition;
   front: Pixel;
   rear: Pixel;
   angle: number;
@@ -82,6 +84,7 @@ export function sampleOverviewTrainIcon(
   const heightAt = sampler.elevationAt;
   const projectAt = (distance: number) => project(sampler.sample(distance).coordinate, heightAt?.(distance));
   const frontAltitude = heightAt?.(frontDistanceMeters);
+  const position = sampler.trackPositionAt?.(frontDistanceMeters) ?? "unknown";
   const front = project(coordinate, frontAltitude);
   const margin = zoom > SIZE_BLEND_START ? MAX_LENGTH + 450 * 2 ** (zoom - 16) : MAX_LENGTH;
   if (front.x < -margin || front.y < -margin ||
@@ -90,7 +93,7 @@ export function sampleOverviewTrainIcon(
   }
   if (pulse && zoom < PULSE_CAR_ZOOM) {
     const diameter = pulseHeadRadius(zoom, viewport) * 2;
-    return { front, rear: front, angle: 0, carCount, bodyLength: 0, bodyWidth: diameter, frontOverhang: 0 };
+    return { front, rear: front, angle: 0, carCount, bodyLength: 0, bodyWidth: diameter, frontOverhang: 0, position };
   }
   const behind = projectAt(frontDistanceMeters - 10);
   const ahead = projectAt(frontDistanceMeters + 10);
@@ -143,6 +146,7 @@ export function sampleOverviewTrainIcon(
       for (let i = 0; i < carCount; i++) {
         const center = frontDistanceMeters - i * SUBWAY_TRAIN_CAR_SPACING_METERS;
         cars.push({
+          position: sampler.trackPositionAt?.(center) ?? "unknown",
           front: point(center + CAR_HALF_METERS, cabPixels - i * compactPitch),
           rear: point(center - CAR_HALF_METERS, cabPixels - (i + 1) * compactPitch),
         });
@@ -150,6 +154,7 @@ export function sampleOverviewTrainIcon(
     }
   }
   return {
+    position,
     front,
     rear: { x: front.x - Math.cos(angle) * tail, y: front.y - Math.sin(angle) * tail },
     angle,
@@ -172,6 +177,8 @@ export function drawOverviewTrainIcon(
     drawOverviewCars(context, icon.cars, icon.bodyWidth, color, dwelling, opacity, selected);
     return;
   }
+  const position = icon.position ?? "unknown";
+  opacity *= trackContrast(position);
   const tail = icon.frontOverhang - icon.bodyLength;
   const carPixels = -tail / icon.carCount;
   context.save();
@@ -224,9 +231,17 @@ function drawOverviewCars(
   const fill = new Path2D();
   const stripes = new Path2D();
   const windows = new Path2D();
-  for (const { front, rear } of cars) {
+  const tunnelCars = new Path2D();
+  const unknownCars = new Path2D();
+  for (const { front, rear, position = "unknown" } of cars) {
     const length = Math.hypot(front.x - rear.x, front.y - rear.y);
     if (length < 0.2) continue;
+    if (position === "underground" || position === "unknown") {
+      const outline = position === "underground" ? tunnelCars : unknownCars;
+      outline.moveTo(rear.x, rear.y);
+      outline.lineTo(front.x, front.y);
+      continue;
+    }
     const cx = (front.x + rear.x) / 2;
     const cy = (front.y + rear.y) / 2;
     const angle = Math.atan2(front.y - rear.y, front.x - rear.x);
@@ -255,5 +270,14 @@ function drawOverviewCars(
   context.fill(stripes);
   context.fillStyle = dwelling ? "#ffb65f" : "#273547";
   context.fill(windows);
+  context.strokeStyle = selected ? "#ffdfa1" : color;
+  context.lineWidth = Math.max(1.5, width * 0.62);
+  context.lineCap = "round";
+  context.globalAlpha = opacity * trackContrast("underground");
+  context.setLineDash([5, 3]);
+  context.stroke(tunnelCars);
+  context.setLineDash([]);
+  context.globalAlpha = opacity * trackContrast("unknown");
+  context.stroke(unknownCars);
   context.restore();
 }

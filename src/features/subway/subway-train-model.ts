@@ -1,5 +1,6 @@
 import { Group, Mesh, type BufferGeometry, type Material, type Object3D } from "three";
 import { createSubwayTrainMaterials } from "./subway-train-materials";
+import { TUNNEL_BODY_TINT } from "./track-position";
 import { createCabNose, createDoorLamps, createSideSkin } from "./subway-train-shell";
 import { createCarBody, createPantograph, createRunningGear } from "./subway-train-equipment";
 
@@ -13,11 +14,30 @@ export interface CreateSubwayTrainModelOptions {
 export interface SubwayTrainModel {
   root: Group;
   cars: Group[];
+  setUnderground(car: Object3D, underground: boolean): void;
   dispose: () => void;
 }
 
 const MAIN_FORMATION = ["Tc", "M", "M'", "T", "M'", "T1", "T", "M", "M'", "Tc"];
 export const LINE_2_MAIN_CAR_COUNT = MAIN_FORMATION.length;
+
+let cabVertices: [number, number, number][] | undefined;
+/** 본선 선두차는 GLB와 달리 차체 밖에 연결기가 있다. 정차면에는 렌더러와 같은 꼭짓점을 쓴다. */
+export function getLine2CabVertices() {
+  if (cabVertices) return cabVertices;
+  const points = new Map<string, [number, number, number]>();
+  for (const geometry of [createCarBody(true, false), createCabNose(false), createSideSkin(true),
+    createDoorLamps(true), createRunningGear()]) {
+    const positions = geometry.getAttribute("position");
+    for (let i = 0; i < positions.count; i++) {
+      const point: [number, number, number] = [positions.getX(i), positions.getY(i), positions.getZ(i)];
+      points.set(point.join(","), point);
+    }
+    geometry.dispose();
+  }
+  cabVertices = [...points.values()];
+  return cabVertices;
+}
 
 const controlsByCar = new WeakMap<Object3D, { leaves: Mesh; lamps: Mesh }>();
 
@@ -63,6 +83,11 @@ export function createSubwayTrainModel({
   onTextureLoad,
 }: CreateSubwayTrainModelOptions): SubwayTrainModel {
   const materials = createSubwayTrainMaterials(lineColor, bodyColor, onTextureLoad);
+  // 터널에 들어간 차량의 외장 조도를 낮추고 객실 발광은 유지한다.
+  const tunnelBody = materials.body.clone();
+  const tunnelSkin = materials.skin.clone();
+  tunnelBody.color.set(TUNNEL_BODY_TINT).multiply(materials.body.color);
+  tunnelSkin.color.set(TUNNEL_BODY_TINT);
   const geometries = new Map<string, BufferGeometry>();
   function part(name: string, key: string, build: () => BufferGeometry, material: Material) {
     const geometry = geometries.get(key) ?? build();
@@ -123,7 +148,20 @@ export function createSubwayTrainModel({
   return {
     root,
     cars,
+    setUnderground(car, underground) {
+      if (Boolean(car.userData.underground) === underground) return;
+      car.userData.underground = underground;
+      car.traverse(part => {
+        if (!(part instanceof Mesh)) return;
+        if (part.material === materials.body || part.material === tunnelBody)
+          part.material = underground ? tunnelBody : materials.body;
+        if (part.material === materials.skin || part.material === tunnelSkin)
+          part.material = underground ? tunnelSkin : materials.skin;
+      });
+    },
     dispose() {
+      tunnelBody.dispose();
+      tunnelSkin.dispose();
       geometries.forEach((geometry) => geometry.dispose());
       materials.dispose();
       root.clear();
