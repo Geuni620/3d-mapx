@@ -62,3 +62,25 @@ export function endpointCoordinate(endpoint: TravelEndpoint | null, network: Tra
   return network.complexes.get(endpoint.complex)?.coordinate ?? null;
 }
 
+
+// 세 연도 경로를 한 범위로 묶어 연도를 바꿔도 화면이 흔들리지 않게 한다.
+export function unionBounds(all: ReturnType<typeof routeBounds>[]) {
+  return all.reduce<ReturnType<typeof routeBounds>>((sum, next) => {
+    if (!sum || !next) return sum ?? next;
+    return [
+      [Math.min(sum[0][0], next[0][0]), Math.min(sum[0][1], next[0][1])],
+      [Math.max(sum[1][0], next[1][0]), Math.max(sum[1][1], next[1][1])],
+    ];
+  }, null);
+}
+
+/** 경로 맞춤 여백. 패널이 없거나 숨겨져 있으면 기본 여백만 두고, 있으면 패널 자리를 비운다. */
+export function travelFitPadding(containerWidth: number, panel: { width: number; height: number } | null) {
+  const mobile = containerWidth <= 640;
+  return {
+    top: 86,
+    bottom: mobile && panel ? panel.height + 22 : 48,
+    left: mobile ? 30 : 48,
+    right: panel && !mobile ? panel.width + 40 : mobile ? 30 : 48,
+  };
+}

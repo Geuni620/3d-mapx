@@ -11,6 +11,8 @@
   --travel-badge-assumed: #f0b54a;
   --travel-badge-reported: #ff9a5c;
   --travel-badge-unknown: #a7b3ae;
+  /* 재생 도크가 빠진 뒤에도 패널 테두리가 사라지지 않게 같은 값을 직접 둔다. */
+  --replay-border: #63857966;
 }
 
 .subway-map[data-map-theme="light"] {
@@ -26,6 +28,7 @@
   --travel-badge-assumed: #9c6a06;
   --travel-badge-reported: #b14f17;
   --travel-badge-unknown: #5d6b66;
+  --replay-border: #52776b66;
 }
 
 .subway-map[data-travel] :is(.line2-follow-card, .line1-card) { display: none; }

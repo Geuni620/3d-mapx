@@ -4,7 +4,7 @@ import type { MapLayerMouseEvent } from "maplibre-gl";
 import type { MapTheme } from "../../app/seoul-daylight";
 import { BASE_GRAPH, FUTURE_LINES } from "./travel-time-data";
 import { REGIONAL_LINES, REGIONAL_TIMINGS } from "./travel-regional";
-import { endpointCoordinate, routeBounds, routeFailure, minutesText } from "./travel-time-format";
+import { endpointCoordinate, routeBounds, routeFailure, travelFitPadding, unionBounds } from "./travel-time-format";
 import { TravelTimeLayers } from "./travel-time-layers";
 import { buildTravelNetwork, TIME_BANDS, type TimeBand, type TravelNetwork } from "./travel-network";
 import { TravelTimePanel, type YearResult } from "./travel-time-panel";
@@ -15,7 +15,7 @@ import "./travel-time.css";
 
 const STATION_PICK_RADIUS_PX = 18;
 
-export default function TravelTimeMode({ theme, settingsOpen, onClose, mapOnly=false }: { theme: MapTheme; settingsOpen: boolean; onClose: () => void;mapOnly?:boolean }) {
+export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme: MapTheme; settingsOpen: boolean; onClose: () => void }) {
   const { current: mapRef } = useMap();
   const [initial] = useState(() => readTravelUrl(location.search));
   const [year, setYear] = useState<TravelYear>(initial.year ?? TRAVEL_YEARS[0]);
@@ -43,11 +43,10 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose, mapOnly=f
     history.replaceState(history.state, "", writeTravelUrl(location.href, { active: true, ...od, year, band }));
   }, [od, year, band]);
   useEffect(() => () => {
-    if(mapOnly) return;
     history.replaceState(history.state, "", writeTravelUrl(location.href, {
       active: false, origin: null, destination: null, year: TRAVEL_YEARS[0], band: TIME_BANDS[0],
     }));
-  }, [mapOnly]);
+  }, []);
 
   // 지도 클릭 핸들러는 한 번만 붙이고, 그 해 역 목록은 ref로 읽는다.
   const networkRef = useRef<TravelNetwork>(current.network);
@@ -77,36 +76,27 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose, mapOnly=f
     };
   }, [mapRef, settingsOpen]);
 
-  // 세 연도의 경로를 같은 범위에서 비교하고, 패널이 차지하는 실제 공간을 비운다.
+  // 세 연도의 경로를 같은 범위에서 비교한다. 패널이 보이면 패널이 차지하는 실제 공간을 비우고,
+  // 패널이 아직 없거나 숨겨져 있어도 경로 맞춤은 건너뛰지 않는다(공유 링크 첫 화면).
   useEffect(() => {
     const map = mapRef?.getMap();
     if (!map || !od.origin || !od.destination) return;
     const latest = networks.at(-1)!;
     const extra = [endpointCoordinate(od.origin, latest), endpointCoordinate(od.destination, latest)].filter(Boolean) as [number, number][];
-    const bounds = results.reduce<ReturnType<typeof routeBounds>>((all, result) => {
-      const next = routeBounds(result.route, extra);
-      if (!all || !next) return all ?? next;
-      return [
-        [Math.min(all[0][0], next[0][0]), Math.min(all[0][1], next[0][1])],
-        [Math.max(all[1][0], next[1][0]), Math.max(all[1][1], next[1][1])],
-      ];
-    }, null);
+    const bounds = unionBounds(results.map(result => routeBounds(result.route, extra)));
     if (!bounds) return;
     const container = map.getContainer();
     const panel = container.querySelector<HTMLElement>(".travel-panel");
     let lastLayout = "";
     const fit = () => {
-      if (!panel?.getClientRects().length) return;
-      const mobile = container.clientWidth <= 640;
-      const bottom = mobile ? (panel?.offsetHeight ?? 0) + 22 : 48;
-      const right = mobile ? 30 : (panel?.offsetWidth ?? 0) + 40;
-      const layout = [container.clientWidth, container.clientHeight, bottom, right].join(",");
+      const shown = panel?.getClientRects().length ? panel : null;
+      const padding = travelFitPadding(container.clientWidth, shown && { width: shown.offsetWidth, height: shown.offsetHeight });
+      const layout = [container.clientWidth, container.clientHeight, padding.bottom, padding.right].join(",");
       if (layout === lastLayout) return;
       lastLayout = layout;
-      map.fitBounds(bounds, {
-        padding: { top: 86, bottom, left: mobile ? 30 : 48, right },
-        maxZoom: 14, bearing: 0, pitch: 0, duration: 0,
-      });
+      // 역 상세에서 넘어오면 카메라 기준 고도가 남아 있어 경로가 화면 밖으로 밀린다.
+      map.jumpTo({ elevation: 0 });
+      map.fitBounds(bounds, { padding, maxZoom: 14, bearing: 0, pitch: 0, duration: 0 });
     };
     fit();
     const observer = new ResizeObserver(fit);
@@ -120,9 +110,7 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose, mapOnly=f
   return <>
     <TravelTimeLayers lines={FUTURE_LINES.lines} year={year} showReference={showReference}
       route={current.route} network={current.network} theme={theme} origin={od.origin} destination={od.destination} />
-    {mapOnly ? <aside className="map-selection" aria-label="지도 소요시간"><div>
-      <strong>{year}년 · {current.route ? minutesText(current.route.totalSeconds)+"분" : current.failure ?? (picking==="origin"?"지도에서 출발지 선택":picking==="destination"?"지도에서 도착지 선택":"경로 미확보")}</strong>
-      <button type="button" aria-label="경로 닫기" onClick={onClose}>×</button></div></aside> : <TravelTimePanel
+    <TravelTimePanel
       results={results}
       showReference={showReference}
       onShowReference={setShowReference}
@@ -140,6 +128,6 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose, mapOnly=f
       onSwap={() => setOd(previous => ({ origin: previous.destination, destination: previous.origin }))}
       onReset={() => setOd({ origin: null, destination: null })}
       onClose={onClose}
-    />}
+    />
   </>;
 }
