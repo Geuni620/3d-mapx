@@ -1,231 +1,98 @@
-import type { TimetableTrip } from "../features/subway/subway-timetable";
-import { Line2RealtimeProvider } from "../features/subway/line-2-realtime-provider";
-import { CinemaTour, type CinemaTrainInput } from "../features/cinema/cinema-tour";
-import type { CinemaShot } from "../features/cinema/cinema-sequence";
-import { attachNightPulseStyle } from "../features/night-pulse/night-pulse-style";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { LayersList } from "@deck.gl/core";
+import { lazy, Suspense, useMemo, useState, useEffect, type RefObject } from "react";
+import Map, { useMap, useControl, type MapRef } from "react-map-gl/maplibre";
 import { MapboxOverlay } from "@deck.gl/mapbox";
-import Map, { useControl, useMap } from "react-map-gl/maplibre";
+import type { LayersList } from "@deck.gl/core";
+import { SEOUL_TRANSIT_STYLES } from "../app/map-style";
+import { SUBWAY_LINES } from "../features/subway/subway-constants";
 import { INITIAL_VIEW_STATE } from "../app/map-config";
-import { getSeoulTransitColors, SEOUL_TRANSIT_STYLES } from "../app/map-style";
-import type { MapTheme } from "../app/seoul-daylight";
 import { SEOUL_SUBWAY_OSM_NETWORK } from "../features/subway/osm-subway-network";
-import {
-  createSubwayVisualLevel,
-  createSubwayDeckLayers,
-  createSubwayDisplayStations,
-  createSubwayRoutePaths,
-  createSubwayStationCircles,
-  type SubwayVisualLevel,
-} from "../features/subway/subway-paths";
-import type { SubwayStationMapPoint } from "../features/subway/subway-geojson";
-import type { SubwayLineNumber } from "../features/subway/subway-constants";
-import type { SubwayLayerVisibility } from "../features/subway/subway-layer-visibility";
+import { createSubwayVisualLevel, createSubwayDeckLayers, createSubwayDeckView, createSubwayDisplayStations, createSubwayRoutePaths, createSubwayStationCircles } from "../features/subway/subway-paths";
 import { SUBWAY_STATION_LABEL_LAYER_ID } from "../features/subway/subway-layer-ids";
+import { transformJayangTile } from "../features/subway/jayang-tile-protocol";
 import { SeoulSubwayLayers } from "./seoul-subway-layers";
-import { DETAIL_START, DETAIL_END, PULSE_DETAIL_START } from "../features/subway/line-2-main-simulation";
-import { Line2Service } from "./line-2-service";
-import { Line1StationBoard } from "./line-1-station-board";
-import { Line2StationBoard } from "./line-2-station-board";
-import { line2StationName } from "../features/subway/line-2-station-board";
-import { getLine2StationDirections } from "../features/subway/line-2-timetable";
-import type { PulseStationRegion } from "../features/night-pulse/night-pulse-layer";
-import type { RenderedTrains } from "../features/subway/subway-train-custom-layer";
+import { CapitalRailLayers, REGIONAL_LABEL, REGIONAL_STOP } from "./capital-rail-layers";
+import { capitalBounds } from "../features/subway/capital-network";
+import type { AtlasSelection } from "../features/atlas/map-search";
+import { focusedOperatingLine, mapTrainLines, type mapEntry } from "../features/atlas/map-navigation";
+import type { VisibleFacilities } from "../features/subway/station-map-volumes";
 
-const NightPulse = lazy(() => import("../features/night-pulse/night-pulse"));
-const EMPTY_LAYERS: LayersList = [];
-const SubwayFleetOverview = lazy(() => import("./subway-fleet-overview"));
+const Volumes=lazy(()=>import("../features/subway/station-map-volumes"));
+const Focus=lazy(()=>import("../features/atlas/station-map-focus"));
+const FocusedLineStops=lazy(()=>import("../features/atlas/focused-line-stops"));
+const Plans=lazy(()=>import("../features/atlas/atlas-layers").then(m=>({default:m.AtlasLayers})));
+const MapTrains=lazy(()=>import("./map-trains"));
+const TravelRoute=lazy(()=>import("../features/travel-time/travel-time-mode"));
+const lines=[...SUBWAY_LINES];
+const stations=createSubwayDisplayStations(SEOUL_SUBWAY_OSM_NETWORK.stations);
+const paths=createSubwayRoutePaths(lines);
+const circles=createSubwayStationCircles(stations);
+const visibility={isRouteLayerVisible:true,isStationCircleLayerVisible:true,isTrainLayerVisible:true};
+const blank:LayersList=[];
+type FacilityModule=typeof import("../features/subway/station-facilities");
 
-interface SeoulSubwayMapProps {
-  trainControlsHost: HTMLDivElement | null;
-  selectedLineNumbers: SubwayLineNumber[];
-  layerVisibility: SubwayLayerVisibility;
-  visualLevel: SubwayVisualLevel;
-  zoom: number;
-  theme: MapTheme;
-  pulse: boolean;
-  cinemaDirect: boolean;
-  cinemaShot: CinemaShot | null;
-  onCinemaShot: (shot: CinemaShot | null) => void;
-  followOnMount: boolean;
-  onZoomChange: (zoom: number) => void;
-  /** 소요시간 모드: 지도 클릭을 출발·도착 지정에 넘기고 시네마 투어를 멈춘다. */
-  travelTime?: ReactNode;
-}
-
-export function SeoulSubwayMap({
-  trainControlsHost,
-  selectedLineNumbers,
-  layerVisibility,
-  visualLevel,
-  zoom,
-  theme,
-  pulse,
-  cinemaDirect, cinemaShot, onCinemaShot,
-  followOnMount,
-  onZoomChange,
-  travelTime,
-}: SeoulSubwayMapProps) {
-  const travelActive = travelTime !== undefined && travelTime !== null;
-  const [initialStyle] = useState(() => SEOUL_TRANSIT_STYLES[theme]);
-  const [requestedTrain, setRequestedTrain] = useState<{ id: string | null } | null>(null);
-  const [selectedTrainId, setSelectedTrainId] = useState<string | null>(null);
-  const [selectedTrip, setSelectedTrip] = useState<TimetableTrip | null>(null);
-  const selectTrain = useCallback((id: string | null) => {
-    setSelectedTrainId(id);
-    if (id !== null) setSelectedTrip(null);
-  }, []);
-  const cinemaInput = useRef<CinemaTrainInput>({});
-  const [renderedTrains] = useState<RenderedTrains>(() => new Set());
-  const canShowLine2Trains = selectedLineNumbers.includes(2) && layerVisibility.isTrainLayerVisible;
-  useEffect(() => {
-    if (!canShowLine2Trains) {
-      setRequestedTrain(null);
-      selectTrain(null);
-    }
-  }, [canShowLine2Trains, selectTrain]);
-  const [station, setStation] = useState<SubwayStationMapPoint | null>(null);
-  useEffect(() => {
-    if (travelActive) setStation(null);
-    if (!layerVisibility.isTrainLayerVisible) setSelectedTrip(null);
-  }, [travelActive, layerVisibility.isTrainLayerVisible]);
-  const stationRegions = useRef<PulseStationRegion[]>([]);
-  const onStationRegions = useCallback((regions: PulseStationRegion[]) => { stationRegions.current = regions; }, []);
-  const closeStation = useCallback(() => setStation(null), []);
-  const focusTrain = useCallback((train: { id: string | null; clearStation?: boolean }) => {
-    if (train.id !== null || train.clearStation) setStation(null);
-    setRequestedTrain(train);
-  }, []);
-  const visibleStations = useMemo(
-    () => createVisibleSubwayStations(selectedLineNumbers),
-    [selectedLineNumbers],
-  );
-  // OSM 역사 노드는 노선 geometry와 어긋날 수 있어, 라벨/마커에는 보정 좌표를 사용한다.
-  const displayStations = useMemo(
-    () => createSubwayDisplayStations(visibleStations),
-    [visibleStations],
-  );
-  const boardStations = useMemo(() => displayStations.filter(
-    candidate => candidate.lineNumber === 1 || (candidate.lineNumber === 2 && getLine2StationDirections(line2StationName(candidate.name))),
-  ), [displayStations]);
-  const routePaths = useMemo(() => createSubwayRoutePaths(selectedLineNumbers), [selectedLineNumbers]);
-  const stationCircles = useMemo(() => createSubwayStationCircles(displayStations), [displayStations]);
-  const subwayDeckLayers = useMemo(
-    () =>
-      pulse ? EMPTY_LAYERS : createSubwayDeckLayers(
-        routePaths,
-        stationCircles,
-        layerVisibility,
-        visualLevel,
-      ),
-    [routePaths, stationCircles, layerVisibility, visualLevel, pulse],
-  );
-
-  const visibleBoard = station && selectedLineNumbers.includes(station.lineNumber) ? station : null;
-
-  return (
-    <Map
-      initialViewState={INITIAL_VIEW_STATE}
-      mapStyle={initialStyle}
-      style={{ width: "100%", height: "100%" }}
-      onZoom={({ viewState }) => {
-        const nextZoom = viewState.zoom;
-        const trainLayerChanged = [DETAIL_START, DETAIL_END, PULSE_DETAIL_START].some((threshold) =>
-          (zoom < threshold) !== (nextZoom < threshold),
-        );
-        if (trainLayerChanged || (zoom > 13) !== (nextZoom > 13) || createSubwayVisualLevel(nextZoom) !== visualLevel) {
-          onZoomChange(nextZoom);
-        }
-      }}
-      onZoomEnd={event => { if (!("cinema" in event)) onZoomChange(event.viewState.zoom); }}
-      onClick={event => {
-        if (travelActive || event.defaultPrevented || !boardStations.length) return;
-        if (cinemaInput.current.hasTrainAt?.(event.point)) return;
-        const { x, y } = event.point;
-        const map = event.target;
-        const byName = (name: string) => boardStations.find(item => item.lineNumber === 2 && line2StationName(item.name) === line2StationName(name))
-          ?? boardStations.find(item => item.lineNumber === 1 && line2StationName(item.name) === line2StationName(name));
-        const features = map.getLayer(SUBWAY_STATION_LABEL_LAYER_ID)
-          ? map.queryRenderedFeatures(event.point, { layers: [SUBWAY_STATION_LABEL_LAYER_ID] })
-          : [];
-        // 환승역에서 지도에 남은 라벨이 다른 호선 소속이어도 같은 역의 전광판을 연다.
-        let picked = features.map(feature =>
-          boardStations.find(item => item.id === feature.properties.id),
-        ).find(Boolean) ?? features.map(feature => byName(feature.properties.name)).find(Boolean);
-        if (!picked && layerVisibility.isStationCircleLayerVisible) {
-          if (pulse) {
-            const region = stationRegions.current.find(region =>
-              x >= region.x && x <= region.x + region.width && y >= region.y && y <= region.y + region.height,
-            );
-            if (region) picked = byName(region.name);
-          } else if (map.getZoom() > 12.4) {
-            let distance = 12;
-            for (const candidate of boardStations) {
-              const point = map.project([candidate.longitude, candidate.latitude]);
-              const offset = Math.hypot(x - point.x, y - point.y);
-              if (offset < distance) { picked = candidate; distance = offset; }
-            }
-          }
-        }
-        if (picked) {
-          event.preventDefault();
-          setSelectedTrip(null);
-          setStation(picked);
-        }
-      }}
-    >
-      <MapThemeColors theme={theme} pulse={pulse} />
-      <SeoulSubwayLayers stations={displayStations} theme={theme} showRouteLabels={layerVisibility.isRouteLayerVisible &&
-        (visibleBoard?.lineNumber === 1 || (selectedLineNumbers.length === 1 && selectedLineNumbers[0] === 1))} />
-      <DeckRouteOverlay layers={subwayDeckLayers} />
-      <Line2RealtimeProvider enabled={canShowLine2Trains}>
-        {pulse && <Suspense fallback={null}>
-          <NightPulse renderedTrains={renderedTrains} onStationRegions={onStationRegions} lines={selectedLineNumbers} stations={displayStations}
-            routes={routePaths}
-            showRoutes={layerVisibility.isRouteLayerVisible}
-            showStations={layerVisibility.isStationCircleLayerVisible}
-            showTrains={layerVisibility.isTrainLayerVisible} />
-        </Suspense>}
-        {selectedLineNumbers.length > 0 && layerVisibility.isTrainLayerVisible && (
-          <Suspense fallback={null}>
-            <SubwayFleetOverview selectedTrip={selectedTrip} onSelectTrip={setSelectedTrip} renderedTrains={renderedTrains} cinemaInput={cinemaInput} selectedLines={selectedLineNumbers} onLine2Focus={focusTrain} pulse={pulse} />
-          </Suspense>
-        )}
-        {canShowLine2Trains && (
-          <Line2Service controlsHost={trainControlsHost} zoom={zoom} renderedTrains={renderedTrains} requestedTrain={requestedTrain} pulse={pulse}
-            selectedId={selectedTrainId} select={selectTrain}
-            boardOpen={visibleBoard !== null} onInspect={closeStation} followOnMount={followOnMount} />
-        )}
-        {visibleBoard?.lineNumber === 1 && <Line1StationBoard station={visibleBoard} onClose={closeStation} />}
-        {visibleBoard?.lineNumber === 2 && <Line2StationBoard station={visibleBoard} name={line2StationName(visibleBoard.name)}
-          showTrains={layerVisibility.isTrainLayerVisible} onFollow={id => focusTrain({ id })} onClose={closeStation} />}
-        {travelTime}
-        <CinemaTour direct={cinemaDirect} shot={cinemaShot} onShot={onCinemaShot} trainInput={cinemaInput}
-          blocked={travelActive || (canShowLine2Trains && selectedTrainId !== null) || visibleBoard !== null} />
-      </Line2RealtimeProvider>
-    </Map>
-  );
-}
-
-function MapThemeColors({ theme, pulse }: { theme: MapTheme; pulse: boolean }) {
-  const { current: mapReference } = useMap();
-  useEffect(() => {
-    const map = mapReference?.getMap();
-    if (!map) return;
-    const apply = () => {
-      for (const { layerId, property, value } of getSeoulTransitColors(theme)) {
-        if (map.getLayer(layerId) && map.getPaintProperty(layerId, property) !== value) {
-          map.setPaintProperty(layerId, property, value);
-        }
+export function SeoulSubwayMap({mapRef,entry,select,changeReference}:{
+  mapRef:RefObject<MapRef|null>;entry:ReturnType<typeof mapEntry>;select:(s:AtlasSelection|null,boarding?:boolean)=>void;
+  changeReference:(key:string,close:boolean)=>void;
+}) {
+  const {selection,reference,closeup}=entry;
+  const selectedLine=focusedOperatingLine(selection);
+  const focusedLineId=selectedLine?.id;
+  const trainLines=useMemo(()=>mapTrainLines(focusedLineId),[focusedLineId]);
+  const params=new URLSearchParams(location.search);
+  const sharedRoute=!selection && (params.has("od") || params.get("travel")==="1");
+  const [zoom,setZoom]=useState(INITIAL_VIEW_STATE.zoom);
+  const [phase,setPhase]=useState("");
+  const level=createSubwayVisualLevel(zoom);
+  const [nearby,setNearby]=useState<VisibleFacilities|null>(null);
+  const [facilityModule,setFacilityModule]=useState<FacilityModule>();
+  useEffect(()=>{
+    if(nearby && !facilityModule) void import("../features/subway/station-facilities").then(setFacilityModule);
+  },[nearby,facilityModule]);
+  const transit=useMemo(()=>closeup ? blank : createSubwayDeckLayers(paths,circles,visibility,level,focusedLineId),[level,closeup,focusedLineId]);
+  const decks=useMemo(()=>[...(nearby && facilityModule ? facilityModule.platformLayers(nearby.features,"dark",true,true) : blank),...transit],[nearby,facilityModule,transit]);
+  const selectedStation=selection?.kind==="station" ? selection.id : undefined;
+  useEffect(()=>{
+    const map=mapRef.current?.getMap();
+    if(!map || selection || sharedRoute) return;
+    if(entry.camera) map.jumpTo(entry.camera);
+    else {map.jumpTo({elevation:0});map.fitBounds(capitalBounds,{duration:0,padding:38,pitch:0,bearing:0});}
+  },[entry,mapRef,selection,sharedRoute]);
+  return <Map ref={mapRef} initialViewState={{...INITIAL_VIEW_STATE,zoom:9,pitch:0}} mapStyle={SEOUL_TRANSIT_STYLES.dark}
+    transformRequest={transformJayangTile} centerClampedToGround={false} maxPitch={75} maxZoom={24} style={{width:"100%",height:"100%"}}
+    onLoad={e=>{if(!selection && !sharedRoute)e.target.fitBounds(capitalBounds,{duration:0,padding:38});}}
+    onZoom={e=>{
+      const z=e.viewState.zoom;
+      const band=(v:number)=>[10.75,12.4,13,14.3,14.5,15.9,16.65,17].filter(t=>v>=t).length;
+      if(band(z)!==band(zoom)) setZoom(z);
+    }}
+    onZoomEnd={e=>setZoom(e.viewState.zoom)}
+    onClick={e=>{
+      if(sharedRoute) return;
+      const map=e.target;
+      const ids=["station-map-exit-labels","focused-line-selected-station","focused-line-stop-label","focused-line-stop",REGIONAL_LABEL,SUBWAY_STATION_LABEL_LAYER_ID,REGIONAL_STOP,"station-map-solids","atlas-rail-selected-stop","atlas-rail-stop","atlas-rail-path","atlas-district-selected-label","atlas-district-label","atlas-district-fill"].filter(id=>map.getLayer(id));
+      if(!ids.length) return;
+      const hits=map.queryRenderedFeatures(e.point,{layers:ids});
+      for(const id of ids) {
+        const hit=hits.find(f=>f.layer.id===id);
+        if(!hit) continue;
+        const key=hit.properties.station ?? hit.properties.id;
+        if(!key) continue;
+        const kind=id.startsWith("atlas-rail")?"rail":id.startsWith("atlas-district")?"district":"station";
+        select({kind,id:String(key)},id==="station-map-solids");return;
       }
-    };
-    apply();
-    if (pulse) return attachNightPulseStyle(map);
-    map.on("style.load", apply);
-    return () => { map.off("style.load", apply); };
-  }, [mapReference, theme, pulse]);
-  return null;
+    }}>
+    <Suspense fallback={null}><Plans dark districtId={selection?.kind==="district"?selection.id:""} railId={selection?.kind==="rail"?selection.id:""} routeFocused={Boolean(selectedLine)}/></Suspense>
+    <CapitalRailLayers theme="dark" routes={!closeup} stations={!closeup} focusedLineId={focusedLineId}/>
+    <SeoulSubwayLayers stations={stations} theme="dark" showRouteLabels={false} focusedLineId={focusedLineId}/>
+    {selectedLine && !closeup && <Suspense fallback={null}><FocusedLineStops line={selectedLine} stationId={selectedStation}/></Suspense>}
+    <DeckRouteOverlay layers={decks}/>
+    {zoom>=14.3 && <Suspense fallback={null}><Volumes selected={selectedStation} reference={reference} closeup={closeup} onFacilities={setNearby} onPhase={setPhase}/></Suspense>}
+    {zoom>=13 && reference!=="boarding" && trainLines.length>0 && <Suspense fallback={null}><MapTrains zoom={zoom} lines={trainLines}/></Suspense>}
+    {selection && <Suspense fallback={null}><Focus selection={selection} reference={reference} closeup={closeup} phase={phase} restore={entry.camera}
+      change={changeReference} onClose={()=>select(null)}/></Suspense>}
+    {sharedRoute && <Suspense fallback={null}><TravelRoute theme="dark" settingsOpen={false} mapOnly onClose={()=>select(null)}/></Suspense>}
+    {!selection && zoom>=14.3 && <small className="station-map-key">역사 입체 · 지하층은 지표에 펼친 단면</small>}
+  </Map>;
 }
 
 interface DeckRouteOverlayProps {
@@ -236,7 +103,13 @@ function DeckRouteOverlay({ layers }: DeckRouteOverlayProps) {
   const { current: mapReference } = useMap();
   const overlay = useControl(
     // 공유 캔버스의 커서는 MapLibre의 드래그 상태와 지도의 선택 상태가 CSS로 결정한다.
-    () => new MapboxOverlay({ interleaved: true, layers: [], getCursor: () => "" }),
+    ({ map }) => new MapboxOverlay({
+      interleaved: true,
+      // @ts-expect-error deck.gl 9.3.5의 MapboxOverlayProps는 지원하는 사용자 뷰를 null로 선언한다.
+      views: createSubwayDeckView(map),
+      layers: [],
+      getCursor: () => "",
+    }),
   );
   // 재마운트 시 역 라벨이 준비되기 전 이전 레이어가 붙는 것을 막는다.
   useEffect(() => () => overlay.setProps({ layers: [] }), [overlay]);
@@ -269,12 +142,4 @@ function DeckRouteOverlay({ layers }: DeckRouteOverlayProps) {
   }, [layers, mapReference, overlay]);
 
   return null;
-}
-
-function createVisibleSubwayStations(
-  selectedLineNumbers: SubwayLineNumber[],
-): SubwayStationMapPoint[] {
-  return SEOUL_SUBWAY_OSM_NETWORK.stations.filter((station) =>
-    selectedLineNumbers.includes(station.lineNumber),
-  );
 }

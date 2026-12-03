@@ -2,7 +2,7 @@
 .line2-board-vignette { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(ellipse at center,transparent 32%,#010806ae 100%); }
 .line2-board-marker { width: 26px; height: 26px; border: 2px solid #fff; border-radius: 50%; background: #008951; box-shadow: 0 0 0 5px #41d59690, 0 0 20px #39d98e; }
 .line2-board-marker span { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); padding: 2px 7px; border-radius: 12px; color: #e8fff3; background: #12382d; white-space: nowrap; font-size: 12px; font-weight: 750; }
-.line2-approach-marker { width: 42px; height: 42px; border-color: #ffcd78; box-shadow: 0 0 13px #f4b45890; }
+.line2-approach-marker { --train-accent: #ffcd78; }
 .line2-approach-marker span { background: #ffda97; color: #3e2408; }
 .line2-board-close { margin-left: auto; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--replay-border); cursor: pointer; font-size: 21px; }
 .line2-board-columns { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 11px; margin-top: 14px; }
