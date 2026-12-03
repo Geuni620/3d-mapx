@@ -57,7 +57,7 @@ function limitNote(network: TravelNetwork) {
   return [
     `기준망은 1~8호선과 수도권 광역·도시철도 ${network.regionalLines.length}개 노선입니다. GTX-A·에버라인을 뺀 노선은 공표 시간표로 역간 시간과 배차를 계산합니다.`,
     assumed.length ? `${assumed.join("·")}은 시간표가 없어 일부 값이 가정값입니다.` : "",
-    "광역철도끼리 환승은 거리 자료가 없어 150초 가정값이고, OSM에 정차 정보가 빠진 역(GTX-A 성남, 공항철도 디지털미디어시티)은 출발·도착으로 고를 수 없습니다.",
+    "광역철도끼리 실측 거리가 없는 환승은 150초 가정값을 사용합니다.",
   ].filter(Boolean).join(" ");
 }
 

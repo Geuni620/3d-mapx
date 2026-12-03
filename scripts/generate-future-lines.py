@@ -195,6 +195,29 @@ def approval_for(corridor, stage):
     return {"kind": kind, "note": "착공 확인, 고시번호 미확인"}
 
 
+def apply_goyang_evidence(lines, by_id, snapshot_date):
+    if str(snapshot_date)[:10] > "2026-12-03":
+        return
+    line = next((item for item in lines if item["id"]=="GOYANG_EP"),None)
+    if not line or line["stage"]=="착공":
+        return
+    lh = "https://www.xn--3-3u6ey6lv7rsa.kr/kor/CMS/Board/Board.do?board_seq=516&mCode=MN024&mgr_seq=12&mode=view"
+    city = "https://www.goyang.go.kr/news/user/bbs/BD_selectBbs.do?q_bbsCode=1090&q_bbscttSn=20260126140549401"
+    line.update(stage="실시설계",statusNote="새절–고양시청 15.0km, 정거장 8곳 계획. 2027년 1월 착공과 2031년 12월 개통이 목표다.",
+                length={"value":"15.0km","src":"LH 2026-09-30"},
+                geometryNote="세 환승 예정지의 참고 위치 · 기존 새절·화정역과 GTX-A 창릉 공사 노드. 고양은평선 승강장 좌표 미확보")
+    line["approval"]["note"]="실시설계 단계. 2027년 1월 착공 목표."
+    line["stations"]=[]
+    for label, existing in [("새절","6:새절"),("창릉",None),("화정","3:화정")]:
+        coord=by_id[existing]["coordinate"] if existing else [126.8783923,37.6225834]
+        line["stations"].append({"id":"GOYANG_EP:"+label,"name":label,"kind":"환승 예정지",
+                                 "coordinate":coord,"coordSource":"기존역 위치" if existing else "GTX-A 공사 정거장 OSM node 12455789589",
+                                 "sourceUrl":city,"transferTo":[]})
+    reviewed=[{"org":"LH","title":"고양은평선 광역철도 건설 추진","date":"2026-09-30","url":lh,"tier":"1차"},
+              {"org":"고양특례시","title":"고양은평선 사업 구간 및 3개 환승 계획","date":"2026-01-26","url":city,"tier":"1차"}]
+    line["sources"]=reviewed+[s for s in line["sources"] if s["url"] not in (lh,city)]
+
+
 def generate(plans_path):
     plans_bytes = plans_path.read_bytes()
     plans = json.loads(plans_bytes)
@@ -318,6 +341,7 @@ def generate(plans_path):
             "conflicts": corridor["conflicts"],
         })
 
+    apply_goyang_evidence(lines,by_id,plans["meta"]["generated"])
     result = {
         "source": "plans.json (17개 코리도·98역 조사 자료)",
         "sourceGenerated": plans["meta"]["generated"],
