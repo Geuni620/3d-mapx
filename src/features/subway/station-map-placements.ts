@@ -13,7 +13,7 @@ export interface StationPlacement {
   key:string; station:string; anchor:[number,number]; rotation:number; base:number;
   label:string; source:string; file?:string; photo?:StationPhoto; exitId?:string;
   photoCredit?:string;
-  buildingWay?:number; fixed:boolean;
+  buildingWay?:number; replacesCanopy?:boolean; fixed:boolean;
   focus?:[number,number,number]; direction?:[number,number,number]; span?:number;
   boarding?:boolean;
   previewTrain?:boolean;
@@ -97,6 +97,7 @@ export function placementsFor(s:CapitalStation) {
     }
     items.push({key:observed.key,station:s.id,anchor:origin,rotation,
       base:exit ? .05 : deck,label:observed.label,source:observed.source,file:observed.file,exitId:exit?.osm,fixed:!!exit,
+      replacesCanopy:observed.frontage?.replacesCanopy,
       photoCredit:observed.author+" · "+observed.dated,
       focus:observed.localFocus,span:observed.span,direction:observed.direction});
   }

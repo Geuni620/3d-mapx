@@ -12,6 +12,7 @@ const stations = [
     original: "unjeong-jungang-tourist-lobby",
     originalSource: "https://www.paju.go.kr/user/board/BD_board.view.do?bbsCd=1023&seq=20260818082616417",
     added: "unjeong-jungang-exit-two-sign",
+    additional: ["unjeong-jungang-concourse-atm"],
     photo: "https://www.tokidokinikki.net/wp-content/uploads/20260925122943ss-rotated.jpg",
     dated: "2026년 9월 25일 12:29:43",
     exitId: "node/13065384805",
@@ -22,6 +23,7 @@ const stations = [
     original: "daegok-gtx-platform",
     originalSource: "https://watakawa.hatenablog.com/entry/2026/10/12/190000",
     added: "daegok-gtx-wall-sign",
+    additional: [],
     photo: "https://tamanekotravel.com/wp-content/uploads/2026/03/IMG_6165.jpeg",
     dated: "2026년 3월 11일 17:00:26",
     exitId: undefined,
@@ -29,23 +31,24 @@ const stations = [
   },
 ];
 
-it.each(stations)("$id 일반 지도의 두 선택에 각각의 출처와 모형을 연결한다", fixture => {
+it.each(stations)("$id 일반 지도의 각 선택에 해당 출처와 모형을 연결한다", fixture => {
   const station = stationById.get(fixture.id)!;
-  const [original, added] = observationsByStation.get(station.id)!;
+  const records = observationsByStation.get(station.id)!;
+  const [original, added] = records;
   const placements = placementsFor(station);
-  expect(placements.map(({ key }) => key)).toEqual([fixture.original, fixture.added]);
+  expect(placements.map(({ key }) => key)).toEqual([fixture.original, fixture.added, ...fixture.additional]);
   expect(observationByStation.get(station.id)).toBe(original);
   expect(original.source).toBe(fixture.originalSource);
   expect(added).toMatchObject({ photoSource: fixture.photo, dated: fixture.dated });
   expect(placements[1]).toMatchObject({ fixed: Boolean(fixture.exitId), exitId: fixture.exitId });
   if (!fixture.exitId) expect(placements[1].anchor).toEqual([station.longitude, station.latitude]);
 
-  for (const [index, record] of [original, added].entries()) {
+  for (const [index, record] of records.entries()) {
     expect(placements[index]).toMatchObject({ key: record.key, file: record.file, source: record.source });
     const html = renderToStaticMarkup(<StationMapFocus selection={{ kind: "station", id: station.id }}
       reference={index === 0 ? "" : record.key} closeup phase="" change={() => {}} onClose={() => {}} />);
     const options = html.match(/<option\b[^>]*>/g) ?? [];
-    expect(options).toHaveLength(2);
+    expect(options).toHaveLength(placements.length);
     expect(options[index]).toContain(`value="${record.key}"`);
     expect(options[index]).toContain("selected");
     expect(html).toContain(original.label);

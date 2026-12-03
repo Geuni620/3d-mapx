@@ -15,7 +15,7 @@ export interface FieldObservation {
   note: string;
   scale: string;
   exit?: string;
-  frontage?: { way:string; outwardBearing:number; originToWall:number };
+  frontage?: { way:string; outwardBearing:number; originToWall:number; replacesCanopy?:boolean };
   file: string;
   lighting?: "indoor";
   localFocus: [number,number,number];

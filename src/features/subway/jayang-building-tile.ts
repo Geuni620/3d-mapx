@@ -25,12 +25,31 @@ function ringBounds(ring: Ring) {
   return [west, north, east, south];
 }
 
+// 차양 외곽의 연속된 네 꼭짓점이 실제 타일에 남아 있을 때만 본체와 분리한다.
+function cutCanopy(ring: Ring, corners: number[][], tolerance: number) {
+  const points = ring.slice(0,-1);
+  for (const order of [corners,[...corners].reverse()]) {
+    const start = points.findIndex((_, i) => order.every(([x,y], j) => {
+      const p=points[(i+j)%points.length];
+      return Math.abs(p.x-x)<=tolerance && Math.abs(p.y-y)<=tolerance;
+    }));
+    if (start<0) continue;
+    const rotated=points.slice(start).concat(points.slice(0,start));
+    return { body: [rotated[0],...rotated.slice(3),rotated[0]],
+      canopy: [...rotated.slice(0,4),rotated[0]] };
+  }
+}
+
 export function splitBuildings(bytes: ArrayBuffer, tileX: number, tileY: number, footprints: readonly BuildingFootprint[]) {
   const tile = new VectorTile(new Pbf(new Uint8Array(bytes)));
   const layer = tile.layers.building;
   if (!layer) return bytes;
   const targets = footprints.map(target => ({
     ...target,
+    corners: target.canopy?.corners.map(([lng,lat]) => {
+      const [x,y]=buildingTileBounds([lng,lat,lng,lat]);
+      return [(x-tileX)*layer.extent,(y-tileY)*layer.extent];
+    }),
     box: buildingTileBounds(target.bounds).map((coordinate, i) =>
       (coordinate - (i % 2 ? tileY : tileX)) * layer.extent),
   }));
@@ -54,6 +73,15 @@ export function splitBuildings(bytes: ArrayBuffer, tileX: number, tileY: number,
       });
       if (!matches.length) {
         untouched.push(...polygon);
+        continue;
+      }
+      const wing = matches.find(target => target.canopy);
+      if (wing?.canopy && wing.corners) {
+        const cut = polygon.length===1 && cutCanopy(polygon[0],wing.corners,1.31*layer.extent/4096);
+        if (!cut) { untouched.push(...polygon); continue; }
+        untouched.push(cut.body);
+        tagged.push({ ...attrs, id: undefined, properties: { ...feature.properties, [wing.tag]:true,
+          render_min_height:wing.canopy.base, render_height:wing.canopy.top }, loadGeometry:()=>[cut.canopy] });
         continue;
       }
       const properties = { ...feature.properties };
