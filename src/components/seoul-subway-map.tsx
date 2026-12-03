@@ -30,16 +30,14 @@ const visibility={isRouteLayerVisible:true,isStationCircleLayerVisible:true,isTr
 const blank:LayersList=[];
 type FacilityModule=typeof import("../features/subway/station-facilities");
 
-export function SeoulSubwayMap({mapRef,entry,select,changeReference}:{
+export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,menuOpen,closeTravel}:{
   mapRef:RefObject<MapRef|null>;entry:ReturnType<typeof mapEntry>;select:(s:AtlasSelection|null,boarding?:boolean)=>void;
-  changeReference:(key:string,close:boolean)=>void;
+  changeReference:(key:string,close:boolean)=>void;travel:boolean;menuOpen:boolean;closeTravel:()=>void;
 }) {
   const {selection,reference,closeup}=entry;
   const selectedLine=focusedOperatingLine(selection);
   const focusedLineId=selectedLine?.id;
   const trainLines=useMemo(()=>mapTrainLines(focusedLineId),[focusedLineId]);
-  const params=new URLSearchParams(location.search);
-  const sharedRoute=!selection && (params.has("od") || params.get("travel")==="1");
   const [zoom,setZoom]=useState(INITIAL_VIEW_STATE.zoom);
   const [phase,setPhase]=useState("");
   const level=createSubwayVisualLevel(zoom);
@@ -53,13 +51,13 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference}:{
   const selectedStation=selection?.kind==="station" ? selection.id : undefined;
   useEffect(()=>{
     const map=mapRef.current?.getMap();
-    if(!map || selection || sharedRoute) return;
+    if(!map || selection || travel) return;
     if(entry.camera) map.jumpTo(entry.camera);
     else {map.jumpTo({elevation:0});map.fitBounds(capitalBounds,{duration:0,padding:38,pitch:0,bearing:0});}
-  },[entry,mapRef,selection,sharedRoute]);
+  },[entry,mapRef,selection,travel]);
   return <Map ref={mapRef} initialViewState={{...INITIAL_VIEW_STATE,zoom:9,pitch:0}} mapStyle={SEOUL_TRANSIT_STYLES.dark}
     transformRequest={transformJayangTile} centerClampedToGround={false} maxPitch={75} maxZoom={24} style={{width:"100%",height:"100%"}}
-    onLoad={e=>{if(!selection && !sharedRoute)e.target.fitBounds(capitalBounds,{duration:0,padding:38});}}
+    onLoad={e=>{if(!selection && !travel)e.target.fitBounds(capitalBounds,{duration:0,padding:38});}}
     onZoom={e=>{
       const z=e.viewState.zoom;
       const band=(v:number)=>[10.75,12.4,13,14.3,14.5,15.9,16.65,17].filter(t=>v>=t).length;
@@ -67,7 +65,8 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference}:{
     }}
     onZoomEnd={e=>setZoom(e.viewState.zoom)}
     onClick={e=>{
-      if(sharedRoute) return;
+      // 소요시간 모드의 지도 클릭은 출발·도착 지정에 쓴다.
+      if(travel) return;
       const map=e.target;
       const ids=["station-map-exit-labels","focused-line-selected-station","focused-line-stop-label","focused-line-stop",REGIONAL_LABEL,SUBWAY_STATION_LABEL_LAYER_ID,REGIONAL_STOP,"station-map-solids","atlas-rail-selected-stop","atlas-rail-stop","atlas-rail-path","atlas-district-selected-label","atlas-district-label","atlas-district-fill"].filter(id=>map.getLayer(id));
       if(!ids.length) return;
@@ -87,11 +86,11 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference}:{
     {selectedLine && !closeup && <Suspense fallback={null}><FocusedLineStops line={selectedLine} stationId={selectedStation}/></Suspense>}
     <DeckRouteOverlay layers={decks}/>
     {zoom>=14.3 && <Suspense fallback={null}><Volumes selected={selectedStation} reference={reference} closeup={closeup} onFacilities={setNearby} onPhase={setPhase}/></Suspense>}
-    {zoom>=13 && reference!=="boarding" && trainLines.length>0 && <Suspense fallback={null}><MapTrains zoom={zoom} lines={trainLines}/></Suspense>}
+    {zoom>=13 && !travel && reference!=="boarding" && trainLines.length>0 && <Suspense fallback={null}><MapTrains zoom={zoom} lines={trainLines}/></Suspense>}
     {selection && <Suspense fallback={null}><Focus selection={selection} reference={reference} closeup={closeup} phase={phase} restore={entry.camera}
       change={changeReference} onClose={()=>select(null)}/></Suspense>}
-    {sharedRoute && <Suspense fallback={null}><TravelRoute theme="dark" settingsOpen={false} mapOnly onClose={()=>select(null)}/></Suspense>}
-    {!selection && zoom>=14.3 && <small className="station-map-key">역사 입체 · 지하층은 지표에 펼친 단면</small>}
+    {travel && <Suspense fallback={null}><TravelRoute theme="dark" settingsOpen={menuOpen} onClose={closeTravel}/></Suspense>}
+    {!selection && !travel && zoom>=14.3 && <small className="station-map-key">역사 입체 · 지하층은 지표에 펼친 단면</small>}
   </Map>;
 }
 

@@ -2,6 +2,7 @@ import type { Map as LibreMap } from "maplibre-gl";
 import { initialCapitalSelection, operatingLineById, stationById } from "../subway/capital-network";
 import { SUBWAY_LINES } from "../subway/subway-constants";
 import type { AtlasSelection } from "./map-search";
+import { readTravelUrl } from "../travel-time/travel-url";
 
 export function focusedOperatingLine(selection: AtlasSelection | null) {
   if (selection?.kind === "operating") return operatingLineById.get(selection.id);
@@ -38,4 +39,9 @@ export function mapEntry(search:string) {
   else if(params.get("rail")) selection={kind:"rail",id:params.get("rail")!};
   const boarding=selection?.kind==="station" && params.get("view")==="platform";
   return {selection,reference:boarding?"boarding":"",closeup:boarding,camera:undefined as MapCamera|undefined};
+}
+
+// 역·노선을 고른 화면에서는 소요시간 패널을 열지 않는다. 공유 링크의 travel/od가 남아 있어도 선택이 우선이다.
+export function travelEntry(search:string) {
+  return !mapEntry(search).selection && readTravelUrl(search).active;
 }
