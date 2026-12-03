@@ -6,7 +6,7 @@ import { Line2FleetContext } from "./line-2-fleet-context";
 
 const POLL_MS = 30_000;
 
-export function Line2RealtimeProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
+export function Line2RealtimeProvider({ enabled, children, showStatus=true }: { enabled: boolean; children: ReactNode;showStatus?:boolean }) {
   const clock = useTrainClockStore();
   const mode = useSyncExternalStore(clock.subscribe, () => clock.getSnapshot().mode);
   const [realtime] = useState(() => createLine2Realtime(() => clock.getSnapshot().mode === "live"));
@@ -55,7 +55,7 @@ export function Line2RealtimeProvider({ enabled, children }: { enabled: boolean;
   return (
     <Line2FleetContext.Provider value={realtime.getFleet}>
       {children}
-      {enabled && <Freshness realtime={realtime} available={available && mode === "live"} />}
+      {enabled && showStatus && <Freshness realtime={realtime} available={available && mode === "live"} />}
     </Line2FleetContext.Provider>
   );
 }

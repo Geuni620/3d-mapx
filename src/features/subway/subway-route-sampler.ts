@@ -1,9 +1,14 @@
 import type { SubwayCoordinate } from "./osm-subway-network";
+import type { TrackPosition, TrackRange } from "./track-position";
+
+import { calculateCoordinateDistanceMeters, type RailCurve } from "./rail-curves";
+export { calculateCoordinateDistanceMeters } from "./rail-curves";
 
 const EARTH_RADIUS_METERS = 6_371_008.8;
 const DEGREES_TO_RADIANS = Math.PI / 180;
 
 interface RouteSegment {
+  position: TrackPosition;
   start: SubwayCoordinate;
   end: SubwayCoordinate;
   startDistanceMeters: number;
@@ -26,6 +31,7 @@ export interface SubwayRouteSampler {
   sample: (distanceMeters: number) => SubwayRoutePose;
   project: (coordinate: Readonly<SubwayCoordinate>) => SubwayRouteProjection;
   elevationAt?: (distanceMeters: number) => number;
+  trackPositionAt?: (distanceMeters: number) => TrackPosition;
 }
 
 // 차량의 앞뒤 대차 지점을 이어 polyline 모서리에서도 연속적인 진행 방향을 구한다.
@@ -53,13 +59,14 @@ export function sampleSubwayRouteChordPose(
 
 export function createSubwayRouteSampler(
   path: ReadonlyArray<readonly [number, number]>,
-  { closed = true }: { closed?: boolean } = {},
+  { closed = true, trackRanges, curve, terminalExtensionMeters = 0 }:
+    { closed?: boolean; trackRanges?: TrackRange[]; curve?: RailCurve; terminalExtensionMeters?: number } = {},
 ): SubwayRouteSampler | undefined {
   if (path.length < 2) {
     return undefined;
   }
 
-  const coordinates = path.map(
+  const coordinates = curve?.points.slice() ?? path.map(
     ([longitude, latitude]): SubwayCoordinate => [longitude, latitude],
   );
   const firstCoordinate = coordinates[0];
@@ -71,16 +78,22 @@ export function createSubwayRouteSampler(
 
   const segments: RouteSegment[] = [];
   let totalDistanceMeters = 0;
+  const ranges = trackRanges?.at(-1)?.[0] === path.length - 1 ? trackRanges : undefined;
+  let rangeIndex = 0;
+  let sourceIndex = 0;
 
   coordinates.slice(0, -1).forEach((start, index) => {
+    if(curve) while(sourceIndex+1<curve.sourceIndices.length && curve.sourceIndices[sourceIndex+1]<=index) sourceIndex++;
+    while(ranges && rangeIndex<ranges.length-1 && ranges[rangeIndex][0]<=(curve?sourceIndex:index)) rangeIndex++;
     const end = coordinates[index + 1];
-    const lengthMeters = calculateCoordinateDistanceMeters(start, end);
+    const lengthMeters = curve && index+1<curve.measures.length ? curve.measures[index+1]-curve.measures[index] : calculateCoordinateDistanceMeters(start,end);
 
     if (lengthMeters === 0) {
       return;
     }
 
     segments.push({
+      position: ranges?.[rangeIndex]?.[1] ?? "unknown",
       start,
       end,
       startDistanceMeters: totalDistanceMeters,
@@ -94,19 +107,25 @@ export function createSubwayRouteSampler(
     return undefined;
   }
 
+  const along = (distance: number) => closed
+    ? wrapDistance(distance, totalDistanceMeters)
+    : clamp(distance, -terminalExtensionMeters, totalDistanceMeters + terminalExtensionMeters);
+  function segmentAt(distance: number) {
+    let low = 0, high = segments.length - 1;
+    while (low < high) {
+      const mid = (low + high) >>> 1;
+      if (distance < segments[mid + 1].startDistanceMeters) high = mid;
+      else low = mid + 1;
+    }
+    return segments[low];
+  }
+
   return {
     totalDistanceMeters,
+    trackPositionAt: distance => segmentAt(along(distance)).position,
     sample(distanceMeters) {
-      const sampleDistanceMeters = closed
-        ? wrapDistance(distanceMeters, totalDistanceMeters)
-        : clamp(distanceMeters, 0, totalDistanceMeters);
-      let low = 0, high = segments.length - 1;
-      while (low < high) {
-        const mid = (low + high) >>> 1;
-        if (sampleDistanceMeters < segments[mid + 1].startDistanceMeters) high = mid;
-        else low = mid + 1;
-      }
-      const segment = segments[low];
+      const sampleDistanceMeters = along(distanceMeters);
+      const segment = segmentAt(sampleDistanceMeters);
       const segmentProgress =
         (sampleDistanceMeters - segment.startDistanceMeters) /
         segment.lengthMeters;
@@ -175,27 +194,6 @@ function projectCoordinateToSegment(
     offsetMeters: Math.hypot(projectedX, projectedY),
     headingRadians: segment.headingRadians,
   };
-}
-
-export function calculateCoordinateDistanceMeters(
-  start: SubwayCoordinate,
-  end: SubwayCoordinate,
-): number {
-  const startLatitude = start[1] * DEGREES_TO_RADIANS;
-  const endLatitude = end[1] * DEGREES_TO_RADIANS;
-  const latitudeDelta = endLatitude - startLatitude;
-  const longitudeDelta = (end[0] - start[0]) * DEGREES_TO_RADIANS;
-  const haversine =
-    Math.sin(latitudeDelta / 2) ** 2 +
-    Math.cos(startLatitude) *
-      Math.cos(endLatitude) *
-      Math.sin(longitudeDelta / 2) ** 2;
-
-  return (
-    2 *
-    EARTH_RADIUS_METERS *
-    Math.atan2(Math.sqrt(haversine), Math.sqrt(1 - haversine))
-  );
 }
 
 function calculateHeadingRadians(

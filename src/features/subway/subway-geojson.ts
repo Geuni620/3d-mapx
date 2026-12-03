@@ -1,4 +1,4 @@
-import { getLine1SectionLabel, LINE_1_SECTIONS, line1StationName } from "./line-1-sections";
+import { getLine1SectionLabel, LINE_1_SECTIONS, line1StationName } from "./line-1-track-sections";
 import type { SubwayLineNumber } from "./subway-constants";
 
 export interface SubwayStationMapPoint {

@@ -4,6 +4,7 @@ import csv
 import hashlib
 import json
 import math
+import runpy
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -203,3 +204,4 @@ if __name__ == "__main__":
     parser.add_argument("--edition", required=True)
     args = parser.parse_args()
     generate(args.source, args.osm_folder, args.edition)
+    runpy.run_path(str(Path(__file__).with_name("generate-platform-berths.py")), run_name="__main__")
