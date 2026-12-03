@@ -13,7 +13,7 @@ import {
 } from "./travel-time-parameters";
 import type { BaseGraph, Coordinate, FutureLine } from "./travel-time-data";
 import type { TimeBand } from "./travel-bands";
-import { REGIONAL_CSV_NAMES, type RegionalLine, type RegionalService, type RegionalTiming } from "./travel-regional";
+import { REGIONAL_CSV_NAMES, regionalComplexId, type RegionalLine, type RegionalService, type RegionalTiming } from "./travel-regional";
 import { isLineOpen, type TravelYear } from "./travel-years";
 
 export { TIME_BANDS, type TimeBand } from "./travel-bands";
@@ -130,9 +130,6 @@ function trainsPerHour(graph: BaseGraph, profiles: [number, number, number], ban
   return profile[band.hour - graph.hours[0]] ?? 0;
 }
 
-
-/** 같은 이름의 역을 한 환승역으로 묶는 최대 거리(m). 경의중앙선 신촌(2호선 신촌과 약 690m, 환승역 아님)을 가른다. */
-const SAME_NAME_COMPLEX_METERS = 600;
 
 function distanceMeters(a: Coordinate, b: Coordinate) {
   const rad = Math.PI / 180;
@@ -317,9 +314,7 @@ export function buildTravelNetwork(
     services.set(line.id, { id: line.id, label: line.shortName, color: line.color, future: false, regional: true });
     for (const station of line.stations) {
       const named = complexes.get(station.name);
-      const complexId = !named || distanceMeters(named.coordinate, station.coordinate) <= SAME_NAME_COMPLEX_METERS
-        ? station.name
-        : station.id;
+      const complexId = regionalComplexId(station, named?.coordinate);
       platforms.set(station.id, { id: station.id, name: station.name, complex: complexId, service: line.id, coordinate: station.coordinate });
       const complex = complexes.get(complexId);
       if (complex) complex.platforms.push(station.id);

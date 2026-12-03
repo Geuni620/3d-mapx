@@ -37,7 +37,7 @@ export interface BaseGraph {
   segmentMeters: number[];
 }
 
-export type LineStage = "착공" | "기본계획" | "예타";
+export type LineStage = "착공" | "실시설계" | "기본계획" | "예타";
 export type OpeningConfidence = "A" | "B" | "C" | "미정";
 
 export interface FutureStation {

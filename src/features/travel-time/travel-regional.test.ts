@@ -41,8 +41,7 @@ describe("광역·도시철도 공표 시간표", () => {
       expect(timing.runs.every(([from, to]) => stations.has(from) && stations.has(to)), id).toBe(true);
       expect(timing.source.files[0].sha256).toMatch(/^[0-9a-f]{64}$/);
     }
-    // 공항철도 디지털미디어시티는 OSM 계통에 정차 노드가 없어 앞뒤 구간에 합쳐진다.
-    expect(Object.values(REGIONAL_TIMINGS).flatMap(timing => timing.unmatchedStations)).toEqual(["디지털미디어시티"]);
+    expect(Object.values(REGIONAL_TIMINGS).flatMap(timing => timing.unmatchedStations)).toEqual([]);
   });
 
   it("신분당선 신사→광교 차내시간은 공표 시간표의 역간 시간 합이다", () => {
