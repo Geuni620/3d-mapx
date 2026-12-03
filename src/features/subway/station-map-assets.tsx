@@ -66,7 +66,7 @@ export default function StationMapAssets({items,onLoaded,onPhase}: {items:Statio
         model.group.position.set((item.anchor[0]-c.lng)*east,item.base,(c.lat-item.anchor[1])*111320);
         model.group.rotation.y=MathUtils.degToRad(item.rotation);
       }
-      const keys=desired.current.filter(v=>v.buildingWay && resident.has(v.key)).map(v=>v.key).sort();
+      const keys=desired.current.filter(v=>(v.buildingWay || v.replacesCanopy) && resident.has(v.key)).map(v=>v.key).sort();
       const current=[...resident.keys()].sort();
       if(previousKeys!==current.join("|")) {previousKeys=current.join("|");onLoaded(current);}
       if(map!.getLayer("building") && keys.join(",")!==excluded) {

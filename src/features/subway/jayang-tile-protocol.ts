@@ -1,7 +1,7 @@
 import { addProtocol, type RequestTransformFunction } from "maplibre-gl";
 import shellIndex from "./data/elevated-station-shells.json";
 import fragments from "./data/native-station-fragments.json";
-import { buildingTileBounds, STATION_SHELL_PROPERTY, type BuildingFootprint } from "./station-building-footprints";
+import { buildingTileBounds, STATION_SHELL_PROPERTY, ungilsanCanopy, type BuildingFootprint } from "./station-building-footprints";
 import { stationSites } from "./station-sites";
 
 const scheme = "mapx-jayang";
@@ -28,6 +28,7 @@ for (const site of stationSites) {
   }
 }
 const shells = new Set(shellIndex.map(shell => shell.osm));
+indexFootprint(ungilsanCanopy);
 for (const shell of shellIndex) {
   indexFootprint({ ...shell, shell: shell.osm, tag: STATION_SHELL_PROPERTY });
 }

@@ -701,6 +701,310 @@ def daegok_wall_sign(mesh, images, font):
     plaque("daegok-name", .66, 1.053, 1.822, .468, .839, .12, .123)
 
 
+def gwanaksan_reception(mesh, images, font):
+    mesh.material("counter-stone", "bbb8af")
+    mesh.material("wood-batten", "a68160")
+    mesh.material("foliage-wall", "33503b")
+    mesh.material("leaf-highlight", "47634a")
+    mesh.material("brochure-blue", "85a4ba")
+    mesh.box("stone", 0, .04, -.2, 7.2, .08, 4.0)
+    mesh.box("white", 0, 1.65, -1.95, 7.2, 3.24, .12)
+    mesh.box("foliage-wall", 0, 1.65, -1.79, 2.83, 3.16, .16)
+    rng = np.random.default_rng(323)
+    for _ in range(195):
+        x, y = rng.uniform(-1.36, 1.36), rng.uniform(.20, 3.17)
+        mesh.face("leaf-highlight", [(x-.025,y,-1.704),(x+.018,y+.065,-1.70),(x+.025,y+.015,-1.695)])
+    title_panel(mesh, images, font, "HIKE SEOUL", 1.12, .26, (0,1.93,-1.68), "#314839")
+    mesh.box("counter-stone", -.18, .60, .06, 4.08, 1.04, .91)
+    mesh.box("white", -.18, 1.135, .06, 4.12, .04, .94)
+    # 원본 화소 대신 카운터 전면에 관찰된 회색 사선 결을 그린다.
+    stone = Image.new("RGB", (760,190), "#c5c3ba")
+    draw = ImageDraw.Draw(stone)
+    for _ in range(170):
+        x, y = rng.integers(-90, 760), rng.integers(-20, 215)
+        draw.line([(x,y),(x+17,y-11),(x+25,y-22),(x+48,y-34)],fill=("#b8b7af","#bfbcb3","#cfccc3")[rng.integers(3)],width=int(rng.integers(1,4)))
+    mesh.material("counter-veins","ffffff",len(images))
+    images.append(stone)
+    mesh.face("counter-veins",[(-2.22,.08,.52),(1.86,.08,.52),(1.86,1.12,.52),(-2.22,1.12,.52)],[(0,1),(1,1),(1,0),(0,0)])
+    for y in (.67,.92):
+        mesh.box("metal",-1.51,y-.03,.57,1.26,.045,.095)
+        for column in range(6):
+            mesh.box("brochure-blue",-2.02+column*.202,y+.075,.576,.18,.19,.018)
+    for x in (-3.35,3.35):
+        mesh.cylinder("wood-batten",x,-.23,.08,3.37,.51,.51)
+        for i in range(36):
+            angle=math.tau*i/36
+            mesh.cylinder("timber",x+.51*math.cos(angle),-.23+.51*math.sin(angle),.08,3.37,.015,.015)
+    # 가느다란 매달림과 아래로 휘어진 조명은 카운터와 독립된 입체 부재다.
+    xs=np.linspace(-2.65,2.65,21)
+    for a,b in zip(xs,xs[1:]):
+        rail(mesh,(a,2.64+.038*a*a,.12),(b,2.64+.038*b*b,.12),.042,"charcoal")
+    for x in (-2.34,1.92):
+        rail(mesh,(x,2.64+.038*x*x,.12),(x,3.40,.12),.009)
+
+
+def gimyujeong_entrance(mesh, images, font):
+    mesh.material("ochre-post", "b58546")
+    mesh.material("wood-beam", "986e3d")
+    mesh.material("roof-tile", "535760")
+    mesh.material("tile-cap", "737680")
+    mesh.material("plaster", "e3ded0")
+    for step in range(3):
+        depth = 3.2 - .34*step
+        mesh.box("stone", 0, .075+.15*step, -1.32+depth/2, 7.55, .15, depth)
+    for x in (-2.88,-.99,.99,2.88):
+        mesh.cylinder("stone", x, -.05, .45, .59, .245, .245)
+        mesh.cylinder("ochre-post", x, -.05, .59, 3.05, .164, .15)
+        mesh.box("wood-beam", x, 3.08, -.04, .42, .22, .48)
+    # 가운데 출입문을 비워 두고 양쪽 유리문과 벽체를 돌출 처마 뒤에 놓는다.
+    for side in (-1,1):
+        mesh.box("plaster", side*2.20, 1.54, -1.19, 2.57, 2.18, .22)
+        mesh.box("metal", side*1.84, 1.48, -1.04, .98, 2.04, .11)
+        mesh.box("glazing", side*1.84, 1.48, -.97, .82, 1.91, .03)
+    mesh.box("plaster", 0, 2.85, -1.19, 7.03, .63, .22)
+    mesh.box("wood-beam", 0, 3.16, -.15, 7.40, .24, .46)
+    for i in range(-15,16):
+        x = i*.273
+        mesh.box("ochre-post", x, 3.29+.49*(x/4.23)**2, .06, .11, .14, 1.75)
+
+    def eave(x,z):
+        return 3.59+.46*(x/4.24)**2+.24*(.99-z)
+
+    for i in range(34):
+        left, right = -4.24+i*8.48/34, -4.24+(i+1)*8.48/34
+        mesh.face("roof-tile", [(x,eave(x,z),z) for x,z in
+                  ((left,-.85),(right,-.85),(right,1.03),(left,1.03))])
+        rail(mesh,(left,eave(left,-.85),-.85),(left,eave(left,1.03),1.03),.043,"tile-cap")
+    # 돌출 박공 아래의 역명은 자체 조판한다.
+    def ridge(x):
+        return 4.01+1.38*max(0,1-abs(x)/2.03)**1.35
+    for i in range(20):
+        left, right = -2.03+i*.203, -2.03+(i+1)*.203
+        mesh.face("ochre-post", [(left,3.91,-.47),(right,3.91,-.47),
+                                 (right,ridge(right),-.47),(left,ridge(left),-.47)])
+        mesh.face("roof-tile", [(x,ridge(x)+.035,z) for x,z in
+                  ((left,-1.28),(right,-1.28),(right,-.38),(left,-.38))])
+        rail(mesh,(left,ridge(left),-.38),(right,ridge(right),-.38),.060,"roof-tile")
+    letters = Image.new("RGBA",(768,170),(0,0,0,0))
+    draw = ImageDraw.Draw(letters)
+    for label,y,size in [("김유정역",54,94),("Gimyujeong Station",134,30)]:
+        draw.text((384,y),label,font=ImageFont.truetype(font,size),anchor="mm",fill="#678ca5",
+                  stroke_width=1,stroke_fill="#3d5365")
+    mesh.material("station-name", "ffffff", len(images))
+    mesh.colors["station-name"]["alphaMode"] = "BLEND"
+    images.append(letters)
+    mesh.face("station-name",[(-1.43,4.02,-.36),(1.43,4.02,-.36),(1.43,4.66,-.36),(-1.43,4.66,-.36)],
+              [(0,1),(1,1),(1,0),(0,0)])
+
+
+def bukhansan_ui_exit_two(mesh, images, font):
+    mesh.material("canopy-frame", "696b67")
+    mesh.material("entrance-post", "b1aea5")
+    mesh.material("rail-glass", "7e9998")
+    glass = mesh.colors["rail-glass"]
+    glass["alphaMode"] = "BLEND"
+    glass["pbrMetallicRoughness"]["baseColorFactor"][3] = .38
+    mesh.box("paving-joint", 0,.05,0,4.8,.10,4.5)
+    for step,depth in enumerate((1.05,.75,.45)):
+        mesh.box("stone",.20,.15+step*.10,1.65-(1.05-depth)/2,3.42,.10,depth)
+    mesh.box("stone",.20,.26,.90,3.42,.16,.47)
+    for side in (-1,1):
+        x=.2+side*1.65
+        for z in (.86,-1.75):
+            mesh.box("entrance-post",x,1.62,z,.27,2.84,.34)
+        mesh.box("canopy-frame",x,3.09,-.43,.26,.25,3.06)
+        mesh.box("rail-glass",x,1.66,-.45,.055,2.54,2.62)
+        # 정면에서 보이는 에스컬레이터 손잡이와 유리 칸막이의 윗선.
+        inner_x=.20+side*.94
+        rail(mesh,(inner_x,1.23,.75),(inner_x,1.23,.10),.043,"charcoal")
+        rail(mesh,(inner_x,1.23,.10),(inner_x,.52,-1.15),.043,"charcoal")
+        mesh.face("rail-glass",[(inner_x,.35,.75),(inner_x,1.20,.75),
+                                (inner_x,1.20,.10),(inner_x,.35,.10)])
+        mesh.face("rail-glass",[(inner_x,.35,.10),(inner_x,1.20,.10),
+                                (inner_x,.50,-1.15),(inner_x,.35,-1.15)])
+    mesh.box("canopy-frame",.20,3.13,-.43,3.66,.19,3.11)
+    mesh.box("charcoal",.20,3.03,1.10,3.36,.10,.08)
+    for x in (-.92,.02,.94):
+        mesh.box("light",x,3.018,.76,.13,.03,.19)
+    title_panel(mesh,images,font,"2",.36,.50,(.2,2.71,.79),"#292726",foreground="#ebc052")
+    mesh.box("charcoal",-1.91,1.85,1.14,.29,3.50,.27)
+    face=Image.new("RGB",(144,960),"#373435")
+    drawing=ImageDraw.Draw(face)
+    drawing.rectangle((10,18,134,106),fill="#f0c448")
+    drawing.text((72,166),"2",font=ImageFont.truetype(font,110),anchor="mm",fill="#f0c448")
+    for i,char in enumerate("북한산우이"):
+        drawing.text((72,292+i*95),char,font=ImageFont.truetype(font,82),anchor="mm",fill="#f2efdd")
+    sign_texture(mesh,images,"ui-exit-pylon",face)
+    mesh.face("ui-exit-pylon",[(-2.055,.10,1.278),(-1.765,.10,1.278),
+                               (-1.765,3.60,1.278),(-2.055,3.60,1.278)],[(0,1),(1,1),(1,0),(0,0)])
+
+
+def hwagye_exit_two(mesh, images, font):
+    mesh.material("door-metal","84878a")
+    mesh.material("door-glass","718986")
+    pane=mesh.colors["door-glass"]
+    pane["alphaMode"]="BLEND"
+    pane["pbrMetallicRoughness"]["baseColorFactor"][3]=.44
+    mesh.material("transom","adc0bd")
+    mesh.box("stone",0,.035,-.15,4.65,.07,2.0)
+    mesh.box("ceiling",0,1.35,-1.08,4.46,2.6,.08)
+    mesh.box("tactile",0,.076,.61,2.42,.013,.27)
+    mesh.box("tactile",0,.079,-.55,.28,.013,1.02)
+    # 세 짝의 문을 독립된 프레임과 반투명 면으로 만든다.
+    for i,x in enumerate((-.92,0,.92)):
+        mesh.box("door-glass",x,1.23,.13,.84,2.29,.035)
+        for edge in (-.44,.44):
+            mesh.box("door-metal",x+edge,1.23,.14,.053,2.32,.10)
+        for y in (.115,2.36):
+            mesh.box("door-metal",x,y,.14,.92,.09,.10)
+        hx=x+(.29 if i!=2 else -.29)
+        rail(mesh,(hx,1.02,.27),(hx,1.41,.27),.019)
+        for y in (1.02,1.41):
+            rail(mesh,(hx,y,.16),(hx,y,.27),.018)
+    for side in (-1,1):
+        x=1.81*side
+        mesh.box("transom",x,1.48,.05,.85,2.80,.08)
+        for y in (.12,.56,1.12,1.69,2.28,2.89):
+            mesh.box("door-metal",x,y,.12,.88,.044,.07)
+    for x in (-1.68,-.56,.56,1.68):
+        mesh.box("transom",x,3.13,.04,1.095,.43,.08)
+    mesh.box("door-metal",0,3.48,.01,4.5,.23,.20)
+    sign=Image.new("RGB",(1080,180),"#49474a")
+    draw=ImageDraw.Draw(sign)
+    draw.ellipse((70,51,148,129),fill="#a5c35f")
+    for x in (93,109):draw.line((x,107,x+15,73),fill="white",width=9)
+    for label,x,y,size,color in [("화계",464,98,82,"white"),("Hwagye",672,83,42,"white"),("2",961,87,73,"#e9bf4f")]:
+        draw.text((x,y),label,font=ImageFont.truetype(font,size),anchor="mm",fill=color)
+    sign_texture(mesh,images,"hwagye-nameboard",sign)
+    mesh.box("charcoal",0,2.64,.14,2.8,.48,.12)
+    mesh.face("hwagye-nameboard",[(-1.4,2.40,.205),(1.4,2.40,.205),(1.4,2.88,.205),(-1.4,2.88,.205)],[(0,1),(1,1),(1,0),(0,0)])
+    for x in (1.60,1.96):
+        mesh.box("charcoal",x,1.62,.145,.31,.40,.04)
+        mesh.box("white",x,1.62,.17,.28,.375,.012)
+
+
+def ungilsan_exit_two(mesh, images, font):
+    mesh.material("porch-cladding", "d9dcdc")
+    mesh.material("panel-joint", "959ca1")
+    mesh.material("plaza-tile", "b9b7ae")
+    # way/1156295066 돌출부 네 모서리. 2번 출구 점을 기준으로 남서향 정면에 투영한 미터 좌표다.
+    outline=[(-1.19,0),(3.31,0),(2.85,-11.24),(-2.93,-12.02)]
+    cx=(outline[0][0]+outline[1][0])/2
+    def layer(y):
+        return [(x,y,z) for x,z in outline]
+    mesh.face("plaza-tile",layer(.07))
+    mesh.box("plaza-tile",cx,.035,1.08,5.25,.07,2.16)
+    for x in (-2,-1,0,1,2):
+        mesh.box("paving-joint",cx+x,.073,1.08,.016,.008,2.16)
+    for z in (.55,1.35,2.15):
+        mesh.box("paving-joint",cx,.073,z,5.25,.008,.016)
+    mesh.box("tactile",cx+.31,.079,1.08,.27,.013,2.16)
+    mesh.face("tactile",[(cx+.175,.084,0),(cx+.445,.084,0),(.435,.084,-11.59),(.165,.084,-11.63)])
+
+    # 두 기둥 사이를 비우고, 차양 앞단과 표지판을 별도 부재로 둔다.
+    for x in (cx-1.67,cx+1.67):
+        mesh.cylinder("charcoal",x,-.25,.07,.15,.266,.266)
+        mesh.cylinder("porch-cladding",x,-.25,.15,2.89,.26,.26)
+        for y in (.90,1.81,2.70):
+            mesh.cylinder("panel-joint",x,-.25,y,y+.013,.262,.262)
+    bottom,top=layer(2.87),layer(3.45)
+    mesh.face("porch-cladding",bottom)
+    mesh.face("metal",top)
+    for i in range(4):
+        j=(i+1)%4
+        mesh.face("porch-cladding",[bottom[i],bottom[j],top[j],top[i]])
+    mesh.box("metal",cx,3.14,.035,4.24,.44,.09)
+
+    sign = Image.new("RGB",(1024,110),"#355c91")
+    draw = ImageDraw.Draw(sign)
+    draw.ellipse((31,24,92,85),outline="white",width=2)
+    for label,x,y,size in [("K129",62,55,19),("운길산",283,55,67),("Ungilsan",511,58,30),
+                            ("2",711,55,41),("출입구",829,52,37)]:
+        draw.text((x,y),label,font=ImageFont.truetype(font,size),anchor="mm",fill="#f1f3f0")
+    draw.rectangle((682,24,739,85),outline="white",width=2)
+    sign_texture(mesh,images,"ungilsan-exit-sign",sign)
+    mesh.face("ungilsan-exit-sign",[(cx-2.08,2.934,.083),(cx+2.08,2.934,.083),
+                                    (cx+2.08,3.346,.083),(cx-2.08,3.346,.083)],[(0,1),(1,1),(1,0),(0,0)])
+
+
+def unjeong_concourse_atm(mesh, images, font):
+    mesh.material("green-case","147363")
+    mesh.material("ivory-case","e8e5db")
+    mesh.material("concourse-wall","b8b9b8")
+    mesh.material("display","607e8d")
+    mesh.box("stone", 0,.04,-.12,3.8,.08,2.4)
+    mesh.box("tactile",0,.087,.78,3.8,.014,.2)
+    for x in (-1.40,-.46,.48):
+        for row in range(4):
+            mesh.box("concourse-wall",x,.40+row*.65,-1.12,.927,.638,.10)
+    mesh.box("metal",1.39,1.18,-1.12,.86,2.23,.12)
+    mesh.box("glazing",1.39,1.18,-1.043,.75,2.12,.025)
+
+    mesh.box("green-case",-.18,1.04,-.64,.90,1.92,.64)
+    mesh.box("ivory-case",-.18,1.02,-.303,.80,1.85,.09)
+    mesh.box("green-case",-.18,1.93,-.28,.88,.30,.19)
+    title_panel(mesh,images,font,"하나은행",.79,.23,(-.18,1.93,-.179),"#156955",material="bank-lettering")
+    mesh.box("metal",-.18,1.16,-.234,.64,.96,.12)
+    mesh.box("charcoal",-.18,1.19,-.161,.55,.36,.035)
+    mesh.box("display",-.18,1.20,-.139,.46,.25,.015)
+    mesh.box("ivory-case",-.18,.43,-.15,.77,.67,.42)
+    mesh.box("metal",-.18,.80,-.025,.74,.09,.45)
+    mesh.box("charcoal",-.18,.849,-.018,.59,.015,.27)
+
+
+def gyeongbokgung_gate(mesh, images, font):
+    mesh.material("granite","d0cec1")
+    mesh.material("stone-base","aaa99e")
+    mesh.material("corridor-panel","7c8180")
+    mesh.material("mosaic","b2aea2")
+    mesh.material("mosaic-band","c4b79f")
+    mesh.box("mosaic",0,.045,0,5.7,.09,4.65)
+    for x in (-1.86,0,1.86):
+        for z in (-1.48,0,1.48):
+            for inner,outer in ((.27,.34),(.51,.60)):
+                for i in range(28):
+                    a,b=math.tau*i/28,math.tau*(i+1)/28
+                    mesh.face("mosaic-band",[(x+r*math.cos(t),.096,z+r*math.sin(t))
+                                           for r,t in ((inner,a),(outer,a),(outer,b),(inner,b))])
+    mesh.box("tactile",1.96,.105,0,.27,.018,4.65)
+    for side in (-1,1):
+        mesh.box("stone-base",side*1.265,.278,0,.78,.375,.82)
+        for row in range(5):
+            mesh.box("corridor-panel",side*2.83,.38+row*.57,-.24,.09,.555,4.16)
+        mesh.box("corridor-panel",side*2.02,1.52,-2.34,1.51,2.86,.10)
+    for step in range(5):
+        rise=(step+1)*.13
+        mesh.box("dark-stone",0,.09+rise/2,-1.61-step*.20,2.48,rise,.205)
+    mesh.box("ceiling",0,2.99,-2.22,5.56,.12,.58)
+    mesh.box("light",0,2.92,-2.04,4.85,.022,.04)
+
+    # 앞·뒷면 사이에 바깥 테두리와 개구부 안쪽 면을 연결해 관통하는 석문을 만든다.
+    rng=np.random.default_rng(325)
+    grains=rng.normal(0,7,(192,192,1))+np.array([207,206,198])
+    sign_texture(mesh,images,"granite-grain",Image.fromarray(np.clip(grains,0,255).astype(np.uint8)))
+    mesh.colors["granite-grain"].pop("extensions",None)
+    sections=[((-1.52,.465),(-1.01,.465))]
+    for side in (-1,1):
+        for i in range(9):
+            angle=math.pi-i*math.pi/16 if side<0 else math.pi/2-i*math.pi/16
+            sections.append(((side*1.24+.28*math.cos(angle),2.68+.28*math.sin(angle)),
+                             (side*.95+.06*math.cos(angle),2.40+.06*math.sin(angle))))
+    sections.append(((1.52,.465),(1.01,.465)))
+    for (outside,inside),(next_out,next_in) in zip(sections,sections[1:]):
+        for z in (-.205,.205):
+            edge=[outside,next_out,next_in,inside]
+            uv=[((x+1.52)/3.04,(y-.465)/2.495) for x,y in edge]
+            mesh.face("granite-grain",[(x,y,z) for x,y in edge],uv)
+        for a,b in ((outside,next_out),(inside,next_in)):
+            mesh.face("granite",[(a[0],a[1],-.205),(b[0],b[1],-.205),(b[0],b[1],.205),(a[0],a[1],.205)])
+    letters=Image.new("RGBA",(720,196),(0,0,0,0))
+    ImageDraw.Draw(letters).text((360,98),"門 老 不",font=ImageFont.truetype(font,142),anchor="mm",fill="#424541")
+    sign_texture(mesh,images,"gate-inscription",letters)
+    mesh.colors["gate-inscription"]["alphaMode"]="BLEND"
+    mesh.face("gate-inscription",[(-.54,2.52,.21),(.54,2.52,.21),(.54,2.88,.21),(-.54,2.88,.21)],[(0,1),(1,1),(1,0),(0,0)])
+    mesh.box("charcoal",-1.265,.67,.216,.39,.35,.020)
+
+
 def generate(font):
     styles={"concrete":"b5b6ae","stone":"a6aaa7","terracotta":"b6674e","white":"eeece2",
             "metal":"a5aba9","glazing":"506c70","charcoal":"333936","timber":"957657",
@@ -713,7 +1017,11 @@ def generate(font):
             "seongnam-gtx-platform":seongnam_platform,"hongik-line-two-platform":hongik_platform_board,
             "daegok-gtx-platform":daegok_gtx_platform,"gyeyang-shared-frontage":gyeyang_frontage,
             "imae-suin-bundang-platform":imae_suin_bundang_platform,"imae-gyeonggang-platform":imae_gyeonggang_platform,
-            "unjeong-jungang-exit-two-sign":unjeong_exit_two_sign,"daegok-gtx-wall-sign":daegok_wall_sign}
+            "unjeong-jungang-exit-two-sign":unjeong_exit_two_sign,"daegok-gtx-wall-sign":daegok_wall_sign,
+            "gwanaksan-hiking-reception":gwanaksan_reception, "gimyujeong-hanok-entrance":gimyujeong_entrance,
+            "bukhansan-ui-exit-two":bukhansan_ui_exit_two, "hwagye-exit-two":hwagye_exit_two,
+            "ungilsan-exit-two-portico":ungilsan_exit_two, "unjeong-jungang-concourse-atm":unjeong_concourse_atm,
+            "gyeongbokgung-bullomun":gyeongbokgung_gate}
     for record in json.loads(RECORDS.read_text()):
         mesh=Mesh();images=[]
         for name,color in styles.items():mesh.material(name,color)

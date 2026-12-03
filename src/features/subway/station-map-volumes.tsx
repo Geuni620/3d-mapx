@@ -3,6 +3,7 @@ import { Layer, Source, useMap } from "react-map-gl/maplibre";
 import { facilityStationIds, visibleFacilities } from "./station-facilities";
 import { mapStationsIn, solidsForStation, STATION_DETAIL_ZOOM, STATION_VOLUME_ZOOM, type StationSolids } from "./station-map-geometry";
 import { BOARDING_VIEW, boardingFor, placementsFor, type StationPlacement } from "./station-map-placements";
+import { stationMapLevel } from "./station-map-level";
 import type { CapitalStation } from "./capital-network";
 
 const Assets=lazy(()=>import("./station-map-assets"));
@@ -70,6 +71,7 @@ export default function StationMapVolumes({selected,reference,closeup,onFaciliti
     if(!view.stations.length) return emptyVolume;
     const hidden=new Set(items.filter(i=>loaded.includes(i.key)&&i.buildingWay).map(i=>"building:way/"+i.buildingWay));
     const focus=items.find(i=>i.station===selected && (!reference || i.key===reference || (reference===BOARDING_VIEW && i.boarding)));
+    const groundExit = closeup && focus?.exitId && loaded.includes(focus.key) && !stationMapLevel(focus.station).elevated;
     const hiddenExits=new Set(items.filter(i=>loaded.includes(i.key)).map(i=>i.exitId));
     const seen=new Set<string>();
     const owners=new Map<string,string>();
@@ -77,6 +79,8 @@ export default function StationMapVolumes({selected,reference,closeup,onFaciliti
       const part=f.properties.part;
       if(hidden.has(part)) return false;
       const facility=f.properties.facility;
+      // 지표에 펼친 대표 단면이 촬영된 실제 출구의 유리문과 문턱을 덮지 않게 한다.
+      if (groundExit && station.id===selected && !facility && !part.includes(":")) return false;
       if(facility) {
         if(hiddenExits.has(facility)) return false;
         const owner=owners.get(facility);

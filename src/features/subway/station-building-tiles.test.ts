@@ -68,3 +68,17 @@ it.each(Object.values(SEOUL_TRANSIT_STYLES))("$name에서 역사 상세가 시�
     expect(visible(photoFilter, zoom, {})).toBe(true);
   }
 });
+
+it("운길산역 2번 출구의 돌출 차양 아래만 열고 역사 본체와 이웃 건물을 보존한다", () => {
+  const fixture="Gnp4AgoIYnVpbGRpbmcogCASPwiYxezjExIEAAABARgDIi8J4AHSG2ITKhEHEjHjAXNUgwGIAUgODUQ4BgsOCAAQJgwPCegR2wwaDAkKCgsKDxoNcmVuZGVyX2hlaWdodBoRcmVuZGVyX21pbl9oZWlnaHQiAigFIgIoAA==";
+  const {before,after}=splitFixture(fixture,13986,6345);
+  const [station,neighbor]=before[0].loadGeometry();
+  const body=after.find(f=>f.id===before[0].id)!;
+  const roof=after.find(f=>f.properties["ungilsan-exit-two-portico_exterior"])!;
+  expect(body.properties).toEqual(before[0].properties);
+  expect(body.loadGeometry()[1]).toEqual(neighbor);
+  expect(roof.properties).toMatchObject({render_min_height:2.96,render_height:3.39});
+  expect(roof.loadGeometry()[0]).toHaveLength(5);
+  const area=(ring:typeof station)=>Math.abs(ring.slice(1).reduce((sum,p,i)=>sum+ring[i].x*p.y-p.x*ring[i].y,0))/2;
+  expect(area(body.loadGeometry()[0])+area(roof.loadGeometry()[0])).toBe(area(station));
+});

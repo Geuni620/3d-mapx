@@ -163,3 +163,35 @@ observations/daegok-gtx-wall-sign.glb · 대곡역 GTX-A 승강장 벽면 역명
 tamaneko · たまねこトラベル · 2026년 3월 11일 17:00:26
 https://tamanekotravel.com/?p=21159
 https://tamanekotravel.com/wp-content/uploads/2026/03/IMG_6165.jpeg
+
+observations/gwanaksan-hiking-reception.glb · 관악산역 등산관광센터 안내 데스크
+류미정 · 관악구 주민소통기자단 · 2026년 3월 23일 15:39:10
+https://www.gwanak.go.kr/site/enews/news/news_view.do?aid=12400&newsid=1606
+https://www.gwanak.go.kr/Crosseditor/fileDownload.do?file_name=20260325150741455_SWOFYNNI.jpg
+
+observations/gimyujeong-hanok-entrance.glb · 김유정역 한옥 역사 정면 출입구
+배창랑 · 2026년 9월 24일 오전
+https://kostat1001.tistory.com/1960
+https://www.openstreetmap.org/way/622722811
+
+observations/bukhansan-ui-exit-two.glb · 북한산우이역 2번 출구 차양과 세로 표지
+윤형두 · 2026년 1월 26일 07:38:37
+https://yy3518.tistory.com/2649
+
+observations/hwagye-exit-two.glb · 화계역 2번 출구 유리문 정면
+윤형두 · 2026년 1월 26일 10:45:28
+https://yy3518.tistory.com/2649
+
+observations/ungilsan-exit-two-portico.glb · 운길산역 2번 출구 차양 정면
+갯버들* · 2026년 2월 28일 10:36:17
+https://openwindow.tistory.com/7154941
+https://www.openstreetmap.org/way/1156295066
+
+observations/unjeong-jungang-concourse-atm.glb · 운정중앙역 대합실 현금자동입출금기
+운정신도시연합회 · 2026년 3월 18일 현장 기록
+https://www.unjeongnewcity.com/now/?bmode=view&idx=170462585
+https://cdn.imweb.me/upload/S20240815b6045e1dbddf1/f4d14903bfb30.png
+
+observations/gyeongbokgung-bullomun.glb · 경복궁역 3호선 대합실 불로문
+스마일 김상호 · 2026년 3월 25일 · 7월 26일
+https://sangho443.tistory.com/2194
