@@ -189,6 +189,16 @@ def simplify(points, tolerance=8.0):
     return [[round(p[0], 5), round(p[1], 5)] for p, k in zip(points, keep) if k]
 
 
+# 운행 자료에는 정차하지만 route relation의 stop 멤버가 빠진 두 역.
+# GTX-A 민자철도관리지원센터의 수서~동탄 정차역, 공항철도 KRIC 일반열차 시간표와 각 노선 전용 OSM 역 노드를 대조했다.
+ADDITIONAL_STOPS = {
+    "GTXA": ("수서", "구성", "성남", 10787176950, [127.1205842, 37.3936894],
+             "https://cppr.koti.re.kr/site/railwyDetail?railwyId=RID241201000009"),
+    "AREX": ("마곡나루", "홍대입구", "디지털미디어시티", 8724752444, [126.8980769, 37.5773957],
+             "https://data.kric.go.kr/rips/M_01_01/detail.do?id=7"),
+}
+
+
 def build_line(config, refresh):
     route_ids, masters = [], []
     for master_id in config["routeMasters"]:
@@ -197,6 +207,7 @@ def build_line(config, refresh):
         route_ids += [m["ref"] for m in master_relations[master_id]["members"] if m["type"] == "relation"]
     master = masters[0]
     stations, services, runs, warnings = {}, [], {}, []
+    extra = ADDITIONAL_STOPS.get(config["id"])
     for route_id in route_ids:
         nodes, ways, relations = parse(fetch(f"relation/{route_id}/full", refresh))
         route = relations.get(route_id)
@@ -215,6 +226,11 @@ def build_line(config, refresh):
             if stops and stops[-1][0] == name:
                 continue
             stops.append((name, node["coord"]))
+        if extra and not any(name == extra[2] for name, _ in stops):
+            for i in range(1, len(stops)):
+                if {stops[i-1][0], stops[i][0]} == {extra[0], extra[1]}:
+                    stops.insert(i, (extra[2], extra[4]))
+                    break
         if len(stops) < 2:
             warnings.append(f"route {route_id}: 정차역 2개 미만")
             continue
@@ -266,7 +282,8 @@ def build_line(config, refresh):
         "shortName": config["shortName"],
         "group": config["group"],
         "color": config.get("color") or master_tags.get("colour") or "#888888",
-        "operator": master_tags.get("operator"),
+        "operator": "공항철도주식회사" if config["id"] == "AREX" else master_tags.get("operator"),
+        **({"supplementalStops": [{"name": extra[2], "osmNodeId": extra[3], "source": extra[5]}]} if extra else {}),
         "osm": {
             "routeMasterIds": config["routeMasters"],
             "routeRelationIds": route_ids,
