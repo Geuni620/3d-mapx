@@ -8,9 +8,10 @@ import { describeArrival } from "../features/subway/line-2-presentation";
 import "./line-1-display.css";
 import { Line1SectionDetails } from "./line-1-section-key";
 
-export function Line1StationBoard({ station, onClose }: {
+export function Line1StationBoard({ station, onClose, onInspect }: {
   station: SubwayStationMapPoint;
   onClose: () => void;
+  onInspect: () => void;
 }) {
   const { time } = useTrainTime();
   const { current: mapRef } = useMap();
@@ -58,6 +59,7 @@ export function Line1StationBoard({ station, onClose }: {
       </ol>
       {!calls.length && <p className="line1-board-empty">수록된 예정 열차가 없습니다.</p>}
       <Line1SectionDetails />
+      <button type="button" className="station-inspect-button" onClick={onInspect}>역사 시설 보기</button>
       <footer>
         공표 시간표 기준 · 수록된 정차 열차만 표시
         {name === "서울역" && <small>서울역 지상·지하 승강장은 원본 시각표에서 구분되지 않습니다.</small>}

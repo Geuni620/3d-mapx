@@ -10,12 +10,13 @@ import { Line2TrainMarker } from "./line-2-train-marker";
 import "./line-2-follow-card.css";
 import "./line-2-station-board.css";
 
-export function Line2StationBoard({ station, name, showTrains, onFollow, onClose }: {
+export function Line2StationBoard({ station, name, showTrains, onFollow, onClose, onInspect }: {
   station: SubwayStationMapPoint;
   name: string;
   showTrains: boolean;
   onFollow: (trainId: string) => void;
   onClose: () => void;
+  onInspect: () => void;
 }) {
   const { time } = useTrainTime();
   const { current: mapRef } = useMap();
@@ -78,6 +79,7 @@ export function Line2StationBoard({ station, name, showTrains, onFollow, onClose
           </section>
         ))}
       </div>
+      <button type="button" className="station-inspect-button" onClick={onInspect}>역사 시설 보기</button>
       <footer className="line2-detail-note">공표 시간표 기준{showTrains && " · 운행 중인 열차를 누르면 따라갑니다"}</footer>
     </section>
   </>;

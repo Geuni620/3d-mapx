@@ -115,9 +115,41 @@
   box-shadow: var(--map-control-shadow);
   color-scheme: var(--map-control-scheme);
 }
+.map-search-toggle {display:inline-flex;gap:6px;align-items:center;}
+.map-selection,.station-map-key {position:absolute;z-index:5;left:14px;bottom:32px;max-width:calc(100% - 28px);background:var(--map-control-bg);color:var(--map-control-ink);border:1px solid var(--map-control-edge);border-radius:9px;padding:8px 12px;font:500 12px/1.45 system-ui,sans-serif;}
+.map-selection>div {display:flex;gap:12px;align-items:center;justify-content:space-between;}
+.map-selection strong {font-size:14px;}
+.map-selection small,.station-map-key {font-size:11px;color:var(--map-control-muted);}
+.map-selection button,.map-selection select,.map-selection a {font:inherit;cursor:pointer;}
+.map-selection a,.map-selection-actions button {color:var(--map-control-accent);}
+.map-selection select {max-width:145px;background:var(--map-control-surface);color:inherit;}
+.map-selection .map-selection-actions {margin-top:4px;flex-wrap:wrap;justify-content:flex-start;}
+.map-selection>div>button[aria-label] {padding:0 4px;font-size:17px;}
+.map-selection-title {display:flex;align-items:center;gap:7px;}
+.map-selection-title i {width:18px;height:4px;border-radius:3px;box-shadow:0 0 0 1px #ffffff38;}
+.map-selection>small {display:block;}
+.map-selection>.map-interchange-key {display:flex;align-items:center;gap:5px;}
+.map-interchange-key::before {content:"";width:8px;height:8px;box-sizing:border-box;border:2px solid #edf4ee;border-radius:50%;background:#19251f;}
+.map-search-toggle span {font-size:20px;line-height:1;}
+.map-search-menu {position:fixed;inset:64px 16px auto auto;margin:0;width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 82px);overflow:auto;padding:12px;border:1px solid var(--map-control-edge);border-radius:12px;color:var(--map-control-ink);background:var(--map-control-bg);color-scheme:var(--map-control-scheme);box-shadow:var(--map-control-shadow);}
+.map-search-menu input {width:100%;padding:9px 10px;background:var(--map-control-surface);border:1px solid var(--map-control-edge);border-radius:6px;color:inherit;font-size:15px;}
+.map-search-menu :focus-visible {outline:2px solid var(--map-control-accent);outline-offset:-2px;}
+.map-search-scope,.map-search-results button,.map-search-actions {display:flex;align-items:center;justify-content:space-between;gap:8px;}
+.map-search-menu small {color:var(--map-control-muted);font-size:11px;}
+.map-search-scope {margin:9px 2px 5px;}
+.map-search-scope select {background:var(--map-control-bg);color:inherit;padding:3px;cursor:pointer;}
+.map-search-results {max-height:min(40dvh,320px);overflow:auto;}
+.map-search-results button {text-align:left;width:100%;padding:8px;border-radius:5px;cursor:pointer;}
+.map-search-results button:hover,.map-search-actions button:hover {background:var(--map-control-surface);}
+.map-search-actions {margin-top:8px;padding-top:7px;border-top:1px solid var(--map-control-edge);}
+.map-search-actions button {flex:1;padding:8px;border-radius:5px;cursor:pointer;}
 .map-settings .subway-theme-options button { flex: 1; }
 .map-settings .subway-theme-options small { color: var(--map-control-muted); font-weight: 500; }
 .map-settings > .subway-pulse-toggle { margin-top: 6px; }
+.track-position-key { display: flex; gap: 14px; margin-top: 12px; color: var(--map-control-muted); font-size: 11px; }
+.track-position-key span::before { content: ""; display: inline-block; width: 17px; height: 3px; margin-right: 5px; vertical-align: middle; background: var(--map-control-accent); }
+.track-position-key span:nth-child(2)::before { height: 2px; opacity: .42; }
+.track-position-key span:nth-child(3)::before { opacity: .7; }
 
 @media (max-width: 420px) {
   .subway-theme-switch { top: 10px; right: 10px; }
@@ -145,5 +177,6 @@
 .subway-pulse-toggle:focus-visible { outline: 2px solid var(--map-control-accent); }
 
 .subway-travel-toggle[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--map-control-accent); }
+.station-inspect-button { margin: 8px 0; padding: 5px 9px; border: 1px solid var(--map-control-edge); border-radius: 6px; color: var(--map-control-accent); font-size: 12px; cursor: pointer; }
 /* 소요시간 토글이 들어간 상단 컨트롤이 좁은 폰에서 줄바꿈되지 않게 한다. */
 .subway-theme-options button { white-space: nowrap; }

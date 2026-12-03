@@ -16,6 +16,7 @@ import { createSubwayTrainCameraFollower } from "../features/subway/subway-train
 import { focusSubwayTrain } from "../features/subway/subway-train-camera";
 import { SUBWAY_TRAIN_CAR_SPACING_METERS } from "../features/subway/subway-train-dimensions";
 import { LINE_2_MAIN_CAR_COUNT } from "../features/subway/subway-train-model";
+import { DETAIL_START } from "../features/subway/line-2-main-simulation";
 import "./line-2-service.css";
 
 const DEPOTS = [
@@ -28,12 +29,15 @@ const bounds = SEOUL_SUBWAY_OSM_NETWORK.serviceRoutes
   .reduce((box, p) => box.extend(p), new LngLatBounds());
 DEPOTS.forEach((d) => bounds.extend([d.longitude, d.latitude]));
 
-export function Line2Service({ zoom, requestedTrain, pulse, renderedTrains, boardOpen, onInspect, followOnMount, selectedId, select, controlsHost }: {
+export type InitialTrainView = "overview" | "follow" | "keep";
+
+export function Line2Service({ zoom, requestedTrain, pulse, renderedTrains, boardOpen, onInspect, initialTrainView, selectedId, select, controlsHost, mapOnly=false }: {
+  mapOnly?:boolean;
   controlsHost: HTMLDivElement | null;
   renderedTrains: RenderedTrains;
   zoom: number; pulse: boolean; requestedTrain: { id: string | null } | null;
   selectedId: string | null; select: (id: string | null) => void;
-  boardOpen: boolean; onInspect: () => void; followOnMount: boolean;
+  boardOpen: boolean; onInspect: () => void; initialTrainView: InitialTrainView;
 }) {
   const getLine2Fleet = useLine2Fleet();
   const clock = useTrainClockStore();
@@ -149,6 +153,8 @@ export function Line2Service({ zoom, requestedTrain, pulse, renderedTrains, boar
     function initialize() {
       if (initialized.current) return;
       initialized.current = true;
+      if (initialTrainView === "keep") return;
+      const followOnMount = initialTrainView === "follow";
       const query = new URLSearchParams(location.search);
       const trains = getLine2Fleet(clock.now());
       if ((followOnMount || query.get("view") === "line2") && trains.length) {
@@ -174,11 +180,11 @@ export function Line2Service({ zoom, requestedTrain, pulse, renderedTrains, boar
     return () => {
       map.off("load", initialize);
     };
-  }, [mapRef, inspect, overview, clock, followOnMount, getLine2Fleet]);
+  }, [mapRef, inspect, overview, clock, initialTrainView, getLine2Fleet]);
   const outer = fleet.filter((t) => t.direction === "outer-loop").length;
   return (
     <>
-      {!pulse && (
+      {!pulse && (!mapOnly || zoom < DETAIL_START) && (
         <div className="line2-symbol-plane">
           <Line2FleetOverview
             trains={fleet}
@@ -187,7 +193,7 @@ export function Line2Service({ zoom, requestedTrain, pulse, renderedTrains, boar
           />
         </div>
       )}
-      {!pulse && DEPOTS.map((d) => (
+      {!pulse && !mapOnly && DEPOTS.map((d) => (
         <Marker key={d.name} longitude={d.longitude} latitude={d.latitude} anchor="center">
           <button
             type="button"
