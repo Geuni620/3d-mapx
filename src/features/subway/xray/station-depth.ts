@@ -1,0 +1,38 @@
+import structures from "../data/station-structures.json";
+import additional from "./additional-rail-depths.json";
+import { registeredPlatforms } from "../registered-platforms";
+import type { ScheduledStop } from "../line-2-timetable";
+import type { TrackPosition } from "../track-position";
+
+const surveyed: Record<string, { railDepth: number | null; floor: string } | undefined> = structures;
+const extensions: Record<string, number | undefined> = additional;
+export function stationDepth(id: string) {
+  const row = surveyed[id];
+  if (row && !row.floor.startsWith("B")) return null;
+  const meters = extensions[id] ?? row?.railDepth;
+  if (meters != null && meters > 0) return { meters, estimated: false };
+  const levels = registeredPlatforms.stations[id]?.levels;
+  if (row?.floor.startsWith("B") || (levels?.length && levels.every(level => level < 0))) {
+    return { meters: null, estimated: false };
+  }
+  return null;
+}
+
+export function trainDepth(stops: readonly ScheduledStop[], time: number, position: TrackPosition,
+  resolve: (name: string) => ReturnType<typeof stationDepth>) {
+  const nextIndex = stops.findIndex(stop => (stop.departureMs ?? stop.arrivalMs!) >= time);
+  const next = stops[nextIndex], previous = stops[nextIndex - 1];
+  const underground = position === "underground" ? { meters: null, estimated: false } : null;
+  if (!next) return { depth: underground };
+  if ((next.arrivalMs ?? next.departureMs!) <= time) {
+    return { station: next.station, dwelling: true, depth: resolve(next.station) ?? underground };
+  }
+  const from = previous && resolve(previous.station)?.meters;
+  const to = resolve(next.station)?.meters;
+  const start = previous?.departureMs, end = next.arrivalMs;
+  // 양쪽 정차역에 레일면 실측값이 있을 때만 시간표 진행률로 추정한다.
+  if (!underground || from == null || to == null || start == null || end == null || end <= start || time < start) {
+    return { station: next.station, depth: underground };
+  }
+  return { station: next.station, depth: { meters: Math.round(from + (to - from) * (time - start) / (end - start)), estimated: true } };
+}

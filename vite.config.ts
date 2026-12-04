@@ -5,6 +5,19 @@ import { createSubwayPositionHandler } from "./server/subway-position.ts";
 import { LINE_2_POSITION_PATH } from "./shared/subway-position.ts";
 
 export default defineConfig(({ mode }) => ({
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          // 첫 화면에서 함께 쓰는 두 노선망을 묶어 초기 요청 수를 유지한다.
+          groups: [{
+            name: "map-rail-network",
+            test: /\/features\/(?:subway\/osm-subway-network|travel-time\/regional-lines)\.ts$/,
+          }],
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),

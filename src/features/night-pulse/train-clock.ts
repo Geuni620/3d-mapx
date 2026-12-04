@@ -1,5 +1,5 @@
 import { createContext, useContext, useSyncExternalStore } from "react";
-import { getLine2ServiceDay, getSubwayServiceMidnight } from "../subway/line-2-timetable";
+import { getLine2ServiceDay, getSubwayServiceMidnight } from "../subway/subway-service-day";
 
 const KST_OFFSET = 9 * 3_600_000;
 export const DAY_MS = 86_400_000;

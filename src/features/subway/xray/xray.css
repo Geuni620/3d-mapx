@@ -1,0 +1,16 @@
+.xray-depth { display: grid; gap: 2px; }
+.xray-depth strong { font-variant-numeric: tabular-nums; font-weight: 650; }
+.xray-depth small { color: var(--map-control-muted); }
+.xray-card { position: absolute; z-index: 5; right: 16px; top: 76px; width: min(258px, calc(100% - 32px)); padding: 17px; border: 1px solid var(--map-control-edge); border-radius: 14px; background: var(--map-control-bg); color: var(--map-control-ink); box-shadow: var(--map-control-shadow); font: 500 13px/1.45 system-ui,sans-serif; }
+.xray-card header, .xray-card footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.xray-card header b { display: flex; align-items:center; gap: 7px; }
+.xray-card header i { width: 9px; height: 9px; border-radius: 50%; }
+.xray-card button { cursor: pointer; }
+.xray-card header button { font-size: 18px; width: 30px; height: 30px; }
+.xray-card .xray-depth { margin: 14px 0; }
+.xray-card .xray-depth strong { font-size: 28px; letter-spacing: -.045em; }
+.xray-card .xray-depth strong span { font-size: .65em; }
+.xray-card footer { border-top: 1px solid var(--map-control-edge); margin-top: 12px; padding-top: 10px; }
+.xray-card footer small { color: var(--map-control-muted); }
+.xray-card footer button { background: var(--map-control-surface); border-radius: 8px; padding: 7px 9px; }
+.xray-card footer button[aria-pressed=true] { color: var(--map-control-accent); background: var(--map-control-selected); }
