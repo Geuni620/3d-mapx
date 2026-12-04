@@ -306,6 +306,11 @@
 .travel-leg b { display: block; color: var(--replay-ink); font-weight: 700; font-size: 14px; overflow-wrap: anywhere; }
 .travel-leg small { display: block; margin-top: 3px; color: var(--replay-muted); font-size: 11px; }
 .travel-leg-time { grid-column: 2; grid-row: 1; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.travel-bus-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 4px; color: var(--replay-muted); font-size: 11px; }
+.travel-bus-number { padding: 1px 6px; border: 1px solid currentColor; border-radius: 5px; background: var(--travel-row); font-size: 13px; font-weight: 750; overflow-wrap: anywhere; }
+.travel-stop-role { color: var(--replay-muted); font-size: 11px; font-weight: 600; }
+.travel-bus-ride + .travel-bus-ride { margin-top: 9px; }
+.travel-bus-status { color: var(--replay-muted); font-size: 12px; }
 
 .travel-examples summary, .travel-breakdown summary { cursor: pointer; color: var(--replay-muted); font-size: 12px; }
 .travel-examples[open] summary, .travel-breakdown[open] summary { margin-bottom: 8px; }
@@ -443,6 +448,7 @@
   .travel-year-segments button { min-height: 38px; }
   .travel-panel:not([data-expanded]) { max-height: 42dvh; overflow-y: auto; }
   .travel-panel:not([data-expanded]) :is(.travel-tabs, .travel-panel-body) { display: none; }
+  .travel-panel:has(.travel-bus-ride):not([data-expanded]) { max-height: 36dvh; }
   .travel-panel[data-expanded] .travel-summary { padding-bottom: 0; }
   .travel-od { padding-block: 6px; }
   .travel-od p { min-height: 24px; }

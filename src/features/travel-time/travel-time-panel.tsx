@@ -11,8 +11,9 @@ import {
 } from "./travel-time-format";
 import { TIME_BANDS, type TimeBand, type TransferRule, type TravelNetwork } from "./travel-network";
 import { BREAKDOWN_KEYS, BREAKDOWN_LABELS, type AccessComparison, type BreakdownKey, type TravelEndpoint, type TravelRoute } from "./travel-route";
-import { ACCESS_MODE_LABELS } from "./travel-access";
+import { ACCESS_MODE_LABELS, type BusRide } from "./travel-access";
 import { ACCESS_COLORS, comparisonLabel, type ComparisonMode } from "./travel-mode-display";
+import { busColor } from "./bus-ride-display";
 import { TravelModeIcon } from "./travel-mode-icon";
 import { TravelModeComparison } from "./travel-mode-comparison";
 import {
@@ -188,6 +189,7 @@ function journeyModes(route: TravelRoute, network: TravelNetwork) {
   const labels = route.legs.flatMap(leg => {
     if (leg.kind === "transfer") return [];
     if (leg.kind === "ride") return [network.services.get(leg.service)!.label];
+    if (leg.mode === "bus") return leg.bus.map(ride => `버스 ${ride.routeName}`);
     return [leg.mode === "car" && leg.role === "access" ? "환승주차" : ACCESS_MODE_LABELS[leg.mode]];
   });
   return labels.filter((label, i) => label !== labels[i - 1]).join(" → ");
@@ -197,6 +199,20 @@ function EstimateBadge() {
   return <span className="travel-badge" data-status="가정값">앱 추정</span>;
 }
 
+function BusRideDetails({ ride }: { ride: BusRide }) {
+  const color = busColor(ride);
+  return <div className="travel-bus-ride">
+    <div className="travel-bus-heading">
+      <span className="travel-bus-number" style={{ color: `light-dark(${color.light}, ${color.dark})` }}>{ride.routeName}</span>
+      <span>{ride.region === "seoul" ? "서울" : "경기"} {ride.routeType}</span>
+    </div>
+    <b><span className="travel-stop-role">승차</span> {ride.board.name} → <span className="travel-stop-role">하차</span> {ride.alight.name}</b>
+    <small>{ride.stopCount}개 정류장 · 대기 {minutesText(ride.waitSeconds)}분 · 차내 {minutesText(ride.rideSeconds)}분
+      {" · "}{ride.headwayMinutes === null ? "배차 정보 없음" : `배차 ${ride.headwayMinutes}분`}</small>
+    {ride.shape === "stops" && <small>정류장 연결 근사</small>}
+  </div>;
+}
+
 function LegList({ route, network }: { route: TravelRoute; network: TravelNetwork }) {
   return (
     <ol className="travel-legs" aria-label="경로 구간">
@@ -204,13 +220,14 @@ function LegList({ route, network }: { route: TravelRoute; network: TravelNetwor
         if (leg.kind === "access") {
           const { mode } = leg;
           const station = leg.name.endsWith("역") ? leg.name : `${leg.name}역`;
-          const color = ACCESS_COLORS[mode];
+          const color = leg.bus?.length ? busColor(leg.bus[0]) : ACCESS_COLORS[mode];
           return <li key={index} className="travel-leg" data-mode={mode} style={{ "--leg-color": `light-dark(${color.light}, ${color.dark})` } as CSSProperties}>
             <span className="travel-leg-chip"><TravelModeIcon mode={mode} />
               {ACCESS_MODE_LABELS[mode]} <EstimateBadge /></span>
             <div>
-              <b>{leg.role === "access" ? `출발지 → ${station}` : leg.role === "egress" ? `${station} → 도착지` : "출발지 → 도착지"}
-                {mode === "car" && leg.role === "access" && " · 환승주차"}</b>
+              {mode === "bus" ? leg.bus.map((ride, i) => <BusRideDetails key={i} ride={ride} />) :
+                <b>{leg.role === "access" ? `출발지 → ${station}` : leg.role === "egress" ? `${station} → 도착지` : "출발지 → 도착지"}
+                  {mode === "car" && leg.role === "access" && " · 환승주차"}</b>}
               <small>예상 이동거리 {leg.meters < 1000 ? `${Math.round(leg.meters)}m` : `${(leg.meters / 1000).toFixed(1)}km`}</small>
               {leg.parts.length > 0 && <details className="travel-leg-parts">
                 <summary>세부 시간</summary>
@@ -372,11 +389,11 @@ export function TravelTimePanel({
               <small>{[journeyModes(route, network), year !== 2026 && `2026 대비 ${baseline.route ? deltaText(total - baseline.route.totalSeconds) : "비교 불가"}`].filter(Boolean).join(" · ")}</small>
             </div>
           </div>
-        ) : origin && destination && busStatus !== "loading" ? (
+        ) : origin && destination && busStatus !== "loading" && !(mode === "bus" && busStatus === "error") ? (
           <p className="travel-empty" role="status">{unavailableReason(current.choices, modeLabel, missingStation)}</p>
         ) : null}
-        {busStatus === "loading" && <p role="status">서울·경기 버스 노선을 불러오는 중입니다.</p>}
-        {busStatus === "error" && <p role="status">버스 노선을 불러오지 못해 다른 수단만 비교합니다. <button onClick={onRetryBus}>다시 불러오기</button></p>}
+        {busStatus === "loading" && <p className="travel-bus-status" role="status">서울·경기 버스 노선을 불러오는 중입니다.</p>}
+        {busStatus === "error" && <p className="travel-bus-status" role="status">버스 노선을 불러오지 못해 다른 수단만 비교합니다. <button onClick={onRetryBus}>다시 불러오기</button></p>}
         <YearSegments year={year} onYear={onYear} results={results} />
       </div>
 
