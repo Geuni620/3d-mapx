@@ -11,18 +11,12 @@ import { TravelTimePanel, type YearResult } from "./travel-time-panel";
 import { compareAccessModes, type TravelEndpoint } from "./travel-route";
 import { readTravelUrl, writeTravelUrl } from "./travel-url";
 import { TRAVEL_YEARS, type TravelYear } from "./travel-years";
-import type { BusLoadStatus } from "./bus-ride-display";
+import { getBusNetwork, loadBusNetwork } from "./load-bus-network";
 import "./travel-time.css";
 
 const STATION_PICK_RADIUS_PX = 18;
 
-export default function TravelTimeMode({ theme, settingsOpen, onClose, busStatus = "idle", compareModes = compareAccessModes }: {
-  theme: MapTheme;
-  settingsOpen: boolean;
-  onClose: () => void;
-  busStatus?: BusLoadStatus;
-  compareModes?: typeof compareAccessModes;
-}) {
+export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme: MapTheme; settingsOpen: boolean; onClose: () => void }) {
   const { current: mapRef } = useMap();
   const [initial] = useState(() => readTravelUrl(location.search));
   const [year, setYear] = useState<TravelYear>(initial.year ?? TRAVEL_YEARS[0]);
@@ -31,6 +25,14 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose, busStatus
   const [od, setOd] = useState({ origin: initial.origin, destination: initial.destination });
   const mode = selectedMode ?? (od.origin?.kind === "station" && od.destination?.kind === "station" ? "walk" : "auto");
   const [showReference, setShowReference] = useState(false);
+  const [busStatus, setBusStatus] = useState<"loading" | "ready" | "error">(() => getBusNetwork() ? "ready" : "loading");
+  useEffect(() => {
+    if (busStatus !== "loading") return;
+    let active = true;
+    loadBusNetwork().then(() => { if (active) setBusStatus("ready"); },
+      () => { if (active) setBusStatus("error"); });
+    return () => { active = false; };
+  }, [busStatus]);
 
   // 수단·연도를 전환할 때는 같은 출발·도착의 탐색 결과를 재사용한다.
   const networks = useMemo(
@@ -39,8 +41,8 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose, busStatus
   );
   const comparisons = useMemo(() => networks.map(network => {
     const { origin, destination } = od;
-    return origin && destination ? compareModes(network, origin, destination) : [];
-  }), [networks, od, compareModes]);
+    return origin && destination && busStatus !== "loading" ? compareAccessModes(network, origin, destination) : [];
+  }), [networks, od, busStatus]);
   const results = useMemo<YearResult[]>(() => networks.map((network, i) => ({
     year: network.year, network, choices: comparisons[i],
     route: comparisons[i].find(choice => choice.mode === mode)?.route ?? null,
@@ -120,8 +122,8 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose, busStatus
     <TravelTimeLayers lines={FUTURE_LINES.lines} year={year} showReference={showReference}
       route={current.route} network={current.network} theme={theme} origin={od.origin} destination={od.destination} />
     <TravelTimePanel
+      busStatus={busStatus} onRetryBus={() => setBusStatus("loading")}
       results={results}
-      busStatus={busStatus}
       mode={mode}
       onMode={setMode}
       showReference={showReference}

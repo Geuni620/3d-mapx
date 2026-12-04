@@ -1,0 +1,332 @@
+{
+  "seoul": "2026-11-02",
+  "seoulTurnUpdated": "2026-12-04",
+  "gyeonggi": "2026-12-04",
+  "sources": [
+    {
+      "file": "stops.xlsx",
+      "url": "https://datafile.seoul.go.kr/bigfile/iot/inf/nio_download.do?useCache=false",
+      "sha256": "f69a815276cc8208138f53e28f5a6b6a1de86d7cf3c604eec8bdcb2478d4c039",
+      "post": "infId=OA-1095&infSeq=2&seq=61"
+    },
+    {
+      "file": "headways.xlsx",
+      "url": "https://datafile.seoul.go.kr/bigfile/iot/inf/nio_download.do?useCache=false",
+      "sha256": "6e995f2ff2e58642971be655d948476fcc678db27db6b356cd38198dec0f16ab",
+      "post": "infId=OA-15066&infSeq=1&seq=75"
+    },
+    {
+      "file": "turn.csv",
+      "url": "https://t-data.seoul.go.kr/dataprovide/download.do?id=10247",
+      "sha256": "54e150ec3f439b1c631f0e4a56a98fc3732d8dc1e04fc391c560102c392a8358"
+    },
+    {
+      "file": "RouteInfo.xlsx",
+      "url": "https://gbis.go.kr/service/adm/banner/download.action?cmd=download&fName=GGD_RouteInfo_M.xlsx",
+      "sha256": "cb8ae5c0076ed9f9cfac5ea361e54141eb7fbbd1e00612b20ad6e9bf7dc2b6d9"
+    },
+    {
+      "file": "RouteStationInfo.xlsx",
+      "url": "https://gbis.go.kr/service/adm/banner/download.action?cmd=download&fName=GGD_RouteStationInfo_M.xlsx",
+      "sha256": "6409ededd287d2ba18120c7c57fc531f81549d1b80f9caf21f3673164a87f206"
+    },
+    {
+      "file": "StationInfo.xlsx",
+      "url": "https://gbis.go.kr/service/adm/banner/download.action?cmd=download&fName=GGD_StationInfo_M.xlsx",
+      "sha256": "223bf5ab25c8e576095abe97d4d1498e1c0b33e8f81010464a719a8430475e34"
+    },
+    {
+      "file": "metro.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=metroBusList",
+      "sha256": "9f366ecc02e5c39fedbe910e66dc8261bed7653a61640109f2c0301820bf1f3c"
+    },
+    {
+      "file": "metro-4182000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4182000000",
+      "sha256": "2f762ff78caadc60b73c321a462dc3a7ea4511a757121af43c0b006af63d4e2b"
+    },
+    {
+      "file": "metro-4128000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4128000000",
+      "sha256": "355c345679a862851364d59028eb5aee3dbeaa5db1fabda8a4cc2de2920c0bcb"
+    },
+    {
+      "file": "metro-4129000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4129000000",
+      "sha256": "02559e1d08591ce0b10b72cd0d6f44391042c62b2fea3842f318a9da05131002"
+    },
+    {
+      "file": "metro-4121000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4121000000",
+      "sha256": "1fe4a20f53d4135fee29024f3737510194e5ed93c8341e3769c834abd9682364"
+    },
+    {
+      "file": "metro-4161000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4161000000",
+      "sha256": "341d340d075a45fa44cf3b61e36931b59cc87a5dd2f16e36589073de244208fe"
+    },
+    {
+      "file": "metro-4131000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4131000000",
+      "sha256": "26a3709e85e0d59a5577d127d800d893a3d6059b9a9f76f4200a32d17fd21513"
+    },
+    {
+      "file": "metro-4141000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4141000000",
+      "sha256": "f7e4b54f6b5fbe97291ec10fde6822b455700651a2fffea7f3767a2bad8aabc6"
+    },
+    {
+      "file": "metro-4157000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4157000000",
+      "sha256": "7a980a85a76635bdc000166fb4d40969c1410033405fc7edaa82574060d16f81"
+    },
+    {
+      "file": "metro-4136000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4136000000",
+      "sha256": "72f3ae78ee1d1ed41316135a94d96d35d91d07117a1a144041e0e55bf2d31903"
+    },
+    {
+      "file": "metro-4125000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4125000000",
+      "sha256": "998b46279be65dd551172094a87a7d13ab7ca7f66d3dff77b828a9ff1723323a"
+    },
+    {
+      "file": "metro-4119000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4119000000",
+      "sha256": "cac1e1f3f3d55f521042cb75da871b292d635b4b145a94f645e63fd0b266be10"
+    },
+    {
+      "file": "metro-4113000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4113000000",
+      "sha256": "a444f8e55b6226513df721151481538608118fd09405f4a9c1de815b9240fdd2"
+    },
+    {
+      "file": "metro-4111000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4111000000",
+      "sha256": "3b6998770430c9a2c2ade3494f9b6c85b0317cb0c611e5c6f60fe4eddfc2ba72"
+    },
+    {
+      "file": "metro-4139000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4139000000",
+      "sha256": "70000cd4a99c58ae87f0062aa4da08b6c17df74b23ba1455d8b73fef1e19354d"
+    },
+    {
+      "file": "metro-4127000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4127000000",
+      "sha256": "e57afb3de251244a67bd35e9a1a15d72820f31a1b2f528d8dfa48645b97926bd"
+    },
+    {
+      "file": "metro-4155000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4155000000",
+      "sha256": "9c8305fa0721b8f458e10e8817f1cbcc3b9f42e1c68d797b1fcce820d5c7ee6e"
+    },
+    {
+      "file": "metro-4117000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4117000000",
+      "sha256": "26f443df2078490a523c1fec907cc4dcaf69b7fef3ce459fd2d9603dd3856543"
+    },
+    {
+      "file": "metro-4163000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4163000000",
+      "sha256": "2854278b1c2d5987e69c53fe8d83d5b6e8d1d2b1f19e9d5b9038a39e282aee67"
+    },
+    {
+      "file": "metro-4183000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4183000000",
+      "sha256": "1b76f4471f84bd2b24b09004ec513a757917ceb7f9697e6d99376612e755e110"
+    },
+    {
+      "file": "metro-4173000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4173000000",
+      "sha256": "34234251293a67c14e6ceaf4ec5f7d6c41c95fd17a79de16be3bfcccb1125838"
+    },
+    {
+      "file": "metro-4180000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4180000000",
+      "sha256": "96e4fbf8421b5f4887ca48a514f83f5605fcc70962a31da9613b58bf94e1a236"
+    },
+    {
+      "file": "metro-4137000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4137000000",
+      "sha256": "bfd853b63036211d6a96e5bc41b5a4ce4890ab80ac0135f0045572eec9831ed2"
+    },
+    {
+      "file": "metro-4146000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4146000000",
+      "sha256": "5d85b2775337995ec079f6ebd2248656e7a5ed41fb571a1c9efcbe95b9573aa9"
+    },
+    {
+      "file": "metro-4143000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4143000000",
+      "sha256": "1164246dbd6a87e90e2db833a9bf4bd0131664bcfc817a835f6535999a5b6c81"
+    },
+    {
+      "file": "metro-4115000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4115000000",
+      "sha256": "793b794a02e9be276f411896bdbbf7e6f72afa9f75a577071ff3f4e90b44b423"
+    },
+    {
+      "file": "metro-4150000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4150000000",
+      "sha256": "d3a168739ac31e1938bf0dd60df55bf95ade0763e2501652f14370c604a6d44e"
+    },
+    {
+      "file": "metro-4148000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4148000000",
+      "sha256": "25228468b5f82b7eac8120eb156ca055eee2d4ef83d75fec05a597890b6b2b3f"
+    },
+    {
+      "file": "metro-4122000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4122000000",
+      "sha256": "e23645346dabc47a9341fe149de2d378be4a4778de9d9e415bc13b4a2c1894df"
+    },
+    {
+      "file": "metro-4165000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4165000000",
+      "sha256": "5f0b9bf9597e0a5bc7f46c595fa468c0fd0de0e99c01a25f9d4ee9ca5d7698e3"
+    },
+    {
+      "file": "metro-4145000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4145000000",
+      "sha256": "ca631dc880c9bc38a997e946fff25cdb3b63365c511555843ec5c0d165841cba"
+    },
+    {
+      "file": "metro-4159000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/metroBus.action?cmd=searchMetroCenter&centerId=4159000000",
+      "sha256": "4d5c1048a24ec6b6f8e574f25ece022151275e57750be5a7211a5e1fa0330a73"
+    },
+    {
+      "file": "town.html",
+      "url": "https://gbis.go.kr/service/busInfo/townBus.action?cmd=townBus",
+      "sha256": "16ff9f89d99fe554c3aa0d043db5e4564a9386c00f89a6955bcf926de10cc067"
+    },
+    {
+      "file": "town-4128000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4128000000",
+      "sha256": "f1fdf9e94854e11e7d869807e1aac0f66a16087345ef75b09055c49736d64bd5"
+    },
+    {
+      "file": "town-4129000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4129000000",
+      "sha256": "0a01a4c92e1905512a55156537cf386a0a4482d873430c64de2ed8ea38874ff0"
+    },
+    {
+      "file": "town-4121000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4121000000",
+      "sha256": "91a5140600a7c4e4e95c26282453c633d2060e6a68a1bb6c2a0c61d2b1139986"
+    },
+    {
+      "file": "town-4161000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4161000000",
+      "sha256": "03f558580c90bbd1e2790bdb8c50c6691982671cc1bd992fe14537868dbda789"
+    },
+    {
+      "file": "town-4131000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4131000000",
+      "sha256": "9111e4d16bb55de19473480d8ab51b26948c70bd99dec547c29db0bd9bf9c7fc"
+    },
+    {
+      "file": "town-4141000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4141000000",
+      "sha256": "7fbd25fbefeb604597697cbc475e0348da01e6b7d0702f0b8a81429a26432ba9"
+    },
+    {
+      "file": "town-4157000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4157000000",
+      "sha256": "cfa7dabc9d03d347f9a48fb231c4bfbd4efcebf399eda85f92a5c47480b73164"
+    },
+    {
+      "file": "town-4136000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4136000000",
+      "sha256": "78906cde355c0301af746fa2aa5105df1193792608be550258375e82191d9434"
+    },
+    {
+      "file": "town-4119000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4119000000",
+      "sha256": "c972176c606e75266a59367a046839e80e940bf310f6c78085d9e5973717e0aa"
+    },
+    {
+      "file": "town-4113000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4113000000",
+      "sha256": "c387799465fa25cb25844e7ed09cbf09eebaa6802a2f6eef7a203e9b648f9cfc"
+    },
+    {
+      "file": "town-4111000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4111000000",
+      "sha256": "b7e2b6861338f44fd7ad4687e8fd13ef1630024ca026f8bf21ed8e682d4ea1a9"
+    },
+    {
+      "file": "town-4139000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4139000000",
+      "sha256": "79aeecae9f6ae900e90890ee6cec2bbad12f246d0e8faefd2a1cb570a887b785"
+    },
+    {
+      "file": "town-4117000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4117000000",
+      "sha256": "edb6cc7aa157fa5990c8c90eb77e39dfb1662df3551a902714d9c9521e0fbda0"
+    },
+    {
+      "file": "town-4163000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4163000000",
+      "sha256": "557200fcc87c331af24d5d3710cde9f1e4570c417b355fc61b137f195ab349aa"
+    },
+    {
+      "file": "town-4137000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4137000000",
+      "sha256": "dde38995364c09136d4006c60a23d3a6b57e75a1a8d8ccffce33b352d79224af"
+    },
+    {
+      "file": "town-4146000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4146000000",
+      "sha256": "76482ceb03f1e0f020ac9f8a9973a2f03fac9c7b224f548f84acb84e45b0be21"
+    },
+    {
+      "file": "town-4143000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4143000000",
+      "sha256": "b4d9e11c4cd76f063a121bedcb2589d3ff72734b7a1097a3366bcf53ef82ff92"
+    },
+    {
+      "file": "town-4115000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4115000000",
+      "sha256": "379bae17b10957982f1190e1db62d3effa20320e78ae6ca1dd1fb4b9fda3e53f"
+    },
+    {
+      "file": "town-4148000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4148000000",
+      "sha256": "409cba7cfd92473ee5924f2c37eca154ad2e47c192d5212fe813b00fcac10f1c"
+    },
+    {
+      "file": "town-4122000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4122000000",
+      "sha256": "8f709149b250af32aa4c78bb360d3f46b961d73457a01cdd216ad1d5156dbb98"
+    },
+    {
+      "file": "town-4145000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4145000000",
+      "sha256": "89b6b0b98709f407302defca25f730c1e1b6cd0d5efc4e68abf9a687f9c71418"
+    },
+    {
+      "file": "town-4159000000.html",
+      "url": "https://gbis.go.kr/service/busInfo/townBus.action?cmd=townBus&centerId=4159000000",
+      "sha256": "54a7ee70816e5be1ffe376978d178cbf4d02c1996419c12759326dcdb535a06b"
+    }
+  ],
+  "audit": {
+    "seoulUnverifiedTurnExcluded": 6,
+    "sequenceGaps": 8,
+    "gyeonggiPassWithoutCoordinate": 15035,
+    "gyeonggiMissingMetadataOrReservationExcluded": 223
+  },
+  "rawBytes": 5137284,
+  "gzipBytes": 1399102,
+  "seoulCounts": {
+    "routes": 709,
+    "patterns": 1429,
+    "passengerStops": 12763
+  },
+  "gyeonggiCounts": {
+    "routes": 2938,
+    "patterns": 5536,
+    "passengerStops": 38712
+  }
+}

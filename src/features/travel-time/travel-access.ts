@@ -1,7 +1,12 @@
 import dockData from "./data/ddareungi-docks.json";
 import type { Coordinate, ServiceDay } from "./travel-time-data";
 import type { StationComplex, TravelNetwork } from "./travel-network";
-import { BUS_HEADWAYS, TRAVEL_PARAMETERS as P } from "./travel-time-parameters";
+import { TRAVEL_PARAMETERS as P } from "./travel-time-parameters";
+import type { BusTrip, BusRide } from "./bus-network";
+import { getBusNetwork } from "./load-bus-network";
+import { radians, earthRadius, haversineMeters, walkSeconds } from "./travel-distance";
+export { haversineMeters, walkSeconds } from "./travel-distance";
+export type { BusStop, BusRide } from "./bus-network";
 
 export const ACCESS_MODES = ["walk", "bike", "ddareungi", "bus", "car"] as const;
 export type AccessMode = (typeof ACCESS_MODES)[number];
@@ -9,12 +14,11 @@ export const ACCESS_MODE_LABELS: Record<AccessMode, string> = {
   walk: "도보", bike: "개인 자전거", ddareungi: "따릉이", bus: "버스", car: "승용차",
 };
 
-export interface AccessLeg {
+interface AccessDetails {
   kind: "access";
   role: "access" | "egress" | "direct";
-  mode: AccessMode;
   seconds: number;
-  /** 보행·주행 우회계수를 적용한 추정 이동거리. path는 실제 도로 선형이 아니다. */
+  /** 보행과 차내 구간을 합한 추정 거리. */
   meters: number;
   from: Coordinate;
   to: Coordinate;
@@ -24,20 +28,10 @@ export interface AccessLeg {
   path: Coordinate[];
 }
 
-const radians = Math.PI / 180;
-const earthRadius = 6_371_008.8;
+export type AccessLeg = AccessDetails & (
+  { mode: "bus"; bus: BusRide[] } | { mode: Exclude<AccessMode, "bus">; bus?: undefined }
+);
 const docks = dockData as Coordinate[];
-
-export function haversineMeters(a: Coordinate, b: Coordinate) {
-  const dLat = (b[1] - a[1]) * radians;
-  const dLon = (b[0] - a[0]) * radians;
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a[1] * radians) * Math.cos(b[1] * radians) * Math.sin(dLon / 2) ** 2;
-  return 2 * earthRadius * Math.asin(Math.sqrt(Math.min(1, h)));
-}
-
-export function walkSeconds(straightMeters: number) {
-  return straightMeters * P.walkDetour.value / P.walkSpeed.value;
-}
 
 // 생성 스크립트가 위도순으로 정렬한 좌표 중 보행 가능 위도대만 확인한다.
 function nearbyDocks(point: Coordinate) {
@@ -61,7 +55,7 @@ function driveSeconds(meters: number, kmh: number) {
   return meters * 3.6 / kmh;
 }
 
-// 우회와 정류장 보행을 반영한 차내 거리만 나눈다. 같은 차량으로 이동하며 시간은 구간별로 합산한다.
+// 승용차의 전체 주행거리를 시내와 도시고속 구간으로 나눈다.
 function roadDistances(meters: number) {
   const local = Math.min(meters, P.localRoadMeters.value);
   return { local, trunk: meters - local };
@@ -87,9 +81,26 @@ function rentalTrip(from: Coordinate, to: Coordinate) {
   return best;
 }
 
+function busLeg(trip: BusTrip | null, role: AccessLeg["role"],
+  from: Coordinate, to: Coordinate, name: string): AccessLeg | null {
+  if (!trip) return null;
+  const { ride, rideMeters, firstWalk, lastWalk } = trip;
+  const parts = [
+    { label: "정류장까지 보행", seconds: walkSeconds(firstWalk) },
+    { label: "버스 대기", seconds: ride.waitSeconds },
+    { label: ride.routeName + "번 차내", seconds: ride.rideSeconds },
+    { label: "하차 후 보행", seconds: walkSeconds(lastWalk) },
+  ];
+  return { kind: "access", role, mode: "bus", bus: [ride], from, to, name, estimated: true, parts,
+    meters: (firstWalk + lastWalk) * P.walkDetour.value + rideMeters,
+    seconds: parts.reduce((sum, part) => sum + part.seconds, 0), path: [from, ...ride.path, to] };
+}
+
 export function estimateAccessLeg(
   mode: AccessMode, role: AccessLeg["role"], from: Coordinate, to: Coordinate, name: string, day: ServiceDay = "DAY",
+  buses = getBusNetwork(), hour = 8,
 ): AccessLeg | null {
+  if (mode === "bus") return busLeg(buses?.search(from, false, day, hour)(to) ?? null, role, from, to, name);
   const straight = haversineMeters(from, to);
   const parts: AccessLeg["parts"] = [];
   let path = [from, to];
@@ -116,21 +127,6 @@ export function estimateAccessLeg(
         { label: "반납 후 보행", seconds: walkSeconds(trip.lastWalk) });
       break;
     }
-    case "bus": {
-      const stopWalk = P.busStopWalk.value;
-      const ride = (straight - 2 * stopWalk / P.walkDetour.value) * P.roadDetour.value;
-      if (ride <= 0) return null;
-      const { local, trunk } = roadDistances(ride);
-      const [feeder, regional] = BUS_HEADWAYS[day];
-      const headway = feeder.value + (regional.value - feeder.value) * (trunk / ride);
-      meters = 2 * stopWalk + ride;
-      parts.push({ label: "정류장까지 보행", seconds: stopWalk / P.walkSpeed.value },
-        { label: "버스 대기", seconds: headway * 60 * P.busWaitRatio.value },
-        { label: "버스 차내 · 시내", seconds: driveSeconds(local, P.busSpeed.value) });
-      if (trunk > 0) parts.push({ label: "버스 차내 · 광역 추정", seconds: driveSeconds(trunk, P.regionalBusSpeed.value) });
-      parts.push({ label: "하차 후 보행", seconds: stopWalk / P.walkSpeed.value });
-      break;
-    }
     case "car": {
       if (role === "egress" || straight === 0) return null;
       meters = straight * P.roadDetour.value;
@@ -149,7 +145,7 @@ export function estimateAccessLeg(
 
 const radii: Record<AccessMode, number> = {
   walk: P.accessRadius.value, bike: P.bikeRadius.value, ddareungi: P.bikeRadius.value,
-  bus: P.busRadius.value, car: P.parkRideRadius.value,
+  bus: Infinity, car: P.parkRideRadius.value,
 };
 
 function sortedStations(network: TravelNetwork, point: Coordinate, radius: number) {
@@ -170,10 +166,22 @@ export interface StationConnection {
 
 export function stationConnections(
   network: TravelNetwork, point: Coordinate, role: "access" | "egress", modes: readonly AccessMode[],
+  buses = getBusNetwork(),
 ) {
   const connections: StationConnection[] = [];
   const stations = sortedStations(network, point, Math.max(...modes.map(mode => radii[mode])));
   for (const mode of modes) {
+    if (mode === "bus") {
+      if (!buses) continue;
+      const connect = buses.search(point, role === "egress", network.band.day, network.band.hour);
+      for (const { complex } of stations) {
+        const from = role === "access" ? point : complex.coordinate;
+        const to = role === "egress" ? point : complex.coordinate;
+        const leg = busLeg(connect(complex.coordinate), role, from, to, complex.name);
+        if (leg) connections.push({ complex, leg });
+      }
+      continue;
+    }
     if (mode === "car" && role === "egress") continue;
     const limit = mode === "walk" ? P.accessCandidates.value : P.rideCandidates.value;
     let count = 0;

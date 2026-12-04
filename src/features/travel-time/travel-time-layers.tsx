@@ -6,8 +6,8 @@ import type { Coordinate, FutureLine } from "./travel-time-data";
 import { endpointCoordinate } from "./travel-time-format";
 import type { TravelNetwork } from "./travel-network";
 import type { TravelEndpoint, TravelRoute } from "./travel-route";
-import type { AccessLeg, AccessMode } from "./travel-access";
-import { busColor, busRides } from "./bus-ride-display";
+import type { AccessLeg, AccessMode, BusStop } from "./travel-access";
+import { busColor } from "./bus-ride-display";
 import { ACCESS_COLORS } from "./travel-mode-display";
 import { TravelModeIcon } from "./travel-mode-icon";
 import { describeOpening, isLineOpen, type TravelYear } from "./travel-years";
@@ -67,14 +67,13 @@ function stationFeatures(lines: FutureLine[], year: TravelYear, showReference: b
 type AccessLine = { mode: AccessMode; path: Coordinate[]; busColor?: string };
 
 function accessLines(leg: AccessLeg, theme: MapTheme): AccessLine[] {
-  const rides = busRides(leg);
-  if (rides.length) {
+  if (leg.mode === "bus") {
     const lines: AccessLine[] = [];
     let from = leg.from;
     function walkTo(stop: Coordinate) {
       if (from[0] !== stop[0] || from[1] !== stop[1]) lines.push({ mode: "walk", path: [from, stop] });
     }
-    for (const ride of rides) {
+    for (const ride of leg.bus) {
       walkTo(ride.board.coordinate);
       lines.push({ mode: "bus", path: ride.path, busColor: busColor(ride)[theme] });
       from = ride.alight.coordinate;
@@ -113,24 +112,24 @@ function routeFeatures(route: TravelRoute | null, network: TravelNetwork, theme:
 }
 
 function busStopFeatures(route: TravelRoute | null, theme: MapTheme) {
-  const stops = new Map<string, { name: string; role: string; color: string; coordinate: Coordinate }>();
+  const stops = new Map<string, { stop: BusStop; role: string; color: string }>();
   for (const leg of route?.legs ?? []) {
-    if (leg.kind !== "access") continue;
-    for (const ride of busRides(leg)) {
+    if (leg.kind !== "access" || leg.mode !== "bus") continue;
+    for (const ride of leg.bus) {
       for (const [role, stop] of [["승차", ride.board], ["하차", ride.alight]] as const) {
         // 서울·경기 노선이 같은 승강장을 서로 다른 ID로 제공할 수 있다.
         const key = `${stop.coordinate.join(",")}/${stop.name}`;
         const previous = stops.get(key);
         if (previous && previous.role !== role) previous.role = "승·하차";
-        else if (!previous) stops.set(key, { name: stop.name, role, color: busColor(ride)[theme], coordinate: stop.coordinate });
+        else if (!previous) stops.set(key, { stop, role, color: busColor(ride)[theme] });
       }
     }
   }
   return {
     type: "FeatureCollection" as const,
-    features: Array.from(stops.values(), ({ name, role, color, coordinate }) => ({
-      type: "Feature" as const, properties: { name, role, color },
-      geometry: { type: "Point" as const, coordinates: coordinate },
+    features: Array.from(stops.values(), ({ stop, role, color }) => ({
+      type: "Feature" as const, properties: { id: stop.id, name: stop.name, role, color },
+      geometry: { type: "Point" as const, coordinates: stop.coordinate },
     })),
   };
 }
