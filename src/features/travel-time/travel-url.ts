@@ -1,5 +1,6 @@
 import { TIME_BANDS, type TimeBand } from "./travel-bands";
 import type { TravelEndpoint } from "./travel-route";
+import { MODE_LABELS, type ComparisonMode } from "./travel-mode-display";
 import { parseTravelYear, type TravelYear } from "./travel-years";
 
 // 공유 링크: ?travel=1&od=진접,서울역&year=2040&t=day08
@@ -11,6 +12,7 @@ export interface TravelUrlState {
   destination: TravelEndpoint | null;
   year: TravelYear | null;
   band: TimeBand | null;
+  mode: ComparisonMode | null;
 }
 
 export function parseEndpoint(value: string | undefined): TravelEndpoint | null {
@@ -38,21 +40,23 @@ export function readTravelUrl(search: string): TravelUrlState {
     destination: parseEndpoint(destination),
     year: parseTravelYear(params.get("year")),
     band: TIME_BANDS.find(band => band.id === params.get("t")) ?? null,
+    mode: (Object.keys(MODE_LABELS) as ComparisonMode[]).find(mode => mode === params.get("access")) ?? null,
   };
 }
 
 export function writeTravelUrl(
   href: string,
-  state: { active: boolean; origin: TravelEndpoint | null; destination: TravelEndpoint | null; year: TravelYear; band: TimeBand },
+  state: { active: boolean; origin: TravelEndpoint | null; destination: TravelEndpoint | null; year: TravelYear; band: TimeBand; mode?: ComparisonMode | null },
 ) {
   const url = new URL(href);
-  for (const key of ["travel", "od", "year", "t"]) url.searchParams.delete(key);
+  for (const key of ["travel", "od", "year", "t", "access"]) url.searchParams.delete(key);
   if (state.active) {
     url.searchParams.set("travel", "1");
     if (state.origin) {
       url.searchParams.set("od", [state.origin, state.destination].filter(Boolean).map(e => formatEndpoint(e!)).join(","));
     }
     url.searchParams.set("year", String(state.year));
+    if (state.mode) url.searchParams.set("access", state.mode);
     if (state.band.id !== TIME_BANDS[0].id) url.searchParams.set("t", state.band.id);
   }
   return url.toString();

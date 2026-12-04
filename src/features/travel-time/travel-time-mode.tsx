@@ -4,7 +4,7 @@ import type { MapLayerMouseEvent } from "maplibre-gl";
 import type { MapTheme } from "../../app/seoul-daylight";
 import { BASE_GRAPH, FUTURE_LINES } from "./travel-time-data";
 import { REGIONAL_LINES, REGIONAL_TIMINGS } from "./travel-regional";
-import { endpointCoordinate, routeBounds, routeFailure, travelFitPadding, unionBounds } from "./travel-time-format";
+import { endpointCoordinate, routeBounds, travelFitPadding, unionBounds } from "./travel-time-format";
 import { TravelTimeLayers } from "./travel-time-layers";
 import { buildTravelNetwork, TIME_BANDS, type TimeBand, type TravelNetwork } from "./travel-network";
 import { TravelTimePanel, type YearResult } from "./travel-time-panel";
@@ -20,30 +20,29 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
   const [initial] = useState(() => readTravelUrl(location.search));
   const [year, setYear] = useState<TravelYear>(initial.year ?? TRAVEL_YEARS[0]);
   const [band, setBand] = useState<TimeBand>(initial.band ?? TIME_BANDS[0]);
+  const [selectedMode, setMode] = useState(initial.mode);
   const [od, setOd] = useState({ origin: initial.origin, destination: initial.destination });
+  const mode = selectedMode ?? (od.origin?.kind === "station" && od.destination?.kind === "station" ? "walk" : "auto");
   const [showReference, setShowReference] = useState(false);
 
-  // 연도별 그래프 구성 + 3개 연도 탐색은 합쳐 수 ms~수십 ms다. 숫자 애니메이션·지도 이벤트로 다시 그릴 때마다
-  // 반복하지 않도록 시간대와 출발·도착이 바뀔 때만 계산한다.
+  // 수단·연도를 전환할 때는 같은 출발·도착의 탐색 결과를 재사용한다.
   const networks = useMemo(
     () => TRAVEL_YEARS.map(value => buildTravelNetwork(BASE_GRAPH, FUTURE_LINES.lines, value, band, REGIONAL_LINES, REGIONAL_TIMINGS)),
     [band],
   );
-  const results = useMemo<YearResult[]>(() => networks.map(network => {
+  const comparisons = useMemo(() => networks.map(network => {
     const { origin, destination } = od;
-    const failure = origin && destination
-      ? routeFailure(origin, network) ?? routeFailure(destination, network)
-      : null;
-    const comparisons = origin && destination && !failure ? compareAccessModes(network, origin, destination) : [];
-    const defaultMode = origin?.kind === "station" && destination?.kind === "station" ? "walk" : "auto";
-    const route = comparisons.find(result => result.mode === defaultMode)?.route ?? null;
-    return { year: network.year, network, route, failure, comparisons };
+    return origin && destination ? compareAccessModes(network, origin, destination) : [];
   }), [networks, od]);
+  const results = useMemo<YearResult[]>(() => networks.map((network, i) => ({
+    year: network.year, network, choices: comparisons[i],
+    route: comparisons[i].find(choice => choice.mode === mode)?.route ?? null,
+  })), [networks, comparisons, mode]);
   const current = results.find(result => result.year === year)!;
 
   useEffect(() => {
-    history.replaceState(history.state, "", writeTravelUrl(location.href, { active: true, ...od, year, band }));
-  }, [od, year, band]);
+    history.replaceState(history.state, "", writeTravelUrl(location.href, { active: true, ...od, year, band, mode: selectedMode }));
+  }, [od, year, band, selectedMode]);
   useEffect(() => () => {
     history.replaceState(history.state, "", writeTravelUrl(location.href, {
       active: false, origin: null, destination: null, year: TRAVEL_YEARS[0], band: TIME_BANDS[0],
@@ -68,6 +67,7 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
       const endpoint: TravelEndpoint = picked
         ? { kind: "station", complex: picked }
         : { kind: "point", coordinate: [event.lngLat.lng, event.lngLat.lat] };
+      setMode(null);
       setOd(previous => previous.origin && !previous.destination
         ? { origin: previous.origin, destination: endpoint }
         : { origin: endpoint, destination: null });
@@ -114,6 +114,8 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
       route={current.route} network={current.network} theme={theme} origin={od.origin} destination={od.destination} />
     <TravelTimePanel
       results={results}
+      mode={mode}
+      onMode={setMode}
       showReference={showReference}
       onShowReference={setShowReference}
       year={year}
@@ -123,12 +125,12 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
       origin={od.origin}
       destination={od.destination}
       picking={picking}
-      onPreset={(origin, destination) => setOd({
-        origin: { kind: "station", complex: origin },
-        destination: { kind: "station", complex: destination },
-      })}
+      onPreset={(origin, destination) => {
+        setMode(null);
+        setOd({ origin: { kind: "station", complex: origin }, destination: { kind: "station", complex: destination } });
+      }}
       onSwap={() => setOd(previous => ({ origin: previous.destination, destination: previous.origin }))}
-      onReset={() => setOd({ origin: null, destination: null })}
+      onReset={() => { setMode(null); setOd({ origin: null, destination: null }); }}
       onClose={onClose}
     />
   </>;

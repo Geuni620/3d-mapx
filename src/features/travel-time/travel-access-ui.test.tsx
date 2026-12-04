@@ -1,0 +1,142 @@
+// @vitest-environment jsdom
+import type { ReactNode } from "react";
+import { createRequire } from "node:module";
+import type { LayerSpecification } from "maplibre-gl";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { BUILDING_LAYER_ID } from "../../app/map-style";
+import TravelTimeMode from "./travel-time-mode";
+import type { Coordinate } from "./travel-time-data";
+
+// WebGL만 대체하고 엔진 호출부터 패널과 지도 소스 갱신까지 실제 경로로 검증한다.
+const layers: (LayerSpecification & { beforeId?: string })[] = [];
+type RouteFeature = { properties: { mode: string }; geometry: { coordinates: Coordinate[] } };
+let features: RouteFeature[] = [];
+vi.mock("react-map-gl/maplibre", () => ({
+  useMap: () => ({}),
+  Marker: ({ children }: { children: ReactNode }) => children,
+  Source: ({ id, children, data }: { id: string; children: ReactNode; data: { features: RouteFeature[] } }) => {
+    if (id === "travel-route") features = data.features;
+    return children;
+  },
+  Layer: (layer: LayerSpecification & { beforeId?: string }) => { layers.push(layer); return null; },
+}));
+
+const paju = "@37.75000_126.69000,@37.55700_126.97270";
+function openTrip(od: string, mode?: string) {
+  const params = new URLSearchParams({ travel: "1", od, year: "2026" });
+  if (mode) params.set("access", mode);
+  history.replaceState(null, "", "?" + params);
+  return render(<TravelTimeMode theme="light" settingsOpen={false} onClose={() => {}} />);
+}
+const choices = () => within(screen.getByRole("region", { name: "수단별 총시간" }));
+const button = (name: string) => choices().getByRole("button", { name });
+const legs = () => screen.getByRole("list", { name: "경로 구간" });
+const modes = () => features.map(feature => feature.properties.mode);
+
+beforeEach(() => {
+  layers.length = 0;
+  features = [];
+  vi.stubGlobal("matchMedia", () => ({ matches: true }));
+});
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
+  it("파주의 일곱 총시간을 표시하고 버스·GTX-A·도보 구간에 아이콘, 시간, 추정 근거를 붙인다", () => {
+    openTrip(paju);
+    expect(choices().getAllByRole("button").map(item => item.textContent)).toEqual([
+      "자동 최적60분", "도보이용 불가", "자전거이용 불가", "따릉이이용 불가", "버스64분", "승용차 P&R60분", "승용차 단독69분",
+    ]);
+    expect(modes()).toEqual(["car", "rail", "walk"]);
+    fireEvent.click(button("버스 64분"));
+    expect(modes()).toEqual(["bus", "rail", "walk"]);
+    expect([...legs().querySelectorAll("svg")].map(icon => icon.dataset.mode)).toEqual(modes());
+    expect(legs().textContent).toContain("탑승 22분");
+    expect(within(legs()).getAllByText("앱 추정")).toHaveLength(2);
+    const summary = within(legs()).getAllByText("세부 시간")[0];
+    fireEvent.click(summary);
+    const details = summary.closest("details")!;
+    expect(details.open).toBe(true);
+    expect(details.textContent).toContain("정류장까지 보행2.1분");
+    expect(details.textContent).toContain("버스 대기6.7분");
+    expect(screen.queryByRole("img", { name: /정류장|주차장/ })).toBeNull();
+  });
+
+  it("승용차 단독 선택 시 철도가 사라지고 연도를 바꿔도 같은 선택을 공유한다", () => {
+    openTrip(paju);
+    fireEvent.click(button("승용차 단독 69분"));
+    expect(modes()).toEqual(["car"]);
+    expect(features[0].geometry.coordinates).toEqual([[126.69, 37.75], [126.9727, 37.557]]);
+    for (const year of [2030, 2040]) {
+      fireEvent.click(screen.getByRole("radio", { name: new RegExp(String(year)) }));
+      expect(screen.getByText(`${year}년 예상 · 승용차 단독`)).toBeTruthy();
+      expect(button("승용차 단독 69분").getAttribute("aria-pressed")).toBe("true");
+      const url = new URL(location.href);
+      expect(url.searchParams.get("access")).toBe("car-only");
+      expect(url.searchParams.get("year")).toBe(String(year));
+    }
+  });
+
+  it("출발지와 수단을 유지한 채 2040년 GTX-B 경로를 지도와 목록에 반영한다", () => {
+    openTrip("@37.64000_127.30000,@37.55700_126.97270", "bus");
+    expect(button("버스 96분").getAttribute("aria-pressed")).toBe("true");
+    expect(legs().textContent).toContain("경춘선");
+    const before = features;
+    fireEvent.click(screen.getByRole("radio", { name: /2040/ }));
+    expect(button("버스 58분").getAttribute("aria-pressed")).toBe("true");
+    expect(legs().textContent).toContain("GTX-B");
+    expect(features).not.toEqual(before);
+  });
+
+  it("따릉이의 양 끝 보행과 대여·반납 지점을 표시하고 개인 자전거로 바꾸면 지운다", () => {
+    openTrip("@37.57040_126.88000,공덕", "ddareungi");
+    expect(modes()).toEqual(["walk", "ddareungi", "walk", "rail"]);
+    expect(screen.getAllByRole("img", { name: "따릉이 대여소" })).toHaveLength(2);
+    expect(legs().querySelector('svg[data-mode="ddareungi"]')).toBeTruthy();
+    fireEvent.click(button("자전거 27분"));
+    expect(legs().querySelector('svg[data-mode="bike"]')).toBeTruthy();
+    expect(modes()).toEqual(["bike", "rail"]);
+    expect(screen.queryByRole("img", { name: "따릉이 대여소" })).toBeNull();
+  });
+
+  it("선택 수단만 불가능할 때 대체 수단을 고를 수 있고 도착지 미선택 시 빈 경로 경고를 숨긴다", () => {
+    openTrip(paju, "walk");
+    expect(screen.queryByText(/경로 없음/)).toBeNull();
+    expect(screen.getByText(/도보 이용 불가 · 다른 수단/)).toBeTruthy();
+    fireEvent.click(button("버스 64분"));
+    expect(legs().textContent).toContain("GTX-A");
+    fireEvent.click(screen.getByRole("button", { name: "다시 선택" }));
+    expect(screen.queryByRole("region", { name: "수단별 총시간" })).toBeNull();
+    expect(screen.queryByText(/경로 없음/)).toBeNull();
+  });
+
+  it("모든 수단이 연결되지 않는 역은 경로 없음으로 안내한다", () => {
+    openTrip("@37.75000_126.69000,미등록역");
+    expect(screen.getByText(/경로 없음 · 선택한 역/)).toBeTruthy();
+    expect(choices().getAllByRole("button").every(item => item.hasAttribute("disabled"))).toBe(true);
+    expect(features).toEqual([]);
+  });
+
+  it("역과 역을 지정하면 철도가 기본이며 자동 최적의 명시적인 선택은 URL에 보존한다", () => {
+    openTrip("별내,상봉");
+    expect(button("역 간 철도 21분").getAttribute("aria-pressed")).toBe("true");
+    expect(modes()).toEqual(["rail"]);
+    fireEvent.click(choices().getByRole("button", { name: /자동 최적/ }));
+    expect(new URL(location.href).searchParams.get("access")).toBe("auto");
+  });
+
+  it("기존 경로 레이어 순서와 수단별 대시를 MapLibre 스타일로 평가한다", () => {
+    openTrip(paju);
+    const routeLayers = layers.filter(layer => layer.id.startsWith("travel-route-"));
+    expect(routeLayers.map(layer => layer.id)).toEqual(["travel-route-casing", "travel-route-line", "travel-route-walk", "travel-route-flow"]);
+    expect(routeLayers.every(layer => layer.beforeId === BUILDING_LAYER_ID)).toBe(true);
+    const accessLayer = routeLayers[2];
+    if (accessLayer.type !== "line") throw new Error("접근선 레이어 누락");
+    const spec = createRequire(createRequire(import.meta.url).resolve("maplibre-gl"))("@maplibre/maplibre-gl-style-spec");
+    const dash = spec.normalizePropertyExpression(accessLayer.paint?.["line-dasharray"], spec.latest.paint_line["line-dasharray"]);
+    const patterns = ["walk", "bike", "ddareungi", "bus", "car"].map(mode =>
+      dash.evaluate({ zoom: 12 }, { type: 2, properties: { mode } }));
+    expect(patterns[0]).toEqual([0.2, 1.8]);
+    expect(new Set(patterns.map(pattern => JSON.stringify(pattern))).size).toBe(5);
+  });
+});

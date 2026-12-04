@@ -2,10 +2,13 @@ import { useEffect } from "react";
 import { Layer, Marker, Source, useMap } from "react-map-gl/maplibre";
 import type { MapTheme } from "../../app/seoul-daylight";
 import { BUILDING_LAYER_ID } from "../../app/map-style";
-import type { FutureLine } from "./travel-time-data";
+import type { Coordinate, FutureLine } from "./travel-time-data";
 import { endpointCoordinate } from "./travel-time-format";
 import type { TravelNetwork } from "./travel-network";
 import type { TravelEndpoint, TravelRoute } from "./travel-route";
+import type { AccessLeg } from "./travel-access";
+import { ACCESS_COLORS } from "./travel-mode-display";
+import { TravelModeIcon } from "./travel-mode-icon";
 import { describeOpening, isLineOpen, type TravelYear } from "./travel-years";
 
 const FLOW_LAYER_ID = "travel-route-flow";
@@ -60,20 +63,32 @@ function stationFeatures(lines: FutureLine[], year: TravelYear, showReference: b
 }
 
 
-function routeFeatures(route: TravelRoute | null, network: TravelNetwork) {
+function accessLines(leg: AccessLeg) {
+  // 따릉이 path는 출발지·대여소·반납소·도착지 순이다.
+  if (leg.mode === "ddareungi" && leg.path.length === 4) {
+    const [from, rent, drop, to] = leg.path;
+    return [{ mode: "walk", path: [from, rent] }, { mode: "ddareungi", path: [rent, drop] },
+      { mode: "walk", path: [drop, to] }] as const;
+  }
+  return [{ mode: leg.mode, path: leg.path }];
+}
+
+function routeFeatures(route: TravelRoute | null, network: TravelNetwork, theme: MapTheme) {
   return {
     type: "FeatureCollection" as const,
     features: (route?.legs ?? []).flatMap(leg => {
       if (leg.kind === "ride") return [{
         type: "Feature" as const,
-        properties: { kind: "ride", color: network.services.get(leg.service)!.color },
+        properties: { kind: "ride", mode: "rail", color: network.services.get(leg.service)!.color },
         geometry: { type: "LineString" as const, coordinates: leg.path },
       }];
-      if (leg.kind === "access" && leg.mode === "walk") return [{
-        type: "Feature" as const,
-        properties: { kind: "walk", color: "#8e9c96" },
-        geometry: { type: "LineString" as const, coordinates: [leg.from, leg.to] },
-      }];
+      if (leg.kind === "access") {
+        return accessLines(leg).map(({ mode, path }) => ({
+          type: "Feature" as const,
+          properties: { kind: "access", mode, color: ACCESS_COLORS[mode][theme] },
+          geometry: { type: "LineString" as const, coordinates: [...path] },
+        }));
+      }
       return [];
     }),
   };
@@ -91,11 +106,11 @@ export function TravelTimeLayers({ lines, year, showReference, route, network, t
 }) {
   const { current: mapRef } = useMap();
   const dark = theme === "dark";
-  const hasRoute = Boolean(route?.legs.length);
+  const hasRide = route?.legs.some(leg => leg.kind === "ride");
 
   useEffect(() => {
     const map = mapRef?.getMap();
-    if (!map || !hasRoute || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!map || !hasRide || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let step = 0;
     const timer = window.setInterval(() => {
       if (!map.getLayer(FLOW_LAYER_ID)) return;
@@ -103,13 +118,18 @@ export function TravelTimeLayers({ lines, year, showReference, route, network, t
       map.setPaintProperty(FLOW_LAYER_ID, "line-dasharray", FLOW_STEPS[step]);
     }, 60);
     return () => window.clearInterval(timer);
-  }, [mapRef, hasRoute]);
+  }, [mapRef, hasRide]);
 
   const originCoordinate = endpointCoordinate(origin, network);
   const destinationCoordinate = endpointCoordinate(destination, network);
 
   const routeStops = new Set((route?.legs ?? []).flatMap(leg =>
     leg.kind === "ride" ? [leg.fromPlatform, leg.toPlatform] : []));
+  const docks = new Map<string, Coordinate>();
+  for (const leg of route?.legs ?? []) {
+    if (leg.kind !== "access" || leg.mode !== "ddareungi" || leg.path.length !== 4) continue;
+    for (const dock of leg.path.slice(1, 3)) docks.set(dock.join(","), dock);
+  }
 
   return <>
     <Source id="travel-future-lines" type="geojson" data={lineFeatures(lines, year, showReference)}>
@@ -154,19 +174,31 @@ export function TravelTimeLayers({ lines, year, showReference, route, network, t
           "text-opacity": ["case", ["==", ["get", "state"], "open"], 1, 0.7],
         }} />
     </Source>
-    <Source id="travel-route" type="geojson" data={routeFeatures(route, network)}>
+    <Source id="travel-route" type="geojson" data={routeFeatures(route, network, theme)}>
       <Layer id="travel-route-casing" type="line" beforeId={BUILDING_LAYER_ID} layout={{ "line-cap": "round", "line-join": "round" }}
         paint={{ "line-color": dark ? "#020403" : "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 9, 5.5, 15, 10], "line-opacity": 0.92 }} />
       <Layer id="travel-route-line" type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "kind"], "ride"]}
         layout={{ "line-cap": "round", "line-join": "round" }}
         paint={{ "line-color": ["get", "color"], "line-width": ["interpolate", ["linear"], ["zoom"], 9, 3.5, 15, 6.3] }} />
-      <Layer id="travel-route-walk" type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "kind"], "walk"]}
-        layout={{ "line-cap": "round" }}
-        paint={{ "line-color": dark ? "#c9d6d0" : "#4b5d56", "line-width": 3, "line-dasharray": [0.2, 1.8] }} />
+      <Layer id="travel-route-walk" type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "kind"], "access"]}
+        layout={{ "line-cap": "round", "line-join": "round" }}
+        paint={{ "line-color": ["get", "color"], "line-width": 3,
+          "line-dasharray": ["match", ["get", "mode"], "bike", ["literal", [1, 2]],
+            "ddareungi", ["literal", [1, 2, 3, 2]], "bus", ["literal", [4, 2]], "car", ["literal", [7, 2]],
+            ["literal", [0.2, 1.8]]],
+        }} />
       <Layer id={FLOW_LAYER_ID} type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "kind"], "ride"]}
         layout={{ "line-join": "round" }}
         paint={{ "line-color": "#ffffff", "line-opacity": 0.75, "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1, 15, 2], "line-dasharray": FLOW_STEPS[0] }} />
     </Source>
+    {Array.from(docks, ([key, coordinate]) => (
+      <Marker key={key} longitude={coordinate[0]} latitude={coordinate[1]} anchor="center">
+        <span className="travel-facility" style={{ color: ACCESS_COLORS.ddareungi[theme] }}
+          role="img" aria-label="따릉이 대여소" title="따릉이 대여소">
+          <TravelModeIcon mode="ddareungi" />
+        </span>
+      </Marker>
+    ))}
     {originCoordinate && <Marker longitude={originCoordinate[0]} latitude={originCoordinate[1]} anchor="bottom" style={{ zIndex: 4 }}>
       <span className="travel-pin" data-role="origin" aria-hidden="true">출발</span>
     </Marker>}
