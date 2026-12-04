@@ -31,11 +31,11 @@ export function futureServicesUsed(route: TravelRoute | null, network: TravelNet
     .filter(service => network.services.get(service)?.future))];
 }
 
-export function routeFailure(endpoint: TravelEndpoint, network: TravelNetwork, role: "출발" | "도착") {
+export function routeFailure(endpoint: TravelEndpoint, network: TravelNetwork) {
   if (endpoint.kind === "station") {
     return network.complexes.has(endpoint.complex) ? null : `${network.year}년 계산망에 아직 없는 역입니다`;
   }
-  return nearbyComplexes(network, endpoint.coordinate).length ? null : `${role} 지점 1.5km 안에 역이 없습니다 (보행 접근 범위 밖)`;
+  return null;
 }
 
 export const TRAVEL_PRESETS = [
@@ -48,7 +48,7 @@ export const TRAVEL_PRESETS = [
 export function routeBounds(route: TravelRoute | null, extra: Coordinate[]) {
   const points = [
     ...extra,
-    ...(route?.legs ?? []).flatMap(leg => leg.kind === "ride" ? leg.path : leg.kind === "walk" ? [leg.from, leg.to] : []),
+    ...(route?.legs ?? []).flatMap(leg => leg.kind === "transfer" ? [] : leg.path),
   ];
   if (!points.length) return null;
   const lons = points.map(point => point[0]);

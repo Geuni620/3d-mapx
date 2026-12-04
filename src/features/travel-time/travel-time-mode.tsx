@@ -8,7 +8,7 @@ import { endpointCoordinate, routeBounds, routeFailure, travelFitPadding, unionB
 import { TravelTimeLayers } from "./travel-time-layers";
 import { buildTravelNetwork, TIME_BANDS, type TimeBand, type TravelNetwork } from "./travel-network";
 import { TravelTimePanel, type YearResult } from "./travel-time-panel";
-import { findTravelRoute, type TravelEndpoint } from "./travel-route";
+import { compareAccessModes, type TravelEndpoint } from "./travel-route";
 import { readTravelUrl, writeTravelUrl } from "./travel-url";
 import { TRAVEL_YEARS, type TravelYear } from "./travel-years";
 import "./travel-time.css";
@@ -32,10 +32,12 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
   const results = useMemo<YearResult[]>(() => networks.map(network => {
     const { origin, destination } = od;
     const failure = origin && destination
-      ? routeFailure(origin, network, "출발") ?? routeFailure(destination, network, "도착")
+      ? routeFailure(origin, network) ?? routeFailure(destination, network)
       : null;
-    const route = origin && destination && !failure ? findTravelRoute(network, origin, destination) : null;
-    return { year: network.year, network, route, failure };
+    const comparisons = origin && destination && !failure ? compareAccessModes(network, origin, destination) : [];
+    const defaultMode = origin?.kind === "station" && destination?.kind === "station" ? "walk" : "auto";
+    const route = comparisons.find(result => result.mode === defaultMode)?.route ?? null;
+    return { year: network.year, network, route, failure, comparisons };
   }), [networks, od]);
   const current = results.find(result => result.year === year)!;
 

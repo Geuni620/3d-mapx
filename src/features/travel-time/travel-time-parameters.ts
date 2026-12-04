@@ -12,9 +12,10 @@ export interface TravelParameter {
   sourceLabel?: string;
   sourceUrl?: string;
   note?: string;
+  checkedAt?: string;
 }
 
-// 출처 확인일은 모두 2026-11-28(KST)이다.
+// 별도 표시가 없는 기존 철도 자료의 확인일은 2026-11-28(KST)이다.
 const SEOUL_METRO_TRANSFER = {
   sourceLabel: "서울교통공사 환승역거리 소요시간 정보 (data.go.kr 15044419, 데이터 기준일 2026-08-31)",
   sourceUrl: "https://www.data.go.kr/data/15044419/fileData.do",
@@ -30,6 +31,24 @@ const KR_T_03011 = {
   sourceUrl: "http://www.kric.go.kr/jsp/board/portal/sub02/bui/railBuildList.jsp?q_type=KR003&q_bulid=1007",
 };
 
+const accessCheckedAt = "2026-12-04";
+const speedReport = {
+  status: "출처" as const,
+  sourceLabel: "서울특별시 2025년 차량통행속도 보고서",
+  sourceUrl: "https://news.seoul.go.kr/traffic/archives/417",
+  checkedAt: accessCheckedAt,
+};
+
+export const DOCK_SOURCE = {
+  sourceLabel: "서울 열린데이터광장 따릉이 대여소 정보 (2026년 6월)",
+  sourceUrl: "https://data.seoul.go.kr/dataList/OA-13252/F/1/datasetView.do",
+  checkedAt: accessCheckedAt,
+};
+
+function accessAssumption(label: string, value: number, unit: string, note: string): TravelParameter {
+  return { label, value, unit, status: "가정값", sourceLabel: "앱 모델 가정", sourceUrl: undefined, checkedAt: accessCheckedAt, note };
+}
+
 export const TRAVEL_PARAMETERS = {
   walkSpeed: {
     label: "보행속도",
@@ -37,28 +56,33 @@ export const TRAVEL_PARAMETERS = {
     unit: "m/s",
     status: "출처",
     ...SEOUL_METRO_TRANSFER,
+    checkedAt: accessCheckedAt,
     note: "\"일반적인 보행속도인 초당 1.2m를 기준으로 최단환승거리를 보행속도로 나누어 산출\"(데이터 설명)",
   },
-  walkDetour: {
-    label: "보행 우회계수",
-    value: 1.3,
-    unit: "배",
-    status: "가정값",
-    note: "지점↔역 직선거리에 곱한다. v2에서 OSM 보행망 최단거리로 대체",
-  },
-  accessRadius: {
-    label: "보행 접근 반경",
-    value: 1500,
-    unit: "m",
-    status: "가정값",
-    note: "지점에서 이 반경 안의 역만 보행으로 연결한다",
-  },
-  accessCandidates: {
-    label: "보행 연결 후보 역",
-    value: 3,
-    unit: "곳",
-    status: "가정값",
-  },
+  walkDetour: accessAssumption("보행 우회계수", 1.3, "배", "보행망 대신 직선거리에 일괄 적용한다."),
+  accessRadius: accessAssumption("보행 접근 반경", 1500, "m", "기존 도보 접근·직행 한도를 유지한다."),
+  accessCandidates: accessAssumption("보행 연결 후보 역", 3, "곳", "기존 도보 후보 수를 유지한다."),
+  rideCandidates: accessAssumption("수단별 연결 후보 역", 6, "곳", "세 연도를 함께 탐색할 때 수단마다 이용 가능한 가까운 역부터 제한한다."),
+  bikeRadius: accessAssumption("자전거 연결 반경", 5000, "m", "개인 자전거와 따릉이로 역까지 이동할 범위의 상한이다."),
+  busRadius: accessAssumption("버스 연결 반경", 15000, "m", "노선 자료 없이 역 연결을 추정할 생활권 범위를 제한한다."),
+  parkRideRadius: accessAssumption("환승주차 연결 반경", 25000, "m", "출발지에서 역까지 운전할 범위의 상한이다. 단독 주행에는 적용하지 않는다."),
+  bikeSpeed: accessAssumption("자전거 주행속도", 15, "km/h", "경사·이용자별 속도 자료가 없어 두 자전거 수단에 같은 속도를 적용한다."),
+  bikeDetour: accessAssumption("자전거 우회계수", 1.25, "배", "자전거 도로망의 굴곡을 직선거리의 배수로 근사한다."),
+  bikeHandle: accessAssumption("개인 자전거 준비·정리", 60, "초", "한 구간의 잠금 해제·주차 또는 접기·펴기 시간이다. 하차역에서는 접이식 자전거 지참을 가정한다."),
+  dockWalkRadius: accessAssumption("따릉이 대여소 보행 반경", 400, "m", "양 끝 각각에서 이 직선 반경 안에 있는 대여소만 짝지어 비교한다."),
+  dockRental: accessAssumption("따릉이 대여", 90, "초", "대여 인증과 잠금 해제에 드는 시간이다. 재고는 확인하지 않는다."),
+  dockReturn: accessAssumption("따릉이 반납", 60, "초", "거치와 반납 확인에 드는 시간이다. 빈 거치대가 있다고 가정한다."),
+  roadDetour: accessAssumption("자동차 도로 우회계수", 1.35, "배", "도로망을 탐색하지 않아 승용차와 버스의 주행 직선거리에 곱한다."),
+  busSpeed: { label: "버스 평균 통행속도", value: 17.1, unit: "km/h", ...speedReport,
+    note: "본문 11쪽, 서울 전체 버스 평균. 수도권 모든 시간대·비교 연도에 같은 값을 적용한다." },
+  busHeadway: accessAssumption("버스 배차간격", 10, "분", "노선별 배차를 특정할 수 없어 균등 간격 도착을 가정하고 평균 절반을 기다린다."),
+  busWaitRatio: accessAssumption("버스 대기 / 배차간격", 0.5, "배", "버스가 일정 간격으로 다니고 승객이 임의 시점에 도착한다고 가정한 평균이다."),
+  busStopWalk: accessAssumption("버스 정류장 보행거리", 150, "m", "양 끝 각각의 보행거리다. 보행분을 제외해 차량 이동거리가 남을 때만 버스를 비교한다."),
+  carSpeed: { label: "승용차 평균 통행속도", value: 22.5, unit: "km/h", ...speedReport,
+    note: "본문 7쪽, 서울 전체 승용차 평균(택시 GPS). 수도권 모든 시간대·비교 연도에 같은 값을 적용한다." },
+  carDeparture: accessAssumption("승용차 출차", 120, "초", "차량 접근과 출차 시간을 한 번 더한다."),
+  parkRideParking: accessAssumption("환승주차·역까지 보행", 600, "초", "후보 역에서 주차 후 게이트까지 이동하는 시간이다. 주차면이 있다고 가정한다."),
+  destinationParking: accessAssumption("목적지 주차·보행", 300, "초", "단독 주행의 주차 및 최종 목적지 보행 시간을 한 번 더한다."),
   entry: {
     label: "역 진입 (게이트→승강장)",
     value: 180,
