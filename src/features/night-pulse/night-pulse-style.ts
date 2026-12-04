@@ -1,8 +1,7 @@
 import type { LayerSpecification, Map as MapLibreMap } from "maplibre-gl";
 import { SUBWAY_STATION_LABEL_LAYER_ID } from "../subway/subway-layer-ids";
+import { nightBuildingColor } from "./night-building-color";
 
-// 창불은 장식이다. 실제 조명 데이터가 아니라 건물 높이 해시로 고른 합성 색이다.
-const height = ["number", ["get", "render_height"], 12];
 const paint = [
   ["background", "background-color", "#020406"],
   ["landuse", "fill-color", "#04080a"],
@@ -12,10 +11,7 @@ const paint = [
   ["road-major", "line-color", "#1b2629"],
   ["road-minor", "line-color", "#10171a"],
   ["rail", "line-color", "#2a3438"],
-  ["building", "fill-extrusion-color", ["case",
-    ["==", ["%", ["round", ["*", height, 7.3]], 7], 0],
-    ["interpolate", ["linear"], height, 0, "#1d1c18", 40, "#3a3123", 120, "#544430"],
-    ["interpolate", ["linear"], height, 0, "#0b1216", 30, "#142029", 90, "#20354a", 200, "#33557a"]]],
+  ["building", "fill-extrusion-color", nightBuildingColor],
   ["building", "fill-extrusion-opacity", 0.9],
   ["building", "fill-extrusion-vertical-gradient", true],
   [SUBWAY_STATION_LABEL_LAYER_ID, "text-color", "#9fb4ab"],

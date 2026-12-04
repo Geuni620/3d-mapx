@@ -1,4 +1,4 @@
-import type { ComparisonMode } from "./travel-access";
+import type { ComparisonMode } from "./travel-mode-display";
 
 export function TravelModeIcon({ mode }: { mode: ComparisonMode | "rail" | "transfer" }) {
   let shape;

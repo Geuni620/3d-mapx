@@ -8,9 +8,7 @@ import { endpointCoordinate, routeBounds, travelFitPadding, unionBounds } from "
 import { TravelTimeLayers } from "./travel-time-layers";
 import { buildTravelNetwork, TIME_BANDS, type TimeBand, type TravelNetwork } from "./travel-network";
 import { TravelTimePanel, type YearResult } from "./travel-time-panel";
-import type { TravelEndpoint } from "./travel-route";
-import type { ComparisonMode } from "./travel-access";
-import { compareAvailableModes } from "./travel-access-comparison";
+import { compareAccessModes, type TravelEndpoint } from "./travel-route";
 import { readTravelUrl, writeTravelUrl } from "./travel-url";
 import { TRAVEL_YEARS, type TravelYear } from "./travel-years";
 import "./travel-time.css";
@@ -22,8 +20,9 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
   const [initial] = useState(() => readTravelUrl(location.search));
   const [year, setYear] = useState<TravelYear>(initial.year ?? TRAVEL_YEARS[0]);
   const [band, setBand] = useState<TimeBand>(initial.band ?? TIME_BANDS[0]);
-  const [mode, setMode] = useState<ComparisonMode>(initial.mode);
+  const [selectedMode, setMode] = useState(initial.mode);
   const [od, setOd] = useState({ origin: initial.origin, destination: initial.destination });
+  const mode = selectedMode ?? (od.origin?.kind === "station" && od.destination?.kind === "station" ? "walk" : "auto");
   const [showReference, setShowReference] = useState(false);
 
   // 수단·연도를 전환할 때는 같은 출발·도착의 탐색 결과를 재사용한다.
@@ -33,7 +32,7 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
   );
   const comparisons = useMemo(() => networks.map(network => {
     const { origin, destination } = od;
-    return origin && destination ? compareAvailableModes(network, origin, destination) : [];
+    return origin && destination ? compareAccessModes(network, origin, destination) : [];
   }), [networks, od]);
   const results = useMemo<YearResult[]>(() => networks.map((network, i) => ({
     year: network.year, network, choices: comparisons[i],
@@ -42,8 +41,8 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
   const current = results.find(result => result.year === year)!;
 
   useEffect(() => {
-    history.replaceState(history.state, "", writeTravelUrl(location.href, { active: true, ...od, year, band, mode }));
-  }, [od, year, band, mode]);
+    history.replaceState(history.state, "", writeTravelUrl(location.href, { active: true, ...od, year, band, mode: selectedMode }));
+  }, [od, year, band, selectedMode]);
   useEffect(() => () => {
     history.replaceState(history.state, "", writeTravelUrl(location.href, {
       active: false, origin: null, destination: null, year: TRAVEL_YEARS[0], band: TIME_BANDS[0],
@@ -68,6 +67,7 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
       const endpoint: TravelEndpoint = picked
         ? { kind: "station", complex: picked }
         : { kind: "point", coordinate: [event.lngLat.lng, event.lngLat.lat] };
+      setMode(null);
       setOd(previous => previous.origin && !previous.destination
         ? { origin: previous.origin, destination: endpoint }
         : { origin: endpoint, destination: null });
@@ -125,12 +125,12 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
       origin={od.origin}
       destination={od.destination}
       picking={picking}
-      onPreset={(origin, destination) => setOd({
-        origin: { kind: "station", complex: origin },
-        destination: { kind: "station", complex: destination },
-      })}
+      onPreset={(origin, destination) => {
+        setMode(null);
+        setOd({ origin: { kind: "station", complex: origin }, destination: { kind: "station", complex: destination } });
+      }}
       onSwap={() => setOd(previous => ({ origin: previous.destination, destination: previous.origin }))}
-      onReset={() => setOd({ origin: null, destination: null })}
+      onReset={() => { setMode(null); setOd({ origin: null, destination: null }); }}
       onClose={onClose}
     />
   </>;

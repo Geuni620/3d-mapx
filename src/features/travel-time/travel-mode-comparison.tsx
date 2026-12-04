@@ -1,21 +1,22 @@
-import { COMPARISON_MODES, MODE_LABELS, type ComparisonMode, type ModeComparison } from "./travel-access";
+import type { AccessComparison } from "./travel-route";
+import { comparisonLabel, type ComparisonMode } from "./travel-mode-display";
 import { TravelModeIcon } from "./travel-mode-icon";
 import { minutesText } from "./travel-time-format";
 
-export function TravelModeComparison({ choices, mode, onMode }: {
-  choices: ModeComparison[];
+export function TravelModeComparison({ choices, mode, stationPair, onMode }: {
+  choices: AccessComparison[];
+  stationPair: boolean;
   mode: ComparisonMode;
   onMode: (mode: ComparisonMode) => void;
 }) {
   return <section className="travel-comparison" aria-label="수단별 총시간">
     <h3>수단별 총시간</h3>
     <div className="travel-mode-options">
-      {COMPARISON_MODES.map(id => {
-        const choice = choices.find(item => item.mode === id);
+      {choices.map(({ mode: id, route }) => {
         return <button key={id} type="button" data-mode={id} aria-pressed={mode === id}
-          disabled={!choice?.route} onClick={() => onMode(id)}>
-          <span><TravelModeIcon mode={id} />{MODE_LABELS[id]}</span>
-          <b>{choice?.route ? `${minutesText(choice.route.totalSeconds)}분` : choice ? "이용 불가" : "미연결"}</b>
+          disabled={!route} onClick={() => onMode(id)}>
+          <span><TravelModeIcon mode={stationPair && id === "walk" ? "rail" : id} />{comparisonLabel(id, stationPair)}</span>
+          <b>{route ? `${minutesText(route.totalSeconds)}분` : "이용 불가"}</b>
         </button>;
       })}
     </div>

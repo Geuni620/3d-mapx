@@ -14,7 +14,7 @@ vi.mock("three", async original => ({
   WebGLRenderer: class { constructor(options: unknown) { return rendererCreated(options); } },
 }));
 
-function setup({ pulse = false, playing = false } = {}) {
+function setup({ pulse = false, playing = false, sources }: {pulse?:boolean;playing?:boolean;sources?:Map<Scene,Matrix4>} = {}) {
   vi.useFakeTimers();
   const surface = Object.assign(new EventTarget(), { dataset: {}, style: {}, setAttribute: vi.fn(), remove: vi.fn() });
   const doc = Object.assign(new EventTarget(), { hidden: false, createElement: vi.fn(() => surface) });
@@ -41,7 +41,7 @@ function setup({ pulse = false, playing = false } = {}) {
     getBounds: () => ({ getSouth: () => 37.5, getNorth: () => 37.6, getWest: () => 127, getEast: () => 127.2 }),
   };
   const content = { update: vi.fn(() => true), dispose: vi.fn() };
-  const layer = createSubwayTrainCustomLayer({ pulse, clock, renderedTrains: new Set(), getLine2: () => null, createContent: () => content });
+  const layer = createSubwayTrainCustomLayer({ pulse, clock, sources, renderedTrains: new Set(), getLine2: () => null, createContent: () => content });
   const input = { nearZ: 7, farZ: 900, defaultProjectionData: { mainMatrix: new Matrix4().makeScale(2, 3, 4).toArray() } } as CustomRenderMethodInput;
   const add = () => layer.onAdd!(map as unknown as MapLibreMap, context);
   const draw = () => layer.render(context, input);
@@ -50,6 +50,19 @@ function setup({ pulse = false, playing = false } = {}) {
 }
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+
+it("녹화 시 차량은 같은 지리 좌표로 조명 장면에 등록하고 제거할 때 등록을 해제한다", () => {
+  const sources = new Map<Scene, Matrix4>();
+  const f = setup({sources});
+  rendererCreated.mockClear();
+  f.add(); f.draw();
+  const anchor = MercatorCoordinate.fromLngLat(f.map.getCenter());
+  expect([...sources.values()][0].elements).toEqual(new Matrix4().makeScale(1,-1,1).setPosition(anchor.x,anchor.y,anchor.z).elements);
+  expect(f.content.update).toHaveBeenCalledOnce();
+  expect(rendererCreated).not.toHaveBeenCalled();
+  f.remove();
+  expect(sources.size).toBe(0);
+});
 
 it("일반 편성은 MapLibre 캔버스·깊이·행렬에 그리며 공유 자원은 지도에 돌려준다", () => {
   const f = setup();

@@ -2,11 +2,12 @@ import { useEffect } from "react";
 import { Layer, Marker, Source, useMap } from "react-map-gl/maplibre";
 import type { MapTheme } from "../../app/seoul-daylight";
 import { BUILDING_LAYER_ID } from "../../app/map-style";
-import type { FutureLine } from "./travel-time-data";
+import type { Coordinate, FutureLine } from "./travel-time-data";
 import { endpointCoordinate } from "./travel-time-format";
 import type { TravelNetwork } from "./travel-network";
-import type { TravelEndpoint } from "./travel-route";
-import { ACCESS_COLORS, type AccessLeg, type DisplayRoute } from "./travel-access";
+import type { TravelEndpoint, TravelRoute } from "./travel-route";
+import type { AccessLeg } from "./travel-access";
+import { ACCESS_COLORS } from "./travel-mode-display";
 import { TravelModeIcon } from "./travel-mode-icon";
 import { describeOpening, isLineOpen, type TravelYear } from "./travel-years";
 
@@ -62,7 +63,17 @@ function stationFeatures(lines: FutureLine[], year: TravelYear, showReference: b
 }
 
 
-function routeFeatures(route: DisplayRoute | null, network: TravelNetwork, theme: MapTheme) {
+function accessLines(leg: AccessLeg) {
+  // 따릉이 path는 출발지·대여소·반납소·도착지 순이다.
+  if (leg.mode === "ddareungi" && leg.path.length === 4) {
+    const [from, rent, drop, to] = leg.path;
+    return [{ mode: "walk", path: [from, rent] }, { mode: "ddareungi", path: [rent, drop] },
+      { mode: "walk", path: [drop, to] }] as const;
+  }
+  return [{ mode: leg.mode, path: leg.path }];
+}
+
+function routeFeatures(route: TravelRoute | null, network: TravelNetwork, theme: MapTheme) {
   return {
     type: "FeatureCollection" as const,
     features: (route?.legs ?? []).flatMap(leg => {
@@ -71,13 +82,12 @@ function routeFeatures(route: DisplayRoute | null, network: TravelNetwork, theme
         properties: { kind: "ride", mode: "rail", color: network.services.get(leg.service)!.color },
         geometry: { type: "LineString" as const, coordinates: leg.path },
       }];
-      if (leg.kind === "walk" || leg.kind === "access") {
-        const mode = leg.kind === "walk" ? "walk" : leg.mode;
-        return [{
+      if (leg.kind === "access") {
+        return accessLines(leg).map(({ mode, path }) => ({
           type: "Feature" as const,
           properties: { kind: "access", mode, color: ACCESS_COLORS[mode][theme] },
-          geometry: { type: "LineString" as const, coordinates: leg.kind === "access" ? leg.path : [leg.from, leg.to] },
-        }];
+          geometry: { type: "LineString" as const, coordinates: [...path] },
+        }));
       }
       return [];
     }),
@@ -88,7 +98,7 @@ export function TravelTimeLayers({ lines, year, showReference, route, network, t
   lines: FutureLine[];
   year: TravelYear;
   showReference: boolean;
-  route: DisplayRoute | null;
+  route: TravelRoute | null;
   network: TravelNetwork;
   theme: MapTheme;
   origin: TravelEndpoint | null;
@@ -115,12 +125,10 @@ export function TravelTimeLayers({ lines, year, showReference, route, network, t
 
   const routeStops = new Set((route?.legs ?? []).flatMap(leg =>
     leg.kind === "ride" ? [leg.fromPlatform, leg.toPlatform] : []));
-  const facilities = new Map<string, NonNullable<AccessLeg["facilities"]>[number]>();
+  const docks = new Map<string, Coordinate>();
   for (const leg of route?.legs ?? []) {
-    if (leg.kind !== "access") continue;
-    for (const facility of leg.facilities ?? []) {
-      facilities.set(`${facility.kind}/${facility.coordinate.join(",")}`, facility);
-    }
+    if (leg.kind !== "access" || leg.mode !== "ddareungi" || leg.path.length !== 4) continue;
+    for (const dock of leg.path.slice(1, 3)) docks.set(dock.join(","), dock);
   }
 
   return <>
@@ -183,16 +191,14 @@ export function TravelTimeLayers({ lines, year, showReference, route, network, t
         layout={{ "line-join": "round" }}
         paint={{ "line-color": "#ffffff", "line-opacity": 0.75, "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1, 15, 2], "line-dasharray": FLOW_STEPS[0] }} />
     </Source>
-    {Array.from(facilities, ([key, facility]) => {
-      const mode = facility.kind === "bus-stop" ? "bus" : facility.kind === "bike-station" ? "ddareungi" : "car";
-      const label = { bus: "정류장", ddareungi: "대여소", car: "주차 지점" }[mode];
-      return <Marker key={key} longitude={facility.coordinate[0]} latitude={facility.coordinate[1]} anchor="center">
-        <span className="travel-facility" style={{ color: ACCESS_COLORS[mode][theme] }}
-          role="img" aria-label={`${label} · ${facility.name}`} title={`${label} · ${facility.name}`}>
-          <TravelModeIcon mode={mode} />
+    {Array.from(docks, ([key, coordinate]) => (
+      <Marker key={key} longitude={coordinate[0]} latitude={coordinate[1]} anchor="center">
+        <span className="travel-facility" style={{ color: ACCESS_COLORS.ddareungi[theme] }}
+          role="img" aria-label="따릉이 대여소" title="따릉이 대여소">
+          <TravelModeIcon mode="ddareungi" />
         </span>
-      </Marker>;
-    })}
+      </Marker>
+    ))}
     {originCoordinate && <Marker longitude={originCoordinate[0]} latitude={originCoordinate[1]} anchor="bottom" style={{ zIndex: 4 }}>
       <span className="travel-pin" data-role="origin" aria-hidden="true">출발</span>
     </Marker>}

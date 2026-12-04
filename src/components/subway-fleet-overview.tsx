@@ -2,7 +2,8 @@ import { useLine2Fleet } from "../features/subway/line-2-fleet-context";
 import type { RefObject } from "react";
 import type { CinemaTrainInput } from "../features/cinema/cinema-tour";
 import { useTrainClockStore } from "../features/night-pulse/train-clock";
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
+import { CinematicSources } from "../features/cinematic/model-sources";
 import { useMap } from "react-map-gl/maplibre";
 import { SUBWAY_LINE_COLORS, type SubwayLineNumber } from "../features/subway/subway-constants";
 import {
@@ -32,6 +33,7 @@ export default function SubwayFleetOverview({ selectedTrip, onSelectTrip, cinema
 }) {
   const getLine2Fleet = useLine2Fleet();
   const clock = useTrainClockStore();
+  const sources = useContext(CinematicSources);
   const now = clock.now;
   const { current: mapRef } = useMap();
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -52,7 +54,7 @@ export default function SubwayFleetOverview({ selectedTrip, onSelectTrip, cinema
       try {
         // 기본 건물 다음에 설치한다. 나중에 붙는 불투명 역사·지붕도 같은 깊이 버퍼를 쓴다.
         map.addLayer(createSubwayTrainCustomLayer({
-          clock, pulse, renderedTrains,
+          clock, pulse, renderedTrains, sources,
           getLine2: (frameTime) => {
             if (!lines.current.includes(2)) return null;
             return { trains: getLine2Fleet(frameTime), timestamp: frameTime };
@@ -72,7 +74,7 @@ export default function SubwayFleetOverview({ selectedTrip, onSelectTrip, cinema
       map.off("styledata", attach);
       if (map.getLayer(SUBWAY_TRAIN_LAYER_ID)) map.removeLayer(SUBWAY_TRAIN_LAYER_ID);
     };
-  }, [mapRef, clock, pulse, renderedTrains, getLine2Fleet]);
+  }, [mapRef, clock, pulse, renderedTrains, getLine2Fleet, sources]);
 
   useEffect(() => {
     const map = mapRef?.getMap();
