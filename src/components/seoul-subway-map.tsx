@@ -21,6 +21,7 @@ import { CinematicSources, type ModelSources } from "../features/cinematic/model
 import { nightBuildingColor } from "../features/night-pulse/night-building-color";
 
 const CinematicLayer = lazy(() => import("../features/cinematic/cinematic-layer"));
+const TunnelPreview = import.meta.env.DEV ? lazy(() => import("../features/subway/xray/tunnel-tube-preview")) : null;
 
 const Volumes=lazy(()=>import("../features/subway/station-map-volumes"));
 const Focus=lazy(()=>import("../features/atlas/station-map-focus"));
@@ -146,7 +147,8 @@ function MapThemeColors({ theme, lighting }: { theme: MapTheme; lighting?: Light
       restore?.();
     };
   }, [mapReference, theme, lighting]);
-  return null;
+  return TunnelPreview && new URLSearchParams(location.search).get("tunnels") === "1"
+    ? <Suspense fallback={null}><TunnelPreview theme={theme}/></Suspense> : null;
 }
 
 interface DeckRouteOverlayProps {
