@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import line2Timetable from "../subway/data/line-2-timetable.json";
+import alignments from "../atlas/data/rail-alignments.json";
+import ui from "./data/regional/ui.json";
 import { BASE_GRAPH, FUTURE_LINES } from "./travel-time-data";
 
 const stationIndex = (id: string) => BASE_GRAPH.stations.findIndex(station => station.id === id);
@@ -89,5 +91,36 @@ describe("장래 노선 데이터", () => {
     }
     const gtxb = FUTURE_LINES.lines.find(line => line.id === "GTXB")!;
     expect(gtxb.routing.enabled && gtxb.routing.excluded.map(item => item.reason)).toEqual(["좌표 미확보"]);
+  });
+
+  it("고덕(941)은 5호선 좌표를 사용해 940과 942 사이에 정차한다", () => {
+    const line = FUTURE_LINES.lines.find(line => line.id === "L9EXT")!;
+    const godeok = line.stations.find(station => station.id === "L9EXT:941")!;
+    expect(godeok.coordinate).toEqual(BASE_GRAPH.stations[stationIndex("5:고덕")].coordinate);
+    expect(godeok.transferTo).toEqual(["5:고덕"]);
+    expect(godeok.basis).toBeTruthy();
+    expect(godeok.sources?.some(source => source.org === "강동구" && source.tier === "1차")).toBe(true);
+    expect(line.routing.enabled && line.routing.order).toEqual([
+      "L9:중앙보훈병원", "L9EXT:939", "L9EXT:940", "L9EXT:941", "L9EXT:942",
+    ]);
+    expect(line.routing.enabled && line.routing.snapOffsets[godeok.id]).toBeLessThanOrEqual(1200);
+  });
+
+  it("옥정–포천은 OSM 선형, 우이신설 연장은 좌표를 확인한 두 기존 역만 표시한다", () => {
+    const pocheon = FUTURE_LINES.lines.find(line => line.id === "okjeong-pocheon")!;
+    expect(pocheon.routing).toMatchObject({ enabled: false, reason: "정거장 좌표 미확보" });
+    expect(pocheon.geometry).toEqual(alignments["okjeong-pocheon"].map(way => way.path));
+    expect(pocheon.stations).toEqual([]);
+    const banghak = FUTURE_LINES.lines.find(line => line.id === "ui-banghak")!;
+    expect(banghak.routing.enabled).toBe(false);
+    expect(banghak.geometry).toEqual([]);
+    expect(banghak.stations.map(s => [s.name, s.coordinate])).toEqual([
+      ["솔밭공원", ui.stations.find(s => s.id === "UI:솔밭공원")!.coordinate],
+      ["방학", BASE_GRAPH.stations[stationIndex("1:방학")].coordinate],
+    ]);
+    for (const station of banghak.stations) expect(station.sources?.[0].tier).toBe("1차");
+    const changneung = FUTURE_LINES.pending.displayOnlyStations.find(s => s.id === "gtxa-changneung")!;
+    expect(changneung.opening).toMatchObject({ year: 2030, confidence: "B" });
+    expect(changneung.sources.map(s => s.org)).toEqual(["LH", "국토교통부"]);
   });
 });

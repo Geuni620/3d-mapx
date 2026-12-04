@@ -47,8 +47,8 @@ export interface RailProject {
 const catalog: FutureLineData = JSON.parse(futureRaw);
 const newRails: RailProject[] = [
   { id:"gtxa-changneung", name:"GTX-A 창릉역 신설", stage:"공사 중",
-    note:"고양창릉 공공주택지구에 신설하는 GTX-A 정거장이다. 고양은평선과의 환승을 계획하고 있다.",
-    schedule:"2030년 개통 목표", geometryNote:"OSM 공사 정거장 위치 · 고양창릉 사업지구 경계",
+    note:"고양창릉 공공주택지구에 신설하는 GTX-A 정거장이다. 고양은평선과의 환승을 계획하고 있다. 실시계획 12차 변경 고시의 창릉역 반영 여부는 확인 불가.",
+    schedule:"2030년 개통 예정(LH 2026-09-30) · 경로 계산 미반영", geometryNote:"OSM 공사 정거장 위치 · 고양창릉 사업지구 경계",
     paths:[], points:[{name:"창릉(가칭)",coordinate:[126.8783923,37.6225834]}],
     sources:[{org:"국토교통부 · 실시계획 변경",url:"https://www.eum.go.kr/web/gs/gv/gvGosiDet.jsp?seq=642889"},
       {org:"LH · 환승·개통 목표",url:"https://www.xn--3-3u6ey6lv7rsa.kr/kor/CMS/Board/Board.do?board_seq=516&mCode=MN024&mgr_seq=12&mode=view"},
@@ -63,7 +63,7 @@ const newRails: RailProject[] = [
       {org:"LH · 공공주택지구",url:"https://www.lh.or.kr/boardDownload.es?bid=0034&list_no=725720&seq=3"}]},
   { id: "okjeong-pocheon", name: "옥정–포천 광역철도", stage: "공사 중",
     note: "양주 고읍지구에서 옥정을 거쳐 포천 군내면까지 16.9km, 신설 정거장 4곳.",
-    schedule: "2030년 하반기 공사 완료 목표", geometryNote: "OSM에 등록된 공사 선형",
+    schedule: "공식 목표는 2030년 하반기 공사 완료. 2031년 조정 보도는 공식 확인 불가.", geometryNote: "OSM에 등록된 공사 선형",
     paths: alignments["okjeong-pocheon"].map(w => w.path), points: [],
     sources: [{ org: "경기도 · 사업계획 승인", url: "https://gnews.gg.go.kr/briefing/brief_gongbo_view.do?BS_CODE=s017&number=66542" },
       { org: "경기도의회 · 공사 현황", url: "https://kms.ggc.go.kr/cms/mntsViewer.do?mntsId=15636" }] },
@@ -75,15 +75,15 @@ const newRails: RailProject[] = [
       { org: "화성특례시 · 사업구간", url: "https://www.hscity.go.kr/www/partInfo/trnsport/railPrjtInfo/dongtantramInfo.jsp" }] },
   { id: "ui-banghak", name: "우이신설 연장선", stage: "우선시공분 착공",
     note: "솔밭공원역과 방학역을 잇는 경전철 연장 사업. 신설 정거장 3곳에 방학역 환승이 포함된다.",
-    schedule: "2032년 개통 목표", geometryNote: "기존역 위치 두 곳 표시 · 선형 미확보",
+    schedule: "2032년 준공 목표", geometryNote: "기존역 위치 두 곳 표시 · 선형 미확보",
     paths: [], points: [{ name: "솔밭공원", coordinate: [127.013214, 37.655952] }, { name: "방학", coordinate: [127.044214, 37.6684386] }],
-    sources: [{ org: "서울특별시 · 사업구간", url: "https://news.seoul.go.kr/citybuild/archives/528900" },
-      { org: "서울특별시 · 개통 목표", url: "https://www.seoul.go.kr/news/news_report.do?nttNo=461622" }] },
+    sources: [{ org: "서울특별시 · 사업구간과 준공 목표", url: "https://news.seoul.go.kr/citybuild/archives/528900" }] },
   { id: "gimpo-geomdan", name: "5호선 김포·검단 연장", stage: "예타 통과 · 기본계획 수립 절차",
     note: "방화역에서 인천검단을 거쳐 김포한강2를 잇는 25.8km 사업. 신설 역 위치와 경로는 기본계획에서 결정한다.",
-    schedule: "2026년 3월 예비타당성조사 통과", geometryNote: "기존 방화역과 관련 지구 경계 표시 · 신설 역 위치 미확정",
+    schedule: "2033년 잠정(국토부 2026-10-30 설명자료) · 착공 여부 확인 불가", geometryNote: "기존 방화역과 관련 지구 경계 표시 · 신설 역 위치 미확정",
     paths: [], points: [{ name: "방화", coordinate: [126.8126915, 37.5773986] }],
-    sources: [{ org: "경기도 · 사업구간", url: "https://gnews.gg.go.kr/briefing/brief_gongbo_view.do?BS_CODE=s017&number=69592" },
+    sources: [{ org: "국토교통부 · 설명자료 첨부 표", url: "https://www.korea.kr/news/policyNewsView.do?newsId=148974690" },
+      { org: "경기도 · 사업구간", url: "https://gnews.gg.go.kr/briefing/brief_gongbo_view.do?BS_CODE=s017&number=69592" },
       { org: "김포시 · 추진 현황", url: "https://gimpo.go.kr/portal/contents.do?key=11402" }] },
   { id: "western-express", name: "서부권 광역급행철도", stage: "예타 통과",
     note: "김포 장기에서 부천종합운동장까지 신설하는 구간과 GTX-B 공용 구간이 계획돼 있다.",
@@ -105,7 +105,8 @@ export const relatedDistricts: Record<string, string[] | undefined> = {
   "gimpo-geomdan": ["28260MX2007002", "41570LH2024001"],
   GHN: ["41360MX2019001"],
 };
-export const railProjects: RailProject[] = [...newRails, ...catalog.lines.map(line => ({
+const atlasIds = new Set(newRails.map(project => project.id));
+export const railProjects: RailProject[] = [...newRails, ...catalog.lines.filter(line => !atlasIds.has(line.id)).map(line => ({
   id: line.id, name: line.name, stage: line.stage, note: line.statusNote,
   schedule: [line.opening.year ? `${line.opening.year}년` : line.opening.reportedYear ? `보도 기준 ${line.opening.reportedYear}년` : "", line.opening.kind].filter(Boolean).join(" · "),
   geometryNote: line.geometryNote ?? "", paths: line.geometry,

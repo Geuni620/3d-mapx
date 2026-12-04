@@ -2,8 +2,11 @@
 
 python3 scripts/generate-future-lines.py PLANS_JSON
 
-- 반영 기준: plans.json status가 "착공"인 사업만 included=true (사업시행인가에 준하는 승인·고시 이후 단계).
-- 선형은 plans.json의 OSM 매핑/개략선을 그대로 옮긴다. 공식 기계판독 선형이 아니다.
+원본 조사 파일은 저장소 밖에 보관한다. 해당 원본에 대한 공식 자료 보정은
+scripts/data/future-lines-review.json에서 읽고 두 입력의 해시를 별도로 기록한다.
+
+- 반영 기준: 원본과 공식 자료 보정에서 "착공"으로 분류한 사업만 included=true.
+- 선형은 plans.json의 OSM 매핑/개략선과 atlas의 옥정–포천 OSM 선형을 사용한다.
 - 경로 계산용 역 순서와 역간 거리는 아래 CHAINS에 적은 선형 조각 순서대로 이은 한 줄 위에 역을 투영해 구한다.
   조각 사이 빈틈과 approx 조각은 직선 개략으로 보고 approxMeters에 따로 기록한다.
 - 좌표가 없거나 선형에서 1.2km 넘게 떨어진 역은 경로 계산에서 빼고 사유를 남긴다. 위치를 지어내지 않는다.
@@ -18,6 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 GRAPH = ROOT / "src/features/travel-time/data/subway-travel-graph.json"
 REGIONAL_DIR = ROOT / "src/features/travel-time/data/regional"
 OUTPUT = ROOT / "src/features/travel-time/data/future-lines.json"
+REVIEW = ROOT / "scripts/data/future-lines-review.json"
+ALIGNMENTS = ROOT / "src/features/atlas/data/rail-alignments.json"
 SNAP_LIMIT_METERS = 1200
 
 # 경로 계산에 쓰는 선형 조각 순서. (조각 번호, 뒤집기). 여기 없는 노선은 지도 표시만 한다.
@@ -51,6 +56,11 @@ THROUGH_SERVICE = {
 
 # plans.json 정차역 목록에 없지만 근거가 있는 정차역. 기존 역 좌표를 쓰고 그 역과 환승으로 잇는다.
 EXTRA_STOPS = {
+    "L9EXT": [
+        {"id": "L9EXT:941", "name": "고덕(941)", "at": "5:고덕",
+         "basis": "강동구 9호선 4단계 사업 자료의 고덕 정거장(5호선 환승)",
+         "url": "https://gangdong.go.kr/web/mayor/bbs/hotissue/58023"},
+    ],
     "WOLPAN": [
         {"name": "월곶", "at": "SB:월곶", "basis": "노선명의 기점(월곶∼판교 복선전철)"},
         {"name": "판교", "at": "SBD:판교", "basis": "노선명의 종점(월곶∼판교 복선전철)"},
@@ -218,8 +228,61 @@ def apply_goyang_evidence(lines, by_id, snapshot_date):
     line["sources"]=reviewed+[s for s in line["sources"] if s["url"] not in (lh,city)]
 
 
+def apply_official_review(lines, pending, by_id, review):
+    by_line = {line["id"]: line for line in lines}
+    for cid, fields in review["lines"].items():
+        line = by_line[cid]
+        reviewed_sources = fields["sources"]
+        reviewed_urls = {s["url"] for s in reviewed_sources}
+        # 9호선의 2023년 일정과 월판선의 종전 실명제 링크는 이번 공식 자료로 교체한다.
+        retained = [s for s in line["sources"] if s["url"] not in reviewed_urls
+                    and (cid not in {"L9EXT", "WOLPAN"} or s["tier"] != "1차")]
+        changes = fields.copy()
+        if "additionalConflicts" in changes:
+            changes["conflicts"] = line["conflicts"] + changes.pop("additionalConflicts")
+        line.update(changes, sources=reviewed_sources + retained)
+
+    for cid, note in review["delayRiskNotes"].items():
+        by_line[cid]["delayRisk"] = {"label": "2029 말 목표 · 지연 위험", "note": note}
+
+    alignments = json.loads(ALIGNMENTS.read_text())
+    for new_line in review["newLines"]:
+        cid = new_line["id"]
+        stations = []
+        if cid == "ui-banghak":
+            for station_id in ("UI:솔밭공원", "1:방학"):
+                station = by_id[station_id]
+                stations.append({
+                    "id": f"{cid}:{station['name']}", "name": station["name"], "kind": "기존역 위치",
+                    "coordinate": station["coordinate"], "coordSource": f"기준망 {station_id}",
+                    "transferTo": [], "sources": new_line["sources"],
+                })
+        lines.append({
+            **new_line, "included": new_line["stage"] == "착공", "milestones": [], "hiddenParts": [],
+            "geometry": [way["path"] for way in alignments[cid]] if cid == "okjeong-pocheon" else [],
+            "stations": stations,
+        })
+
+    confirmed = {by_line[cid]["name"] for cid in ("INDONG", "GTXC", "DAEJANG")}
+    confirmed.add("창릉")
+    pending["noOfficialYear"] = [name for name in pending["noOfficialYear"] if name not in confirmed]
+    pending["noOfficialYear"].append("옥정–포천 광역철도")
+    pending["noCoordinates"].extend(["옥정–포천 정거장 4곳", "우이신설 연장 중간역 2곳"])
+    pending["unassignedStations"].remove("창릉")
+    pending["displayOnlyStations"] = review["displayOnlyStations"]
+    pending["excluded"] = [entry for entry in pending["excluded"] if entry["name"] != "옥정–포천선"]
+    gtx = next(entry for entry in pending["excluded"] if "5호선 김포검단" in entry["name"])
+    gtx["name"] = "GTX-D·E·F 등"
+    pending["excluded"].append(review["gimpoExclusion"])
+
+
 def generate(plans_path):
     plans_bytes = plans_path.read_bytes()
+    review_bytes = REVIEW.read_bytes()
+    review = json.loads(review_bytes)
+    plans_sha = hashlib.sha256(plans_bytes).hexdigest()
+    if plans_sha != review["plansSha256"]:
+        raise ValueError("공식 자료 보정의 기준 plans.json과 SHA-256이 다릅니다.")
     plans = json.loads(plans_bytes)
     graph = json.loads(GRAPH.read_text())
     # 기준망 승강장: 1~8호선 + 수도권 광역·도시철도
@@ -263,15 +326,19 @@ def generate(plans_path):
         for extra in EXTRA_STOPS.get(cid, []):
             at = by_id[extra["at"]]
             stop = {"name": extra["name"], "kind": "환승정차", "coordinates": at["coordinate"]}
-            stations.append({
-                "id": f"{cid}:{extra['name']}",
+            station = {
+                "id": extra.get("id", f"{cid}:{extra['name']}"),
                 "name": extra["name"],
                 "kind": "환승정차",
                 "coordinate": at["coordinate"],
                 "coordSource": f"기존 역 좌표({extra['at']}) — {extra['basis']}",
                 "sourceUrl": extra.get("url"),
                 "transferTo": base_transfers(stop),
-            })
+            }
+            if cid in review["lines"] and extra.get("url"):
+                station["basis"] = extra["basis"]
+                station["sources"] = [next(s for s in review["lines"][cid]["sources"] if s["url"] == extra["url"])]
+            stations.append(station)
 
         routing = {"enabled": False, "reason": NOT_ROUTED.get(cid, "반영 기준 미충족(지도 참고 표시만)")}
         if stage == "착공" and cid in CHAINS:
@@ -311,6 +378,8 @@ def generate(plans_path):
             }
             if through:
                 routing["through"] = through
+            if cid == "L9EXT":
+                stations.sort(key=lambda station: station["id"])
 
         opening = {
             "year": corridor.get("targetYear"),
@@ -342,10 +411,14 @@ def generate(plans_path):
         })
 
     apply_goyang_evidence(lines,by_id,plans["meta"]["generated"])
+    apply_official_review(lines, plans["pending"], by_id, review)
     result = {
-        "source": "plans.json (17개 코리도·98역 조사 자료)",
-        "sourceGenerated": plans["meta"]["generated"],
-        "sourceSha256": hashlib.sha256(plans_bytes).hexdigest(),
+        "source": "plans.json (원본 장래선 조사 자료)",
+        "sourceSha256": plans_sha,
+        "plansGenerated": plans["meta"]["generated"],
+        "reviewSource": str(REVIEW.relative_to(ROOT)),
+        "reviewSha256": hashlib.sha256(review_bytes).hexdigest(),
+        "sourceGenerated": review["reviewed"],
         "osmAttribution": plans["meta"]["osmAttribution"],
         "confidence": plans["meta"]["confidence"],
         "rules": plans["meta"]["rules"] + [

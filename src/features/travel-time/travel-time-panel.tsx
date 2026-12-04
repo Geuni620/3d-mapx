@@ -211,6 +211,20 @@ function LegList({ route, network }: { route: TravelRoute; network: TravelNetwor
   );
 }
 
+function DelayRiskBadge({ risk }: { risk: FutureLine["delayRisk"] }) {
+  return risk && <span className="travel-badge travel-delay-risk" title={risk.note}>{risk.label}</span>;
+}
+
+function EvidenceLinks({ sources }: { sources: FutureLine["sources"] }) {
+  return <p className="travel-basis-sources">
+    {sources.map(source => (
+      <a key={source.url + source.title} href={source.url} title={source.title} target="_blank" rel="noreferrer">
+        {source.org} {source.date}<small>{source.tier}</small>
+      </a>
+    ))}
+  </p>;
+}
+
 function FutureLineBasis({ line, open }: { line: FutureLine; open: boolean }) {
   const opening = describeOpening(line);
   return (
@@ -219,24 +233,21 @@ function FutureLineBasis({ line, open }: { line: FutureLine; open: boolean }) {
         <span className="travel-line-dot" aria-hidden="true" />
         <span>{line.name}</span>
         <StatusBadge status={opening.badge} />
+        <DelayRiskBadge risk={line.delayRisk} />
       </div>
       <p>
         {line.stage} · {line.approval.kind}{line.approval.notice ? ` ${line.approval.notice}` : ""}{line.approval.date ? ` (${line.approval.date})` : ""}
         {line.approval.note ? ` — ${line.approval.note}` : ""}
       </p>
       <p>{opening.label} · {line.opening.kind}{open ? "" : " · 이 연도 미반영"}</p>
+      {line.statusNote && <p>{line.statusNote}</p>}
+      {line.delayRisk && <p>{line.delayRisk.note}</p>}
       {!line.routing.enabled && <p>경로 계산 제외: {line.routing.reason}</p>}
       {line.routing.enabled && line.routing.excluded.length > 0 && (
         <p>계산 제외 역: {line.routing.excluded.map(item => `${item.station.split(":").at(-1)}(${item.reason})`).join(", ")}</p>
       )}
-      {line.conflicts.length > 0 && <p className="travel-basis-conflict">자료 충돌: {line.conflicts.join(" / ")}</p>}
-      <p className="travel-basis-sources">
-        {line.sources.map(source => (
-          <a key={source.url + source.title} href={source.url} target="_blank" rel="noreferrer">
-            {source.org} {source.date}<small>{source.tier}</small>
-          </a>
-        ))}
-      </p>
+      {line.conflicts.length > 0 && <p className="travel-basis-conflict">일정·자료 메모 · {line.conflicts.join(" / ")}</p>}
+      <EvidenceLinks sources={line.sources} />
     </li>
   );
 }
@@ -434,6 +445,7 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
             data-used={usedFuture.includes(line.id) ? "" : undefined}
             title={line.routing.enabled ? describeOpening(line).label : `지도 표시만 — ${line.routing.reason}`}>
             {line.shortName} · {describeOpening(line).label}{line.routing.enabled ? "" : " (표시만)"}
+            <DelayRiskBadge risk={line.delayRisk} />
           </li>
         ))}
       </ul>
@@ -474,7 +486,14 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
       <p>
         실시계획(철도)·사업계획(도시철도) 승인·고시 이후 단계인 <b>착공</b> 사업만 반영합니다. 2030은 개통 목표·보도 연도가
         2030 이하인 노선, 2040은 반영 대상 전부입니다. 기본계획·예타 단계는 계산하지 않고 "조건부 시나리오(참고)"로만 지도에 표시합니다.
+        {" "}2029년 말 목표 노선은 개통이 지연되면 2030년 반영 대상에서 빠질 수 있습니다.
       </p>
+      {FUTURE_LINES.pending.displayOnlyStations.map(station => (
+        <div key={station.id}>
+          <p><b>{station.name}</b> {station.opening.year}년 {station.opening.kind} · 경로 계산 미반영. {station.note}</p>
+          <EvidenceLinks sources={station.sources} />
+        </div>
+      ))}
       <ul className="travel-basis-list">
         {FUTURE_LINES.lines.filter(line => line.included).map(line => (
           <FutureLineBasis key={line.id} line={line} open={isLineOpen(line, year)} />
@@ -485,7 +504,7 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
       <h4>자료</h4>
       <p>
         <a href={BASE_GRAPH.source} target="_blank" rel="noreferrer">서울교통공사 운행시각표 {BASE_GRAPH.edition}</a> ·
-        {" "}노선·역 좌표 © OpenStreetMap contributors (ODbL) · 장래 노선 조사 자료 {FUTURE_LINES.sourceGenerated} (선형은 OSM 매핑·개략, 공식 선형 아님)
+        {" "}노선·역 좌표 © OpenStreetMap contributors (ODbL) · 장래 노선 공식 출처 검토 {FUTURE_LINES.sourceGenerated} (선형은 OSM 매핑·개략, 공식 선형 아님)
       </p>
     </details>
   </>;
