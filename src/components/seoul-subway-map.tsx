@@ -20,6 +20,8 @@ import { lightingProfiles, mapAtmosphere, type LightingTime } from "../features/
 import { CinematicSources, type ModelSources } from "../features/cinematic/model-sources";
 import { nightBuildingColor } from "../features/night-pulse/night-building-color";
 
+import type { InspectionRequest } from "../features/subway/xray/xray-state";
+
 const CinematicLayer = lazy(() => import("../features/cinematic/cinematic-layer"));
 
 const Volumes=lazy(()=>import("../features/subway/station-map-volumes"));
@@ -36,7 +38,8 @@ const visibility={isRouteLayerVisible:true,isStationCircleLayerVisible:true,isTr
 const blank:LayersList=[];
 type FacilityModule=typeof import("../features/subway/station-facilities");
 
-export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,menuOpen,closeTravel,theme,lighting}:{
+export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,menuOpen,closeTravel,theme,lighting,inspection,inspect}:{
+  inspection: {request: InspectionRequest | "url" | null; key: number}; inspect: (request: InspectionRequest | null) => void;
   mapRef:RefObject<MapRef|null>;entry:ReturnType<typeof mapEntry>;select:(s:AtlasSelection|null,boarding?:boolean)=>void;
   changeReference:(key:string,close:boolean)=>void;travel:boolean;menuOpen:boolean;closeTravel:()=>void;theme:MapTheme;lighting?:LightingTime;
 }) {
@@ -67,7 +70,7 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,menuO
   },[entry,mapRef,selection,travel]);
   return <MapView ref={mapRef} initialViewState={{...INITIAL_VIEW_STATE,zoom:9,pitch:0}} mapStyle={initialStyle}
     transformRequest={transformJayangTile} centerClampedToGround={false} maxPitch={75} maxZoom={24} style={{width:"100%",height:"100%"}}
-    onLoad={e=>{if(!selection && !travel)e.target.fitBounds(capitalBounds,{duration:0,padding:38});}}
+    onLoad={e=>{if(!selection && !travel && !inspection.request)e.target.fitBounds(capitalBounds,{duration:0,padding:38});}}
     onZoom={e=>{
       const z=e.viewState.zoom;
       const band=(v:number)=>[10.75,12.4,13,14.3,14.5,15.9,16.65,17].filter(t=>v>=t).length;
@@ -76,7 +79,7 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,menuO
     onZoomEnd={e=>setZoom(e.viewState.zoom)}
     onClick={e=>{
       // 소요시간 모드의 지도 클릭은 출발·도착 지정에 쓴다.
-      if(travel) return;
+      if(travel || e.defaultPrevented) return;
       const map=e.target;
       const ids=["station-map-exit-labels","focused-line-selected-station","focused-line-stop-label","focused-line-stop",REGIONAL_LABEL,SUBWAY_STATION_LABEL_LAYER_ID,REGIONAL_STOP,"station-map-solids","atlas-rail-selected-stop","atlas-rail-stop","atlas-rail-path","atlas-district-selected-label","atlas-district-label","atlas-district-fill"].filter(id=>map.getLayer(id));
       if(!ids.length) return;
@@ -87,7 +90,9 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,menuO
         const key=hit.properties.station ?? hit.properties.id;
         if(!key) continue;
         const kind=id.startsWith("atlas-rail")?"rail":id.startsWith("atlas-district")?"district":"station";
-        select({kind,id:String(key)},id==="station-map-solids");return;
+        // 같은 지점의 열차 선택이 먼저 이벤트를 소비할 수 있게 한다.
+        queueMicrotask(() => { if (!e.defaultPrevented) select({kind,id:String(key)},id==="station-map-solids"); });
+        return;
       }
     }}>
     <CinematicSources.Provider value={sources}>
@@ -98,11 +103,13 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,menuO
     {selectedLine && !closeup && <Suspense fallback={null}><FocusedLineStops line={selectedLine} stationId={selectedStation} theme={theme}/></Suspense>}
     <DeckRouteOverlay layers={decks}/>
     {zoom>=14.3 && <Suspense fallback={null}><Volumes theme={theme} selected={selectedStation} reference={reference} closeup={closeup} onFacilities={setNearby} onPhase={setPhase}/></Suspense>}
-    {zoom>=13 && !travel && reference!=="boarding" && trainLines.length>0 && <Suspense fallback={null}><MapTrains zoom={zoom} lines={trainLines}/></Suspense>}
+    {!travel && reference!=="boarding" && (inspection.request || zoom>=13 && trainLines.length>0) && <Suspense fallback={null}>
+      <MapTrains zoom={zoom} lines={trainLines} inspection={inspection} inspect={inspect} stationId={selectedStation} theme={theme}/>
+    </Suspense>}
     {selection && <Suspense fallback={null}><Focus selection={selection} reference={reference} closeup={closeup} phase={phase} restore={entry.camera}
-      change={changeReference} onClose={()=>select(null)}/></Suspense>}
+      change={changeReference} inspect={inspect} onClose={()=>select(null)}/></Suspense>}
     {travel && <Suspense fallback={null}><TravelRoute theme={theme} settingsOpen={menuOpen} onClose={closeTravel}/></Suspense>}
-    {!selection && !travel && zoom>=14.3 && <small className="station-map-key">역사 입체 · 지하층은 지표에 펼친 단면</small>}
+    {!selection && !travel && !inspection.request && zoom>=14.3 && <small className="station-map-key">역사 입체 · 지하층은 지표에 펼친 단면</small>}
     {lighting && sources && zoom >= 15.9 && <Suspense fallback={null}><CinematicLayer time={lighting} sources={sources}/></Suspense>}
     </CinematicSources.Provider>
   </MapView>;
