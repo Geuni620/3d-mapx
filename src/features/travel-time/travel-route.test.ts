@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { BASE_GRAPH, FUTURE_LINES, type BaseGraph } from "./travel-time-data";
 import { REGIONAL_LINES, REGIONAL_TIMINGS } from "./travel-regional";
 import { buildTravelNetwork, TIME_BANDS } from "./travel-network";
-import { BREAKDOWN_KEYS, findTravelRoute, waitSeconds, type TravelEndpoint } from "./travel-route";
+import { BREAKDOWN_KEYS, compareAccessModes, findTravelRoute, nearbyComplexes, waitSeconds, type TravelEndpoint } from "./travel-route";
 import { TRAVEL_PARAMETERS } from "./travel-time-parameters";
 import { TRAVEL_PRESETS } from "./travel-time-format";
 import { TRAVEL_YEARS } from "./travel-years";
@@ -90,19 +90,108 @@ describe("다익스트라 경로 탐색", () => {
     expect(broken.breakdown.transferWait).toBe(waitSeconds(300));
   });
 
-  it("보행 접근 반경 밖 지점은 경로를 만들지 않는다", () => {
+  it("도보만 허용하면 1.5km 반경을 지키고 기본 모드는 먼 지점에도 경로를 제공한다", () => {
     const network = buildTravelNetwork(toyGraph(), [], 2026, band);
     const far: TravelEndpoint = { kind: "point", coordinate: [127.2, 37.5] };
-    expect(findTravelRoute(network, far, station("라"))).toBeNull();
+    expect(findTravelRoute(network, far, station("라"), { modes: ["walk"] })).toBeNull();
+    expect(findTravelRoute(network, far, station("라"))).not.toBeNull();
     const near: TravelEndpoint = { kind: "point", coordinate: [127.0, 37.505] };
-    const route = findTravelRoute(network, near, station("라"))!;
+    const route = findTravelRoute(network, near, station("라"), { modes: ["walk"] })!;
     expect(route.breakdown.walkAccess).toBeGreaterThan(0);
-    expect(route.legs[0].kind).toBe("walk");
+    expect(route.legs[0]).toMatchObject({ kind: "access", mode: "walk", estimated: true });
   });
 });
 
 describe("실데이터 연도별 경로", () => {
   const networks = TRAVEL_YEARS.map(year => buildTravelNetwork(BASE_GRAPH, FUTURE_LINES.lines, year, band, REGIONAL_LINES, REGIONAL_TIMINGS));
+  const paju: TravelEndpoint = { kind: "point", coordinate: [126.70, 37.75] };
+  const nearSeoul: TravelEndpoint = { kind: "point", coordinate: [126.9727, 37.557] };
+
+  it.each(networks.map(network => [network.year, network] as const))("%i년 외곽 출발점에서 자전거·버스·환승주차와 단독 주행을 비교한다", (_year, network) => {
+    expect(nearbyComplexes(network, paju.coordinate)).toHaveLength(0);
+    const rows = compareAccessModes(network, paju, nearSeoul);
+    expect(rows.map(row => row.mode)).toEqual(["auto", "walk", "bike", "ddareungi", "bus", "car", "car-only"]);
+    const byMode = new Map(rows.map(row => [row.mode, row.route]));
+    expect(byMode.get("walk")).toBeNull();
+    expect(byMode.get("ddareungi")).toBeNull();
+    for (const mode of ["bike", "bus", "car"] as const) {
+      const route = byMode.get(mode)!;
+      expect(route.legs).toEqual([
+        expect.objectContaining({ kind: "access", role: "access", mode, from: paju.coordinate }),
+        expect.objectContaining({ kind: "ride", service: "GTXA" }),
+        expect.objectContaining({ kind: "access", role: "egress", mode: "walk", to: nearSeoul.coordinate }),
+      ]);
+      expect(route.totalSeconds).toBeCloseTo(Object.values(route.breakdown).reduce((a, b) => a + b, 0));
+    }
+    const direct = byMode.get("car-only")!;
+    expect(direct.legs).toEqual([expect.objectContaining({ kind: "access", mode: "car", role: "direct", path: [paju.coordinate, nearSeoul.coordinate] })]);
+    expect(direct.totalSeconds).toBe(direct.legs[0].seconds);
+    expect(byMode.get("auto")).toEqual(findTravelRoute(network, paju, nearSeoul));
+    expect(byMode.get("auto")!.totalSeconds).toBeLessThan(direct.totalSeconds);
+    expect(byMode.get("auto")!.totalSeconds).toBe(byMode.get("car")!.totalSeconds);
+  });
+
+  it("파주→서울역 공유 화면의 세 연도 비교는 같은 도로 모델과 정수 분을 사용한다", () => {
+    const origin: TravelEndpoint = { kind: "point", coordinate: [126.69, 37.75] };
+    for (const network of networks) {
+      const rows = compareAccessModes(network, origin, nearSeoul);
+      expect(Object.fromEntries(rows.map(({ mode, route }) => [mode, route && Math.round(route.totalSeconds / 60)])))
+        .toEqual({ auto: 60, walk: null, bike: null, ddareungi: null, bus: 64, car: 60, "car-only": 69 });
+    }
+  });
+
+  it("도착지가 외곽이면 하차 후 버스를 쓰고, 하차역에서 승용차를 새로 꺼내지 않는다", () => {
+    const far: TravelEndpoint = { kind: "point", coordinate: [126.68, 37.75] };
+    const rows = compareAccessModes(networks[0], nearSeoul, far);
+    expect(rows.find(row => row.mode === "bus")!.route!.legs.at(-1)).toMatchObject({
+      kind: "access", role: "egress", mode: "bus", to: far.coordinate,
+    });
+    expect(rows.flatMap(row => row.route?.legs ?? [])).not.toContainEqual(expect.objectContaining({ role: "egress", mode: "car" }));
+  });
+
+  it("서로 다른 연도망의 연결을 써서 같은 지점 간 버스 연계 경로도 달라진다", () => {
+    const east: TravelEndpoint = { kind: "point", coordinate: [127.30, 37.64] };
+    const totals = networks.map(network => compareAccessModes(network, east, nearSeoul).find(row => row.mode === "bus")!.route!);
+    expect(totals[0].legs).toContainEqual(expect.objectContaining({ service: "GC" }));
+    expect(totals[1].totalSeconds).toBeCloseTo(totals[0].totalSeconds);
+    expect(totals[2].legs).toContainEqual(expect.objectContaining({ service: "GTXB" }));
+    expect(totals[2].totalSeconds).toBeLessThan(totals[0].totalSeconds);
+  });
+
+  it("양 끝이 멀면 출발역에 주차하고 다른 수단으로 목적지까지 이어간다", () => {
+    const far: TravelEndpoint = { kind: "point", coordinate: [127.22, 37.38] };
+    const rows = compareAccessModes(networks[0], paju, far);
+    const route = rows.find(row => row.mode === "car")!.route!;
+    expect(route.legs[0]).toMatchObject({ kind: "access", mode: "car", role: "access" });
+    expect(route.legs.some(leg => leg.kind === "ride")).toBe(true);
+    expect(route.legs.at(-1)).toMatchObject({ kind: "access", role: "egress", to: far.coordinate });
+    expect(route.legs.at(-1)).not.toMatchObject({ mode: "car" });
+    expect(rows[0].route!.totalSeconds).toBeLessThanOrEqual(route.totalSeconds);
+  });
+
+  it("두 끝에 후보 역이 없어도 단독 주행이 최단이며 존재하지 않는 지정역에는 연결하지 않는다", () => {
+    const from: TravelEndpoint = { kind: "point", coordinate: [127.38, 38.16] };
+    const to: TravelEndpoint = { kind: "point", coordinate: [127.4, 38.19] };
+    const rows = compareAccessModes(networks[0], from, to);
+    expect(rows.find(row => row.mode === "auto")!.route).toEqual(rows.find(row => row.mode === "car-only")!.route);
+    expect(rows[0].route?.legs).toEqual([expect.objectContaining({ mode: "car", role: "direct" })]);
+    expect(findTravelRoute(networks[0], from, to, { modes: ["walk", "bus", "bike"] })).toBeNull();
+    expect(compareAccessModes(networks[0], from, station("없는 역")).every(row => row.route === null)).toBe(true);
+  });
+
+  it("역↔역 기본값은 기준 커밋의 시간·노선을 보존하고 단독 운전은 별도로 비교한다", () => {
+    // d6d0900에서 같은 평일 08시 입력으로 계산한 값.
+    const totals = [1230, 1230, 879.8111587982833];
+    for (const [index, network] of networks.entries()) {
+      const from = station("별내"), to = station("상봉");
+      const route = findTravelRoute(network, from, to)!;
+      expect(route.totalSeconds).toBeCloseTo(totals[index], 6);
+      expect(route.legs.map(leg => leg.kind)).toEqual(["ride"]);
+      const rows = compareAccessModes(network, from, to);
+      const car = rows.find(row => row.mode === "car-only")!.route!;
+      expect(rows[0].route!.totalSeconds).toBe(Math.min(route.totalSeconds, car.totalSeconds));
+    }
+  });
 
   it("프리셋 구간은 모든 연도에서 계산되고 분해 합이 총시간과 같다", () => {
     for (const network of networks) {

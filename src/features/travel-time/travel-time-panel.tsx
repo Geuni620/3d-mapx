@@ -9,9 +9,11 @@ import {
   platformName,
 } from "./travel-time-format";
 import { TIME_BANDS, type TimeBand, type TransferRule, type TravelNetwork } from "./travel-network";
-import { BREAKDOWN_KEYS, BREAKDOWN_LABELS, type BreakdownKey, type TravelEndpoint, type TravelRoute } from "./travel-route";
+import { BREAKDOWN_KEYS, BREAKDOWN_LABELS, type AccessComparison, type BreakdownKey, type TravelEndpoint, type TravelRoute } from "./travel-route";
+import { ACCESS_MODE_LABELS } from "./travel-access";
 import {
   FUTURE_SERVICE,
+  DOCK_SOURCE,
   FUTURE_SERVICE_OVERRIDES,
   TRAVEL_PARAMETERS,
   WALK_SENSITIVITY,
@@ -26,6 +28,7 @@ export interface YearResult {
   year: TravelYear;
   network: TravelNetwork;
   route: TravelRoute | null;
+  comparisons: AccessComparison[];
   failure: string | null;
 }
 
@@ -39,6 +42,8 @@ const BREAKDOWN_TONES: Record<BreakdownKey, string> = {
   exit: "gate",
   walkEgress: "walk",
 };
+
+const COMPARISON_LABELS = { ...ACCESS_MODE_LABELS, auto: "최단", car: "환승주차", "car-only": "승용차 단독" };
 
 const TRANSFER_RULE_LABELS: Record<TransferRule, string> = {
   csv: "서울교통공사 환승거리",
@@ -137,6 +142,7 @@ function ParameterRow({ parameter }: { parameter: TravelParameter }) {
         <p>
           {parameter.sourceUrl ? <a href={parameter.sourceUrl} target="_blank" rel="noreferrer">{parameter.sourceLabel}</a> : parameter.sourceLabel}
           {parameter.sourceLabel && parameter.note ? " · " : ""}{parameter.note}
+          {parameter.checkedAt && ` (확인 ${parameter.checkedAt})`}
         </p>
       )}
     </li>
@@ -171,16 +177,21 @@ function LegList({ route, network }: { route: TravelRoute; network: TravelNetwor
   return (
     <ol className="travel-legs">
       {route.legs.map((leg, index) => {
-        if (leg.kind === "walk") return (
-          <li key={index} className="travel-leg" data-kind="walk">
-            <span className="travel-leg-chip">도보</span>
-            <div>
-              <b>{leg.role === "access" ? `${leg.name}역까지` : leg.role === "egress" ? `${leg.name}역에서` : "목적지까지 걷기"}</b>
-              <small>직선 {Math.round(leg.meters)}m</small>
-            </div>
-            <span className="travel-leg-time">{minutesText(leg.seconds)}분</span>
-          </li>
-        );
+        if (leg.kind === "access") {
+          const station = leg.name.endsWith("역") ? leg.name : `${leg.name}역`;
+          const distance = leg.meters < 1000 ? `${Math.round(leg.meters)}m` : `${(leg.meters / 1000).toFixed(1)}km`;
+          return (
+            <li key={index} className="travel-leg" data-kind="walk">
+              <span className="travel-leg-chip">{ACCESS_MODE_LABELS[leg.mode]}</span>
+              <div>
+                <b>{leg.role === "access" ? `${station}까지` : leg.role === "egress" ? `${station}에서 목적지까지` : "목적지까지 직행"}
+                  {leg.role === "access" && leg.mode === "car" && " · 환승주차"}</b>
+                <small>앱 추정 · {distance}</small>
+              </div>
+              <span className="travel-leg-time">{minutesText(leg.seconds)}분</span>
+            </li>
+          );
+        }
         if (leg.kind === "transfer") return (
           <li key={index} className="travel-leg" data-kind="transfer">
             <span className="travel-leg-chip">환승</span>
@@ -278,7 +289,7 @@ export function TravelTimePanel({
   const labelNetwork = results.at(-1)!.network;
   const { route, network } = current;
   const total = route?.totalSeconds ?? 0;
-  const usesAssumption = route?.legs.some(leg => leg.kind === "walk" ||
+  const usesAssumption = route?.legs.some(leg => leg.kind === "access" ||
     (leg.kind === "transfer" ? assumedTransfer(leg.rule) : leg.assumedRide || leg.assumedWait));
 
   return (
@@ -367,6 +378,16 @@ export function TravelTimePanel({
             </ul>
           </details>
         </>}
+        {current.comparisons.length > 0 && <details className="travel-examples">
+          <summary>{year}년 수단별 예상 시간</summary>
+          <ul>{current.comparisons.map(({ mode, route: alternative }) => (
+            <li key={mode}>{mode === "walk" && origin?.kind === "station" && destination?.kind === "station" ? "역 간 철도" : COMPARISON_LABELS[mode]}
+              {" · "}{alternative ? `${minutesText(alternative.totalSeconds)}분` : "경로 없음"}
+              {alternative && <small> ({alternative.legs.flatMap(leg =>
+                leg.kind === "access" ? [ACCESS_MODE_LABELS[leg.mode]] :
+                  leg.kind === "ride" ? [network.services.get(leg.service)!.label] : []).join(" → ") || "같은 역"})</small>}</li>
+          ))}</ul>
+        </details>}
         <details className="travel-examples" open={!origin && !destination}>
           <summary>예시 구간</summary>
           <div className="travel-presets" aria-label="예시 구간">
@@ -412,12 +433,12 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
         if (leg.kind === "ride" && (leg.assumedRide || leg.assumedWait)) {
           const parts = [leg.assumedRide && "승차 시간", leg.assumedWait && "대기 시간"].filter(Boolean).join("·");
           note = `${network.services.get(leg.service)!.label} ${parts}`;
-        } else if (leg.kind === "walk") note = `${leg.name} 도보 시간`;
+        } else if (leg.kind === "access") return [<li key={i}>{ACCESS_MODE_LABELS[leg.mode]} · 앱 추정 · {leg.parts.map(part => `${part.label} ${minutesText(part.seconds)}분`).join(" + ")}</li>];
         else if (leg.kind === "transfer" && assumedTransfer(leg.rule)) note = `${leg.at} 환승 시간`;
         return note ? [<li key={i}>{note} · 가정값</li>] : [];
       })}
     </ul>}
-    <p>승차·대기·환승·도보를 합친 예상 시간입니다. 평균 대기는 배차 간격의 절반으로 계산합니다.</p>
+    <p>출발지에서 목적지까지의 예상 시간입니다. 철도와 버스의 평균 대기는 배차 간격의 절반으로 계산합니다.</p>
     <label className="travel-reference-toggle">
       <input type="checkbox" checked={showReference} onChange={event => onShowReference(event.target.checked)} />
       조건부 시나리오를 지도에 표시
@@ -454,7 +475,8 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
 
     <details>
       <summary>계산식과 가정값</summary>
-      <p className="travel-formula">T = 보행접근 + 진입 + 대기 + Σ차내 + Σ(환승보행 + 환승대기) + 진출 + 보행이탈</p>
+      <p className="travel-formula">철도 연계 시간 = 접근 + 진입 + 대기 + 차내 + 환승 + 진출 + 도착지 이동</p>
+      <p>따릉이는 대여·반납이 가능한 것으로 가정합니다. <a href={DOCK_SOURCE.sourceUrl} target="_blank" rel="noreferrer">{DOCK_SOURCE.sourceLabel}</a> (확인 {DOCK_SOURCE.checkedAt})</p>
       <p>
         경로는 연도별 그래프(역·승강장·구간)에서 총 시간이 가장 짧은 것을 고릅니다. 기존선 차내시간은
         서울교통공사 운행시각표({BASE_GRAPH.edition}) 역간 시간의 중앙값, 대기는 선택한 시간대 배차간격의 절반입니다.

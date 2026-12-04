@@ -69,7 +69,7 @@ function routeFeatures(route: TravelRoute | null, network: TravelNetwork) {
         properties: { kind: "ride", color: network.services.get(leg.service)!.color },
         geometry: { type: "LineString" as const, coordinates: leg.path },
       }];
-      if (leg.kind === "walk") return [{
+      if (leg.kind === "access" && leg.mode === "walk") return [{
         type: "Feature" as const,
         properties: { kind: "walk", color: "#8e9c96" },
         geometry: { type: "LineString" as const, coordinates: [leg.from, leg.to] },
