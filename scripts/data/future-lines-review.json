@@ -1,0 +1,131 @@
+{
+  "reviewed": "2026-12-04 KST",
+  "plansSha256": "45df733d3ba61a3b632358fad6a9635d5b8d16e965544fc61c5a72f9077e4fcb",
+  "lines": {
+    "GTXA_LINK": {
+      "opening": {"year": 2028, "kind": "삼성역 포함 전 구간 개통 전망(2024-12·2025-01 시점 목표)", "confidence": "B"},
+      "statusNote": "수서–동탄·운정중앙–서울역은 운행 중이다. 삼성역은 국토부가 2026-11-03에 연내(12월) 최종 보강·재시공 방안 결정을 예고했다.",
+      "conflicts": ["2026-11-03 보도자료 본문에는 2028년 완전 개통 문구가 없다. 2028년은 2024-12·2025-01 시점의 목표로, 최종 방안 결정 후 재확인이 필요하다.", "2027년 상반기 무정차 통과는 보강 시 예상 일정이다."],
+      "sources": [
+        {"org": "국토교통부", "title": "GTX 삼성역 안전 확보 방안 연내 결정", "date": "2026-11-03", "url": "https://www.korea.kr/briefing/pressReleaseView.do?newsId=156787717", "tier": "1차"},
+        {"org": "국토교통부 제공 · GTX-A", "title": "삼성역 포함 전 구간 2028년 개통 전망", "date": "2024-12-16", "url": "https://www.gtx-a.com/releaseDetail.do?boardId=148", "tier": "1차"}
+      ]
+    },
+    "SINAN": {
+      "statusNote": "광명 터널 붕괴사고 이후 일정을 재조정했다. 경기도 철도항만물류국장은 2026-12-03 경기도의회에서 2028년 개통 목표라고 답변했다.",
+      "additionalConflicts": ["국토부 2026-04-02 브리핑의 ‘2028년 말’이 공사 재개인지 준공인지는 문장이 모호하다."],
+      "sources": [
+        {"org": "국토교통부", "title": "광명 신안산선 터널 붕괴사고 조사결과 발표", "date": "2026-04-02", "url": "https://www.korea.kr/briefing/policyBriefingView.do?newsId=156752603", "tier": "1차"},
+        {"org": "경기도의회", "title": "e-브리핑 · 경기도 철도항만물류국장 답변", "date": "2026-12-03", "url": "https://www.ggc.go.kr/site/proom/xb/lwmkr/lawmakerpressrelease/301186", "tier": "1차"}
+      ]
+    },
+    "L9EXT": {
+      "opening": {"year": 2028, "milestone": "공사 종료", "kind": "공사기간 2021.08~2028.07(서울시 도시철도망 확충 페이지)", "confidence": "B"},
+      "statusNote": "생태공원사거리(939)·한영외고(940)·고덕(941, 5호선 환승)·고덕강일1지구(942) 정거장 4곳.",
+      "conflicts": ["명일동 지반침하 이후 2026-03-31 공사를 재개했다. 강동구 2026-12-01 갱신 자료의 진척률은 49%다."],
+      "sources": [
+        {"org": "서울시", "title": "도시철도망 확충 · 9호선 4단계 공사기간", "date": "게시일 확인 불가", "url": "https://news.seoul.go.kr/citybuild/city_railroad", "tier": "1차"},
+        {"org": "강동구", "title": "9호선 4단계 정거장과 진척률", "date": "2026-12-01", "url": "https://gangdong.go.kr/web/mayor/bbs/hotissue/58023", "tier": "1차"},
+        {"org": "서울시", "title": "명일동 지반침하 후 9호선 4단계 공사 재개", "date": "2026-03-26", "url": "https://www.seoul.go.kr/news/news_report.do?nttNo=454991", "tier": "1차"}
+      ]
+    },
+    "WOLPAN": {
+      "opening": {"year": 2029, "kind": "2029-12 개통 예정(국가철도공단 서면답변 2024-10)", "confidence": "B"},
+      "conflicts": ["공단 주요사업현황 표의 사업기간 2015~2028은 오래된 값이다. 사업실명제 2026-13에는 2015~2029로 기재돼 있다."],
+      "sources": [
+        {"org": "국가철도공단", "title": "국정감사 서면답변 · 월곶~판교 2029년 12월 개통 예정", "date": "2024-10", "url": "https://www.kr.or.kr/boardCnts/fileDown.do?fileSeq=4b9f8158489036d8a8e2862fdf714b0a", "tier": "1차"},
+        {"org": "국가철도공단", "title": "사업실명제 2026-13 · 월곶~판교 복선전철", "date": "2026", "url": "https://www.kr.or.kr/boardCnts/fileDown.do?fileSeq=6c21384a74664c3728d29fd21973d786", "tier": "1차"},
+        {"org": "국가철도공단", "title": "주요사업현황 · 일반철도 사업기간", "date": "게시일 확인 불가", "url": "https://www.kr.or.kr/sub/info.do?m=05010302", "tier": "1차"}
+      ]
+    },
+    "INDONG": {
+      "opening": {"year": 2029, "kind": "2029 하반기 개통(화성시 사업 자료, 공정률 2026-10 기준 21.2%)", "confidence": "B"},
+      "conflicts": ["화성시 자료는 2026-10 기준 공정률만 기재해 게시일은 확인 불가다.", "화성시의 사업기간은 2015~2029, 국가철도공단 주요사업현황 표는 2015~2028이다."],
+      "sources": [
+        {"org": "화성시", "title": "인덕원–동탄 사업 추진계획과 전체 공정률", "date": "2026-10 기준", "url": "https://www.hscity.go.kr/component/file/ND_fileDownload.do?q_fileId=0e3c69dd-0309-411f-a71e-16d1a9b27645&q_fileSn=785523", "tier": "1차"},
+        {"org": "국가철도공단", "title": "주요사업현황 · 일반철도 사업기간", "date": "게시일 확인 불가", "url": "https://www.kr.or.kr/sub/info.do?m=05010302", "tier": "1차"}
+      ]
+    },
+    "SBD_HOMAESIL": {
+      "sources": [
+        {"org": "국토교통부", "title": "신분당선 광교중앙~호매실 2029년 12월 개통 목표", "date": "2026-09-17", "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148972101", "tier": "1차"}
+      ]
+    },
+    "DOBONG_OKJEONG": {
+      "approval": {"kind": "사업계획 변경(8차)", "notice": "경기도 고시 제2025-5125호", "date": "2025-12-18", "url": "https://www.eum.go.kr/web/gs/gv/gvGosiDet.jsp?seq=626638", "note": "고시 본문 미열람"},
+      "conflicts": ["공기연장 절차와 2029년 말 준공은 보도 기준이다. 경기도 고시 제2025-5125호 본문 미열람으로 변경된 준공연도와 시운전 후 영업개통이 2029년 말인지 2030년인지는 확인 불가다."],
+      "sources": [
+        {"org": "경기도", "title": "도봉산–옥정 사업계획 변경(8차) 고시", "date": "2025-12-18", "url": "https://www.eum.go.kr/web/gs/gv/gvGosiDet.jsp?seq=626638", "tier": "1차"}
+      ]
+    },
+    "GTXC": {
+      "opening": {"year": 2031, "kind": "'31년 잠정(국토부 2026-10-30 설명자료, 창동역)", "confidence": "B"},
+      "conflicts": ["국토부 설명자료 첨부 표에 기재된 창동역 잠정 연도다."],
+      "sources": [
+        {"org": "국토교통부", "title": "설명자료 첨부 표 · GTX-C 창동역 2031년 잠정", "date": "2026-10-30", "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148974690", "tier": "1차"},
+        {"org": "국토교통부", "title": "GTX-C 착공 · 공사기간 착공 후 60개월", "date": "2026-09-14", "url": "https://www.korea.kr/briefing/pressReleaseView.do?newsId=156781510", "tier": "1차"}
+      ]
+    },
+    "DAEJANG": {
+      "opening": {"year": 2031, "kind": "착공 후 72개월, '31 개통 가능 전망(국토부 착공기념식 보도자료 배포 2025-12-11)", "confidence": "B"},
+      "sources": [
+        {"org": "국토교통부", "title": "대장–홍대선 착공기념식 · 2031년 개통 가능 전망", "date": "2025-12-11", "url": "https://www.korea.kr/briefing/pressReleaseView.do?newsId=156735145", "tier": "1차"}
+      ]
+    },
+    "WIRYE_TRAM": {
+      "statusNote": "공정률 97%. 서울시는 교통시설안전진단을 2027년 3월까지 마치고 확정 개통 일정을 2027년 상반기에 발표할 예정이다. 개통연도는 확인 불가다.",
+      "sources": [
+        {"org": "서울시", "title": "위례선 트램 개통 연기와 교통시설안전진단 일정", "date": "2026-10-28", "url": "https://www.seoul.go.kr/news/news_report.do?nttNo=468981", "tier": "1차"}
+      ]
+    }
+  },
+  "delayRiskNotes": {
+    "WOLPAN": "국가철도공단이 밝힌 개통 예정 시점은 2029년 12월이다.",
+    "SBD_HOMAESIL": "국토교통부의 개통 목표는 2029년 12월이다.",
+    "INDONG": "화성시의 2029년 하반기 목표에 대해 2026년 10월 기준 전체 공정률은 21.2%다.",
+    "DOBONG_OKJEONG": "2029년 말 준공 후 시운전이 필요하다. 2030년 영업개통 가능성은 보도 기준이다."
+  },
+  "newLines": [
+    {
+      "id": "okjeong-pocheon", "name": "옥정–포천 광역철도", "shortName": "옥정–포천선", "color": "#9AA51F", "lineType": "광역철도", "stage": "착공",
+      "opening": {"year": null, "confidence": "C", "reportedYear": 2031, "kind": "공식 목표 2030 하반기 공사 완료(경기도 2025-06-27 보도자료), 2031 조정 보도는 경기도 1차 문서 미확인"},
+      "approval": {"kind": "사업계획 승인", "note": "경기도가 1·2·3공구 사업계획 승인 완료를 발표했다."},
+      "statusNote": "양주 고읍지구에서 옥정을 거쳐 포천 군내면까지 정거장 4곳을 계획한다.",
+      "length": {"value": "16.9km", "src": "경기도 2025-06-27"},
+      "geometryNote": "OSM에 등록된 공사 선형",
+      "routing": {"enabled": false, "reason": "정거장 좌표 미확보"},
+      "conflicts": ["경기도가 밝힌 일정은 공사 완료 목표다. 2031년으로 조정됐다는 보도의 공식 근거와 영업개통 연도는 확인 불가다."],
+      "sources": [
+        {"org": "경기도", "title": "옥정–포천 광역철도 전 공구 사업계획 승인", "date": "2025-06-27", "url": "https://gnews.gg.go.kr/briefing/brief_gongbo_view.do?BS_CODE=s017&number=66542", "tier": "1차"}
+      ]
+    },
+    {
+      "id": "ui-banghak", "name": "우이신설 연장선", "shortName": "우이신설 연장", "color": "#B7C450", "lineType": "도시철도", "stage": "착공",
+      "opening": {"year": 2032, "milestone": "준공", "confidence": "B", "kind": "2032년 준공 목표(서울시 2025-09-17, 공사기간 79개월)"},
+      "approval": {"kind": "실시설계적격자 계약", "date": "2025-09-16", "note": "서울시 발표로 확인한 계약일. 착공일은 1차 자료로 확인 불가."},
+      "statusNote": "솔밭공원–방학에 정거장 3곳(방학 환승 포함)을 신설하는 4,690억 원 규모의 사업이다.",
+      "length": {"value": "3.94km", "src": "서울시 2025-09-17"},
+      "geometryNote": "솔밭공원·방학 기존 역 위치만 표시",
+      "routing": {"enabled": false, "reason": "신설 중간역 2곳의 좌표와 운행 선형 미확보"},
+      "conflicts": ["서울시가 밝힌 2032년은 준공 목표다. 영업개통일은 확인 불가다."],
+      "sources": [
+        {"org": "서울시", "title": "우이신설 연장선 실시설계적격자 계약 및 2032년 준공 목표", "date": "2025-09-17", "url": "https://news.seoul.go.kr/citybuild/archives/528900", "tier": "1차"}
+      ]
+    }
+  ],
+  "displayOnlyStations": [
+    {
+      "id": "gtxa-changneung", "name": "창릉역(GTX-A)", "opening": {"year": 2030, "confidence": "B", "kind": "개통 예정"},
+      "note": "대곡–연신내 사이 신설 정차역. 실시계획 12차 변경 고시 본문에 창릉역이 반영됐는지는 확인 불가.",
+      "sources": [
+        {"org": "LH", "title": "GTX-A 창릉역(가칭) 2030년 개통 예정", "date": "2026-09-30", "url": "https://www.xn--3-3u6ey6lv7rsa.kr/kor/CMS/Board/Board.do?board_seq=516&mCode=MN024&mgr_seq=12&mode=view", "tier": "1차"},
+        {"org": "국토교통부", "title": "고시 제2026-526호 · GTX-A 실시계획 변경(12차) 승인", "date": "2026-10-02", "url": "https://www.eum.go.kr/web/gs/gv/gvGosiDet.jsp?seq=642889", "tier": "1차"}
+      ]
+    }
+  ],
+  "gimpoExclusion": {
+    "name": "5호선 김포검단 연장",
+    "why": "국토부 2026-10-30 설명자료에서 '33년 잠정. 사업 단계 확인 못 함.",
+    "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148974690"
+  }
+}

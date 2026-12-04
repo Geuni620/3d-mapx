@@ -40,6 +40,14 @@ export interface BaseGraph {
 export type LineStage = "착공" | "실시설계" | "기본계획" | "예타";
 export type OpeningConfidence = "A" | "B" | "C" | "미정";
 
+interface EvidenceSource {
+  org: string;
+  title: string;
+  date: string;
+  url: string;
+  tier: string;
+}
+
 export interface FutureStation {
   id: string;
   name: string;
@@ -47,6 +55,8 @@ export interface FutureStation {
   coordinate: Coordinate | null;
   coordSource?: string;
   sourceUrl?: string;
+  basis?: string;
+  sources?: EvidenceSource[];
   transferTo: string[];
 }
 
@@ -68,7 +78,8 @@ export interface FutureLine {
   statusNote: string;
   included: boolean;
   approval: { kind: string; notice?: string; date?: string; url?: string; note?: string };
-  opening: { year: number | null; kind: string; confidence: OpeningConfidence; reportedYear?: number };
+  opening: { year: number | null; kind: string; confidence: OpeningConfidence; reportedYear?: number; milestone?: "준공" | "공사 종료" };
+  delayRisk?: { label: string; note: string };
   milestones: { year: number; label: string }[];
   length?: { value: string; src: string };
   geometryNote?: string;
@@ -80,11 +91,12 @@ export interface FutureLine {
     | {
       enabled: true;
       order: string[];
+      snapOffsets: Record<string, number>;
       segments: FutureSegment[];
       excluded: { station: string; reason: string }[];
       through?: { service: string; junctions: string[]; replaces?: string[] };
     };
-  sources: { org: string; title: string; date: string; url: string; tier: string }[];
+  sources: EvidenceSource[];
   conflicts: string[];
 }
 
@@ -92,9 +104,17 @@ export interface FutureLineData {
   source: string;
   sourceGenerated: string;
   sourceSha256: string;
+  plansGenerated: string;
+  reviewSource: string;
+  reviewSha256: string;
   osmAttribution: string;
   rules: string[];
-  pending: { noCoordinates: string[]; noOfficialYear: string[]; excluded: { name: string; why: string }[] };
+  pending: {
+    noCoordinates: string[];
+    noOfficialYear: string[];
+    excluded: { name: string; why: string; url?: string }[];
+    displayOnlyStations: { id: string; name: string; opening: FutureLine["opening"]; note: string; sources: EvidenceSource[] }[];
+  };
   lines: FutureLine[];
 }
 

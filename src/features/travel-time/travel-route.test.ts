@@ -147,6 +147,23 @@ describe("실데이터 연도별 경로", () => {
     expect(findTravelRoute(networks[0], station("운정중앙"), station("동탄"))!.totalSeconds).toBeGreaterThan(route.totalSeconds);
   });
 
+  it("창릉은 표시만 하고, 대곡–연신내 기존 운행 구간은 유지한다", () => {
+    for (const network of networks) {
+      expect(network.platforms.has("GTXA:창릉")).toBe(false);
+      expect(network.runs.some(run => run.from === "GTXA:대곡" && run.to === "GTXA:연신내")).toBe(true);
+    }
+  });
+
+  it("2030·2040에 9호선 942에서 명일로 가면 고덕에서 5호선으로 환승한다", () => {
+    expect(networks[0].platforms.has("L9EXT:941")).toBe(false);
+    for (const network of networks.slice(1)) {
+      const route = findTravelRoute(network, station("L9EXT:942"), station("명일"));
+      expect(route?.legs).toContainEqual(expect.objectContaining({
+        kind: "transfer", at: "고덕", fromPlatform: "L9EXT:941", toPlatform: "5:고덕",
+      }));
+    }
+  });
+
   it("별내→상봉은 2026 경춘선, 2040 GTX-B로 더 짧아진다", () => {
     const [now, , later] = networks.map(network => findTravelRoute(network, station("별내"), station("상봉"))!);
     expect(now.legs.filter(leg => leg.kind === "ride").map(leg => leg.kind === "ride" && leg.service)).toEqual(["GC"]);

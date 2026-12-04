@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FUTURE_LINES, type FutureLine } from "./travel-time-data";
-import { describeOpening, isLineOpen, parseTravelYear } from "./travel-years";
+import { describeOpening, isLineOpen, parseTravelYear, TRAVEL_YEARS } from "./travel-years";
 
 const line = (patch: Partial<Pick<FutureLine, "included">> & { opening: Partial<FutureLine["opening"]> }) => ({
   included: patch.included ?? true,
@@ -42,10 +42,33 @@ describe("연도별 노선 반영 기준", () => {
     expect([isLineOpen(byId("DONGBUK"), 2030), isLineOpen(byId("DONGBUK"), 2040)]).toEqual([true, true]);
   });
 
-  it("보도 연도와 미정은 배지로 구분한다", () => {
+  it("공식 목표·보도 연도·미정은 배지로 구분한다", () => {
     expect(describeOpening(byId("GTXB")).badge).toBe("목표");
-    expect(describeOpening(byId("GTXC"))).toEqual({ label: "보도 2031", badge: "보도 기준" });
+    expect(describeOpening(byId("GTXC"))).toEqual({ label: "2031 개통 목표", badge: "목표" });
+    expect(describeOpening(byId("DOBONG_OKJEONG"))).toEqual({ label: "보도 2029", badge: "보도 기준" });
+    expect(describeOpening(byId("ui-banghak"))).toEqual({ label: "2032 준공 목표", badge: "목표" });
     expect(describeOpening(byId("WIRYE_TRAM")).badge).toBe("개통연도 미정");
+  });
+
+  it("위례선·옥정–포천·우이신설 연장과 2031년 목표 노선은 2040에만 반영한다", () => {
+    for (const id of ["WIRYE_TRAM", "okjeong-pocheon", "ui-banghak", "GTXC", "DAEJANG"]) {
+      expect(TRAVEL_YEARS.map(year => isLineOpen(byId(id), year)), id).toEqual([false, false, true]);
+    }
+    expect(byId("okjeong-pocheon").opening).toMatchObject({ year: null, reportedYear: 2031, confidence: "C" });
+    for (const id of ["INDONG", "GTXC", "DAEJANG"]) {
+      expect(byId(id).opening.confidence).toBe("B");
+      expect(byId(id).opening.reportedYear).toBeUndefined();
+    }
+  });
+
+  it("지연 위험 네 노선은 2030 경로에 남고 위험 배지를 별도로 갖는다", () => {
+    const ids = ["WOLPAN", "SBD_HOMAESIL", "INDONG", "DOBONG_OKJEONG"];
+    expect(FUTURE_LINES.lines.filter(line => line.delayRisk).map(line => line.id).sort()).toEqual(ids.toSorted());
+    for (const id of ids) {
+      expect(isLineOpen(byId(id), 2030), id).toBe(true);
+      expect(byId(id).delayRisk?.note).toBeTruthy();
+      expect(byId(id).delayRisk?.label).toContain("지연 위험");
+    }
   });
 
   it("URL 연도는 슬라이더 눈금만 받는다", () => {
