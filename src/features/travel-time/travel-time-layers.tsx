@@ -5,7 +5,9 @@ import { BUILDING_LAYER_ID } from "../../app/map-style";
 import type { FutureLine } from "./travel-time-data";
 import { endpointCoordinate } from "./travel-time-format";
 import type { TravelNetwork } from "./travel-network";
-import type { TravelEndpoint, TravelRoute } from "./travel-route";
+import type { TravelEndpoint } from "./travel-route";
+import { ACCESS_COLORS, type AccessLeg, type DisplayRoute } from "./travel-access";
+import { TravelModeIcon } from "./travel-mode-icon";
 import { describeOpening, isLineOpen, type TravelYear } from "./travel-years";
 
 const FLOW_LAYER_ID = "travel-route-flow";
@@ -60,20 +62,23 @@ function stationFeatures(lines: FutureLine[], year: TravelYear, showReference: b
 }
 
 
-function routeFeatures(route: TravelRoute | null, network: TravelNetwork) {
+function routeFeatures(route: DisplayRoute | null, network: TravelNetwork, theme: MapTheme) {
   return {
     type: "FeatureCollection" as const,
     features: (route?.legs ?? []).flatMap(leg => {
       if (leg.kind === "ride") return [{
         type: "Feature" as const,
-        properties: { kind: "ride", color: network.services.get(leg.service)!.color },
+        properties: { kind: "ride", mode: "rail", color: network.services.get(leg.service)!.color },
         geometry: { type: "LineString" as const, coordinates: leg.path },
       }];
-      if (leg.kind === "walk") return [{
-        type: "Feature" as const,
-        properties: { kind: "walk", color: "#8e9c96" },
-        geometry: { type: "LineString" as const, coordinates: [leg.from, leg.to] },
-      }];
+      if (leg.kind === "walk" || leg.kind === "access") {
+        const mode = leg.kind === "walk" ? "walk" : leg.mode;
+        return [{
+          type: "Feature" as const,
+          properties: { kind: "access", mode, color: ACCESS_COLORS[mode][theme] },
+          geometry: { type: "LineString" as const, coordinates: leg.kind === "access" ? leg.path : [leg.from, leg.to] },
+        }];
+      }
       return [];
     }),
   };
@@ -83,7 +88,7 @@ export function TravelTimeLayers({ lines, year, showReference, route, network, t
   lines: FutureLine[];
   year: TravelYear;
   showReference: boolean;
-  route: TravelRoute | null;
+  route: DisplayRoute | null;
   network: TravelNetwork;
   theme: MapTheme;
   origin: TravelEndpoint | null;
@@ -91,11 +96,11 @@ export function TravelTimeLayers({ lines, year, showReference, route, network, t
 }) {
   const { current: mapRef } = useMap();
   const dark = theme === "dark";
-  const hasRoute = Boolean(route?.legs.length);
+  const hasRide = route?.legs.some(leg => leg.kind === "ride");
 
   useEffect(() => {
     const map = mapRef?.getMap();
-    if (!map || !hasRoute || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (!map || !hasRide || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let step = 0;
     const timer = window.setInterval(() => {
       if (!map.getLayer(FLOW_LAYER_ID)) return;
@@ -103,13 +108,20 @@ export function TravelTimeLayers({ lines, year, showReference, route, network, t
       map.setPaintProperty(FLOW_LAYER_ID, "line-dasharray", FLOW_STEPS[step]);
     }, 60);
     return () => window.clearInterval(timer);
-  }, [mapRef, hasRoute]);
+  }, [mapRef, hasRide]);
 
   const originCoordinate = endpointCoordinate(origin, network);
   const destinationCoordinate = endpointCoordinate(destination, network);
 
   const routeStops = new Set((route?.legs ?? []).flatMap(leg =>
     leg.kind === "ride" ? [leg.fromPlatform, leg.toPlatform] : []));
+  const facilities = new Map<string, NonNullable<AccessLeg["facilities"]>[number]>();
+  for (const leg of route?.legs ?? []) {
+    if (leg.kind !== "access") continue;
+    for (const facility of leg.facilities ?? []) {
+      facilities.set(`${facility.kind}/${facility.coordinate.join(",")}`, facility);
+    }
+  }
 
   return <>
     <Source id="travel-future-lines" type="geojson" data={lineFeatures(lines, year, showReference)}>
@@ -154,19 +166,33 @@ export function TravelTimeLayers({ lines, year, showReference, route, network, t
           "text-opacity": ["case", ["==", ["get", "state"], "open"], 1, 0.7],
         }} />
     </Source>
-    <Source id="travel-route" type="geojson" data={routeFeatures(route, network)}>
+    <Source id="travel-route" type="geojson" data={routeFeatures(route, network, theme)}>
       <Layer id="travel-route-casing" type="line" beforeId={BUILDING_LAYER_ID} layout={{ "line-cap": "round", "line-join": "round" }}
         paint={{ "line-color": dark ? "#020403" : "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 9, 5.5, 15, 10], "line-opacity": 0.92 }} />
       <Layer id="travel-route-line" type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "kind"], "ride"]}
         layout={{ "line-cap": "round", "line-join": "round" }}
         paint={{ "line-color": ["get", "color"], "line-width": ["interpolate", ["linear"], ["zoom"], 9, 3.5, 15, 6.3] }} />
-      <Layer id="travel-route-walk" type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "kind"], "walk"]}
-        layout={{ "line-cap": "round" }}
-        paint={{ "line-color": dark ? "#c9d6d0" : "#4b5d56", "line-width": 3, "line-dasharray": [0.2, 1.8] }} />
+      <Layer id="travel-route-walk" type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "kind"], "access"]}
+        layout={{ "line-cap": "round", "line-join": "round" }}
+        paint={{ "line-color": ["get", "color"], "line-width": 3,
+          "line-dasharray": ["match", ["get", "mode"], "bike", ["literal", [1, 2]],
+            "ddareungi", ["literal", [1, 2, 3, 2]], "bus", ["literal", [4, 2]], "car", ["literal", [7, 2]],
+            ["literal", [0.2, 1.8]]],
+        }} />
       <Layer id={FLOW_LAYER_ID} type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "kind"], "ride"]}
         layout={{ "line-join": "round" }}
         paint={{ "line-color": "#ffffff", "line-opacity": 0.75, "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1, 15, 2], "line-dasharray": FLOW_STEPS[0] }} />
     </Source>
+    {Array.from(facilities, ([key, facility]) => {
+      const mode = facility.kind === "bus-stop" ? "bus" : facility.kind === "bike-station" ? "ddareungi" : "car";
+      const label = { bus: "정류장", ddareungi: "대여소", car: "주차 지점" }[mode];
+      return <Marker key={key} longitude={facility.coordinate[0]} latitude={facility.coordinate[1]} anchor="center">
+        <span className="travel-facility" style={{ color: ACCESS_COLORS[mode][theme] }}
+          role="img" aria-label={`${label} · ${facility.name}`} title={`${label} · ${facility.name}`}>
+          <TravelModeIcon mode={mode} />
+        </span>
+      </Marker>;
+    })}
     {originCoordinate && <Marker longitude={originCoordinate[0]} latitude={originCoordinate[1]} anchor="bottom" style={{ zIndex: 4 }}>
       <span className="travel-pin" data-role="origin" aria-hidden="true">출발</span>
     </Marker>}

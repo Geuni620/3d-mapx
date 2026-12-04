@@ -1,6 +1,7 @@
 import type { Coordinate } from "./travel-time-data";
 import type { TravelNetwork } from "./travel-network";
-import type { TravelEndpoint, TravelRoute } from "./travel-route";
+import type { TravelEndpoint } from "./travel-route";
+import type { DisplayRoute } from "./travel-access";
 import { nearbyComplexes } from "./travel-route";
 
 export function minutesText(seconds: number) {
@@ -18,24 +19,17 @@ export function endpointLabel(endpoint: TravelEndpoint | null, network: TravelNe
   if (!endpoint) return null;
   if (endpoint.kind === "station") return network.complexes.get(endpoint.complex)?.name ?? endpoint.complex.split(":").at(-1)!;
   const [nearest] = nearbyComplexes(network, endpoint.coordinate);
-  return nearest ? `지점 · ${nearest.complex.name} ${Math.round(nearest.meters / 10) * 10}m` : "지점 · 주변 1.5km 역 없음";
+  return nearest ? `지점 · ${nearest.complex.name} ${Math.round(nearest.meters / 10) * 10}m` : `지점 · ${endpoint.coordinate[1].toFixed(3)}, ${endpoint.coordinate[0].toFixed(3)}`;
 }
 
 export function platformName(network: TravelNetwork, id: string) {
   return network.platforms.get(id)?.name.split("(")[0] ?? id;
 }
 
-export function futureServicesUsed(route: TravelRoute | null, network: TravelNetwork) {
+export function futureServicesUsed(route: DisplayRoute | null, network: TravelNetwork) {
   return [...new Set((route?.legs ?? [])
     .flatMap(leg => leg.kind === "ride" ? leg.services : [])
     .filter(service => network.services.get(service)?.future))];
-}
-
-export function routeFailure(endpoint: TravelEndpoint, network: TravelNetwork, role: "출발" | "도착") {
-  if (endpoint.kind === "station") {
-    return network.complexes.has(endpoint.complex) ? null : `${network.year}년 계산망에 아직 없는 역입니다`;
-  }
-  return nearbyComplexes(network, endpoint.coordinate).length ? null : `${role} 지점 1.5km 안에 역이 없습니다 (보행 접근 범위 밖)`;
 }
 
 export const TRAVEL_PRESETS = [
@@ -45,10 +39,10 @@ export const TRAVEL_PRESETS = [
   { id: "onam-gwanghwamun", label: "오남 → 광화문", origin: "오남", destination: "광화문" },
 ] as const;
 
-export function routeBounds(route: TravelRoute | null, extra: Coordinate[]) {
+export function routeBounds(route: DisplayRoute | null, extra: Coordinate[]) {
   const points = [
     ...extra,
-    ...(route?.legs ?? []).flatMap(leg => leg.kind === "ride" ? leg.path : leg.kind === "walk" ? [leg.from, leg.to] : []),
+    ...(route?.legs ?? []).flatMap(leg => leg.kind === "ride" || leg.kind === "access" ? leg.path : leg.kind === "walk" ? [leg.from, leg.to] : []),
   ];
   if (!points.length) return null;
   const lons = points.map(point => point[0]);

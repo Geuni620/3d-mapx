@@ -9,7 +9,10 @@ import {
   platformName,
 } from "./travel-time-format";
 import { TIME_BANDS, type TimeBand, type TransferRule, type TravelNetwork } from "./travel-network";
-import { BREAKDOWN_KEYS, BREAKDOWN_LABELS, type BreakdownKey, type TravelEndpoint, type TravelRoute } from "./travel-route";
+import { BREAKDOWN_KEYS, BREAKDOWN_LABELS, type BreakdownKey, type TravelEndpoint } from "./travel-route";
+import { ACCESS_COLORS, COMPARISON_MODES, MODE_LABELS, type ComparisonMode, type DisplayRoute, type ModeComparison } from "./travel-access";
+import { TravelModeIcon } from "./travel-mode-icon";
+import { TravelModeComparison } from "./travel-mode-comparison";
 import {
   FUTURE_SERVICE,
   FUTURE_SERVICE_OVERRIDES,
@@ -25,8 +28,19 @@ import { REGIONAL_CSV_NAMES } from "./travel-regional";
 export interface YearResult {
   year: TravelYear;
   network: TravelNetwork;
-  route: TravelRoute | null;
-  failure: string | null;
+  route: DisplayRoute | null;
+  choices: ModeComparison[];
+}
+
+function noRoutes(choices: ModeComparison[]) {
+  return COMPARISON_MODES.every(mode => choices.some(choice => choice.mode === mode && choice.route === null));
+}
+
+function unavailableReason(choices: ModeComparison[], mode: ComparisonMode, missingStation: boolean) {
+  if (choices.some(choice => choice.route)) return `${MODE_LABELS[mode]} 이용 불가 · 다른 수단을 선택하세요.`;
+  if (noRoutes(choices)) return missingStation
+    ? "경로 없음 · 선택한 역이 이 연도 계산망에 없습니다." : "경로 없음 · 이 연도에는 어느 수단으로도 연결되지 않습니다.";
+  return missingStation ? "선택한 역이 이 연도 계산망에 없습니다." : "현재 연결된 수단으로는 이동 경로를 계산할 수 없습니다.";
 }
 
 const BREAKDOWN_TONES: Record<BreakdownKey, string> = {
@@ -155,7 +169,7 @@ function YearSegments({ year, onYear, results }: {
         return (
           <button key={value} type="button" role="radio" aria-checked={year === value} onClick={() => onYear(value)}>
             <span>{value}</span>
-            {results?.some(item => item.route) && <small>{result?.route ? `${minutesText(result.route.totalSeconds)}분` : "경로 없음"}</small>}
+            {result && result.choices.length > 0 && <small>{result.route ? `${minutesText(result.route.totalSeconds)}분` : noRoutes(result.choices) ? "경로 없음" : "—"}</small>}
           </button>
         );
       })}
@@ -167,23 +181,44 @@ function assumedTransfer(rule: TransferRule) {
   return rule === "future" || rule === "fallback" || rule === "same";
 }
 
-function LegList({ route, network }: { route: TravelRoute; network: TravelNetwork }) {
+function journeyModes(route: DisplayRoute) {
+  const labels = route.legs.flatMap(leg => {
+    if (leg.kind === "transfer") return [];
+    if (leg.kind === "ride") return ["지하철"];
+    if (leg.kind === "walk") return ["도보"];
+    return [leg.mode === "car" ? "승용차" : MODE_LABELS[leg.mode]];
+  });
+  return labels.filter((label, i) => label !== labels[i - 1]).join(" → ");
+}
+
+function EstimateBadge() {
+  return <span className="travel-badge" data-status="가정값">앱 추정</span>;
+}
+
+function LegList({ route, network }: { route: DisplayRoute; network: TravelNetwork }) {
   return (
-    <ol className="travel-legs">
+    <ol className="travel-legs" aria-label="경로 구간">
       {route.legs.map((leg, index) => {
-        if (leg.kind === "walk") return (
-          <li key={index} className="travel-leg" data-kind="walk">
-            <span className="travel-leg-chip">도보</span>
+        if (leg.kind === "access" || leg.kind === "walk") {
+          const mode = leg.kind === "walk" ? "walk" : leg.mode;
+          const color = ACCESS_COLORS[mode];
+          return <li key={index} className="travel-leg" data-mode={mode} style={{ "--leg-color": `light-dark(${color.light}, ${color.dark})` } as CSSProperties}>
+            <span className="travel-leg-chip"><TravelModeIcon mode={mode} />
+              {mode === "car" ? "승용차" : MODE_LABELS[mode]} <EstimateBadge /></span>
             <div>
-              <b>{leg.role === "access" ? `${leg.name}역까지` : leg.role === "egress" ? `${leg.name}역에서` : "목적지까지 걷기"}</b>
-              <small>직선 {Math.round(leg.meters)}m</small>
+              <b>{leg.role === "access" ? `출발지 → ${leg.name}` : leg.role === "egress" ? `${leg.name} → 도착지` : "출발지 → 도착지"}</b>
+              <small>{leg.kind === "walk" && "직선 "}{Math.round(leg.meters).toLocaleString("ko-KR")}m</small>
+              {leg.kind === "access" && leg.parts.length > 0 && <details className="travel-leg-parts">
+                <summary>세부 시간</summary>
+                <ul>{leg.parts.map((part, i) => <li key={i}><span>{part.label}</span><span>{minutesText(part.seconds)}분</span></li>)}</ul>
+              </details>}
             </div>
             <span className="travel-leg-time">{minutesText(leg.seconds)}분</span>
-          </li>
-        );
+          </li>;
+        }
         if (leg.kind === "transfer") return (
           <li key={index} className="travel-leg" data-kind="transfer">
-            <span className="travel-leg-chip">환승</span>
+            <span className="travel-leg-chip"><TravelModeIcon mode="transfer" />환승 {assumedTransfer(leg.rule) && <EstimateBadge />}</span>
             <div>
               <b>{leg.at} 환승</b>
               {!assumedTransfer(leg.rule) && <small>{TRANSFER_RULE_LABELS[leg.rule]}</small>}
@@ -194,7 +229,8 @@ function LegList({ route, network }: { route: TravelRoute; network: TravelNetwor
         const service = network.services.get(leg.service)!;
         return (
           <li key={index} className="travel-leg" data-kind="ride" style={{ "--leg-color": service.color } as CSSProperties}>
-            <span className="travel-leg-chip">{service.label}</span>
+            <span className="travel-leg-chip"><TravelModeIcon mode="rail" /><span className="sr-only">지하철 </span>{service.label}
+              {(leg.assumedRide || leg.assumedWait) && <EstimateBadge />}</span>
             <div>
               <b>{platformName(network, leg.fromPlatform)} → {platformName(network, leg.toPlatform)}</b>
               <small>
@@ -254,8 +290,10 @@ function FutureLineBasis({ line, open }: { line: FutureLine; open: boolean }) {
 
 export function TravelTimePanel({
   results, year, onYear, band, onBand, origin, destination, onPreset, onSwap, onReset, onClose, picking,
-  showReference, onShowReference,
+  showReference, onShowReference, mode, onMode,
 }: {
+  mode: ComparisonMode;
+  onMode: (mode: ComparisonMode) => void;
   showReference: boolean;
   onShowReference: (show: boolean) => void;
   results: YearResult[];
@@ -278,11 +316,12 @@ export function TravelTimePanel({
   const labelNetwork = results.at(-1)!.network;
   const { route, network } = current;
   const total = route?.totalSeconds ?? 0;
-  const usesAssumption = route?.legs.some(leg => leg.kind === "walk" ||
-    (leg.kind === "transfer" ? assumedTransfer(leg.rule) : leg.assumedRide || leg.assumedWait));
+  const breakdownLabels = route?.legs.some(leg => leg.kind === "access")
+    ? { ...BREAKDOWN_LABELS, walkAccess: "출발지 이동", walkEgress: "도착지 이동" } : BREAKDOWN_LABELS;
+  const missingStation = [origin, destination].some(endpoint => endpoint?.kind === "station" && !network.complexes.has(endpoint.complex));
 
   return (
-    <section className="travel-panel" data-expanded={expanded ? "" : undefined} aria-label="연도별 지하철 소요시간 예측">
+    <section className="travel-panel" data-expanded={expanded ? "" : undefined} aria-label="연도별 소요시간 예측">
       <header className="travel-panel-header">
         <div className="travel-panel-title">
           <h2>소요시간 예측</h2>
@@ -294,7 +333,8 @@ export function TravelTimePanel({
           </label>
         </div>
         <button type="button" className="travel-icon-button travel-expand" aria-expanded={expanded}
-          aria-label={expanded ? "패널 접기" : "패널 펼치기"} onClick={() => setExpanded(!expanded)}>
+          aria-label={expanded ? "패널 접기" : origin && destination ? "수단 비교 펼치기" : "예시 구간 펼치기"} onClick={() => setExpanded(!expanded)}>
+          <span>{expanded ? "접기" : origin && destination ? "수단 비교" : "예시 구간"}</span>
           <span aria-hidden="true">{expanded ? "▾" : "▴"}</span>
         </button>
         <button type="button" className="travel-icon-button" aria-label="소요시간 모드 닫기" onClick={onClose}>×</button>
@@ -322,12 +362,12 @@ export function TravelTimePanel({
             <strong><AnimatedMinutes seconds={total} /><span>분</span></strong>
 
             <div>
-              <b>{year}년 예상{usesAssumption && " · 가정값 포함"}</b>
-              <small>{year === 2026 ? "기준망" : `2026 대비 ${baseline.route ? deltaText(total - baseline.route.totalSeconds) : "비교 불가"}`}</small>
+              <b>{year}년 예상 · {MODE_LABELS[mode]}</b>
+              <small>{[journeyModes(route), year !== 2026 && `2026 대비 ${baseline.route ? deltaText(total - baseline.route.totalSeconds) : "비교 불가"}`].filter(Boolean).join(" · ")}</small>
             </div>
           </div>
         ) : origin && destination ? (
-          <p className="travel-empty" role="status">{current.failure ?? "이 연도 계산망에서 경로를 찾지 못했습니다"}</p>
+          <p className="travel-empty" role="status">{unavailableReason(current.choices, mode, missingStation)}</p>
         ) : null}
         <YearSegments year={year} onYear={onYear} results={results} />
       </div>
@@ -348,20 +388,21 @@ export function TravelTimePanel({
         ))}
       </div>
       <div className="travel-panel-body" id="travel-view-route" role="tabpanel" aria-labelledby="travel-tab-route" hidden={tab !== "route"}>
+        {origin && destination && <TravelModeComparison choices={current.choices} mode={mode} onMode={onMode} />}
         {route && <>
           <LegList route={route} network={network} />
           <details className="travel-breakdown">
             <summary>시간 구성</summary>
             <div className="travel-bar" role="img" aria-label={BREAKDOWN_KEYS.filter(key => route.breakdown[key] > 0)
-              .map(key => `${BREAKDOWN_LABELS[key]} ${minutesText(route.breakdown[key])}분`).join(", ")}>
+              .map(key => `${breakdownLabels[key]} ${minutesText(route.breakdown[key])}분`).join(", ")}>
               {BREAKDOWN_KEYS.filter(key => route.breakdown[key] > 0).map(key => (
-                <span key={key} data-tone={BREAKDOWN_TONES[key]} style={{ flexGrow: route.breakdown[key] }} title={`${BREAKDOWN_LABELS[key]} ${minutesText(route.breakdown[key])}분`} />
+                <span key={key} data-tone={BREAKDOWN_TONES[key]} style={{ flexGrow: route.breakdown[key] }} title={`${breakdownLabels[key]} ${minutesText(route.breakdown[key])}분`} />
               ))}
             </div>
             <ul className="travel-bar-legend">
               {BREAKDOWN_KEYS.filter(key => route.breakdown[key] > 0).map(key => (
                 <li key={key} data-tone={BREAKDOWN_TONES[key]}>
-                  <span aria-hidden="true" />{BREAKDOWN_LABELS[key]}<b>{minutesText(route.breakdown[key])}</b>
+                  <span aria-hidden="true" />{breakdownLabels[key]}<b>{minutesText(route.breakdown[key])}</b>
                 </li>
               ))}
             </ul>
@@ -388,7 +429,7 @@ export function TravelTimePanel({
 
 function TravelBasis({ network, route, showReference, onShowReference }: {
   network: TravelNetwork;
-  route: TravelRoute | null;
+  route: DisplayRoute | null;
   showReference: boolean;
   onShowReference: (show: boolean) => void;
 }) {
@@ -409,6 +450,7 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
     {route && <ul className="travel-assumptions">
       {route.legs.flatMap((leg, i) => {
         let note: string | undefined;
+        if (leg.kind === "access") return [<li key={i}>{leg.name} · {leg.mode === "car" ? "승용차" : MODE_LABELS[leg.mode]} · 앱 추정</li>];
         if (leg.kind === "ride" && (leg.assumedRide || leg.assumedWait)) {
           const parts = [leg.assumedRide && "승차 시간", leg.assumedWait && "대기 시간"].filter(Boolean).join("·");
           note = `${network.services.get(leg.service)!.label} ${parts}`;
@@ -417,7 +459,7 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
         return note ? [<li key={i}>{note} · 가정값</li>] : [];
       })}
     </ul>}
-    <p>승차·대기·환승·도보를 합친 예상 시간입니다. 평균 대기는 배차 간격의 절반으로 계산합니다.</p>
+    <p>총시간은 선택한 경로의 접근·승차·대기·환승·도착 구간을 합친 값입니다. 지하철 평균 대기는 배차 간격의 절반으로 계산합니다.</p>
     <label className="travel-reference-toggle">
       <input type="checkbox" checked={showReference} onChange={event => onShowReference(event.target.checked)} />
       조건부 시나리오를 지도에 표시
@@ -454,7 +496,7 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
 
     <details>
       <summary>계산식과 가정값</summary>
-      <p className="travel-formula">T = 보행접근 + 진입 + 대기 + Σ차내 + Σ(환승보행 + 환승대기) + 진출 + 보행이탈</p>
+      <p className="travel-formula">지하철 경유 = 출발지 접근 + 진입 + 대기 + 차내 + 환승 + 진출 + 도착지 이동</p>
       <p>
         경로는 연도별 그래프(역·승강장·구간)에서 총 시간이 가장 짧은 것을 고릅니다. 기존선 차내시간은
         서울교통공사 운행시각표({BASE_GRAPH.edition}) 역간 시간의 중앙값, 대기는 선택한 시간대 배차간격의 절반입니다.
