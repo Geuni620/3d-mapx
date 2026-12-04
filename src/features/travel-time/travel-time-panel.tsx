@@ -294,8 +294,10 @@ function FutureLineBasis({ line, open }: { line: FutureLine; open: boolean }) {
 
 export function TravelTimePanel({
   results, year, onYear, band, onBand, origin, destination, onPreset, onSwap, onReset, onClose, picking,
-  showReference, onShowReference, mode, onMode,
+  showReference, onShowReference, mode, onMode, busStatus, onRetryBus,
 }: {
+  busStatus: "loading" | "ready" | "error";
+  onRetryBus: () => void;
   mode: ComparisonMode;
   onMode: (mode: ComparisonMode) => void;
   showReference: boolean;
@@ -370,9 +372,11 @@ export function TravelTimePanel({
               <small>{[journeyModes(route, network), year !== 2026 && `2026 대비 ${baseline.route ? deltaText(total - baseline.route.totalSeconds) : "비교 불가"}`].filter(Boolean).join(" · ")}</small>
             </div>
           </div>
-        ) : origin && destination ? (
+        ) : origin && destination && busStatus !== "loading" ? (
           <p className="travel-empty" role="status">{unavailableReason(current.choices, modeLabel, missingStation)}</p>
         ) : null}
+        {busStatus === "loading" && <p role="status">서울·경기 버스 노선을 불러오는 중입니다.</p>}
+        {busStatus === "error" && <p role="status">버스 노선을 불러오지 못해 다른 수단만 비교합니다. <button onClick={onRetryBus}>다시 불러오기</button></p>}
         <YearSegments year={year} onYear={onYear} results={results} />
       </div>
 
@@ -392,7 +396,7 @@ export function TravelTimePanel({
         ))}
       </div>
       <div className="travel-panel-body" id="travel-view-route" role="tabpanel" aria-labelledby="travel-tab-route" hidden={tab !== "route"}>
-        {origin && destination && <TravelModeComparison choices={current.choices} mode={mode} stationPair={stationPair} onMode={onMode} />}
+        {current.choices.length > 0 && <TravelModeComparison choices={current.choices} mode={mode} stationPair={stationPair} onMode={onMode} />}
         {route && <>
           <LegList route={route} network={network} />
           <details className="travel-breakdown">
@@ -501,6 +505,9 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
       <summary>계산식과 가정값</summary>
       <p className="travel-formula">지하철 경유 = 출발지 접근 + 진입 + 대기 + 차내 + 환승 + 진출 + 도착지 이동</p>
       <p>따릉이는 대여·반납이 가능한 것으로 가정합니다. <a href={DOCK_SOURCE.sourceUrl} target="_blank" rel="noreferrer">{DOCK_SOURCE.sourceLabel}</a> (확인 {DOCK_SOURCE.checkedAt})</p>
+      <p>버스는 세 연도 모두 현재 정류장 순서로 연결합니다. 정류장 사이 선과 보행·대기·차내 시간은 앱 추정입니다.
+        {" "}<a href="https://data.seoul.go.kr/dataList/OA-1095/S/1/datasetView.do" target="_blank" rel="noreferrer">서울 열린데이터광장</a>
+        {" · "}<a href="https://gbis.go.kr/" target="_blank" rel="noreferrer">경기버스정보</a></p>
       <p>
         경로는 연도별 그래프(역·승강장·구간)에서 총 시간이 가장 짧은 것을 고릅니다. 기존선 차내시간은
         서울교통공사 운행시각표({BASE_GRAPH.edition}) 역간 시간의 중앙값, 대기는 선택한 시간대 배차간격의 절반입니다.

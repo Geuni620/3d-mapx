@@ -2,8 +2,11 @@
 import type { ReactNode } from "react";
 import { createRequire } from "node:module";
 import type { LayerSpecification } from "maplibre-gl";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadTestBuses } from "./bus-test-fixture";
+import * as busLoader from "./load-bus-network";
+import type { BusNetwork } from "./bus-network";
 import { BUILDING_LAYER_ID } from "../../app/map-style";
 import TravelTimeMode from "./travel-time-mode";
 import type { Coordinate } from "./travel-time-data";
@@ -39,27 +42,47 @@ beforeEach(() => {
   features = [];
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
 });
+beforeAll(async () => { await loadTestBuses(); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
   it("파주의 일곱 총시간을 표시하고 버스·GTX-A·도보 구간에 아이콘, 시간, 추정 근거를 붙인다", () => {
     openTrip(paju);
     expect(choices().getAllByRole("button").map(item => item.textContent)).toEqual([
-      "자동 최적60분", "도보이용 불가", "자전거이용 불가", "따릉이이용 불가", "버스64분", "승용차 P&R60분", "승용차 단독69분",
+      "자동 최적60분", "도보이용 불가", "자전거이용 불가", "따릉이이용 불가", "버스173분", "승용차 P&R60분", "승용차 단독69분",
     ]);
     expect(modes()).toEqual(["car", "rail", "walk"]);
-    fireEvent.click(button("버스 64분"));
-    expect(modes()).toEqual(["bus", "rail", "walk"]);
-    expect([...legs().querySelectorAll("svg")].map(icon => icon.dataset.mode)).toEqual(modes());
-    expect(legs().textContent).toContain("탑승 22분");
-    expect(within(legs()).getAllByText("앱 추정")).toHaveLength(2);
+    fireEvent.click(button("버스 173분"));
+    expect(modes()).toEqual(["bus", "rail", "rail", "walk"]);
+    expect(features[0].geometry.coordinates.length).toBeGreaterThan(20);
+    expect(legs().querySelector('svg[data-mode="bus"]')).toBeTruthy();
+    expect(legs().textContent).toContain("탑승 13분");
+    expect(within(legs()).getAllByText("앱 추정")).toHaveLength(3);
     const summary = within(legs()).getAllByText("세부 시간")[0];
     fireEvent.click(summary);
     const details = summary.closest("details")!;
     expect(details.open).toBe(true);
-    expect(details.textContent).toContain("정류장까지 보행2.1분");
-    expect(details.textContent).toContain("버스 대기6.7분");
+    expect(details.textContent).toContain("77-2번 차내");
+    expect(details.textContent).toContain("버스 대기70분");
     expect(screen.queryByRole("img", { name: /정류장|주차장/ })).toBeNull();
+  });
+
+  it("버스망 로딩을 알리고 실패하면 다른 수단을 유지하며 재시도 뒤 같은 OD를 다시 계산한다", async () => {
+    const buses = busLoader.getBusNetwork()!;
+    const current = vi.spyOn(busLoader, "getBusNetwork").mockReturnValue(undefined);
+    let fail!: (error: Error) => void;
+    const pending = new Promise<BusNetwork>((_, reject) => { fail = reject; });
+    const load = vi.spyOn(busLoader, "loadBusNetwork").mockReturnValueOnce(pending).mockResolvedValueOnce(buses);
+    try {
+      openTrip(paju, "bus");
+      expect(screen.getByText(/버스 노선을 불러오는 중/)).toBeTruthy();
+      expect(screen.queryByText(/버스 이용 불가/)).toBeNull();
+      await act(async () => { fail(new Error("offline")); });
+      expect(button("승용차 단독 69분")).toBeTruthy();
+      current.mockReturnValue(buses);
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "다시 불러오기" })); });
+      expect(button("버스 173분").getAttribute("aria-pressed")).toBe("true");
+    } finally { current.mockRestore(); load.mockRestore(); }
   });
 
   it("승용차 단독 선택 시 철도가 사라지고 연도를 바꿔도 같은 선택을 공유한다", () => {
@@ -79,11 +102,11 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
 
   it("출발지와 수단을 유지한 채 2040년 GTX-B 경로를 지도와 목록에 반영한다", () => {
     openTrip("@37.64000_127.30000,@37.55700_126.97270", "bus");
-    expect(button("버스 96분").getAttribute("aria-pressed")).toBe("true");
+    expect(button("버스 102분").getAttribute("aria-pressed")).toBe("true");
     expect(legs().textContent).toContain("경춘선");
     const before = features;
     fireEvent.click(screen.getByRole("radio", { name: /2040/ }));
-    expect(button("버스 58분").getAttribute("aria-pressed")).toBe("true");
+    expect(button("버스 73분").getAttribute("aria-pressed")).toBe("true");
     expect(legs().textContent).toContain("GTX-B");
     expect(features).not.toEqual(before);
   });
@@ -103,7 +126,7 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
     openTrip(paju, "walk");
     expect(screen.queryByText(/경로 없음/)).toBeNull();
     expect(screen.getByText(/도보 이용 불가 · 다른 수단/)).toBeTruthy();
-    fireEvent.click(button("버스 64분"));
+    fireEvent.click(button("버스 173분"));
     expect(legs().textContent).toContain("GTX-A");
     fireEvent.click(screen.getByRole("button", { name: "다시 선택" }));
     expect(screen.queryByRole("region", { name: "수단별 총시간" })).toBeNull();

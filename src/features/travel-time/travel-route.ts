@@ -3,6 +3,7 @@ import {
   type AccessLeg, type AccessMode, type StationConnection,
 } from "./travel-access";
 import type { Coordinate } from "./travel-time-data";
+import { getBusNetwork } from "./load-bus-network";
 import { TRAVEL_PARAMETERS } from "./travel-time-parameters";
 import type { TransferRule, TravelNetwork } from "./travel-network";
 export { haversineMeters, nearbyComplexes, walkSeconds, type AccessMode } from "./travel-access";
@@ -75,15 +76,15 @@ export function waitSeconds(headwaySeconds: number) {
 }
 
 class MinHeap {
-  private items: [number, string][] = [];
+  private items: RailLabel[] = [];
   get size() { return this.items.length; }
-  push(item: [number, string]) {
+  push(item: RailLabel) {
     const items = this.items;
     items.push(item);
     let i = items.length - 1;
     while (i > 0) {
       const parent = (i - 1) >> 1;
-      if (items[parent][0] <= items[i][0]) break;
+      if (items[parent].cost <= items[i].cost) break;
       [items[parent], items[i]] = [items[i], items[parent]];
       i = parent;
     }
@@ -99,8 +100,8 @@ class MinHeap {
         const left = i * 2 + 1;
         const right = left + 1;
         let smallest = i;
-        if (left < items.length && items[left][0] < items[smallest][0]) smallest = left;
-        if (right < items.length && items[right][0] < items[smallest][0]) smallest = right;
+        if (left < items.length && items[left].cost < items[smallest].cost) smallest = left;
+        if (right < items.length && items[right].cost < items[smallest].cost) smallest = right;
         if (smallest === i) break;
         [items[smallest], items[i]] = [items[i], items[smallest]];
         i = smallest;
@@ -111,6 +112,13 @@ class MinHeap {
 }
 
 interface RailStep { from: string; edge: Edge }
+interface RailLabel {
+  cost: number;
+  node: string;
+  start: StationConnection;
+  previous?: RailLabel;
+  edge?: Edge;
+}
 
 // 역 사이 간선은 접근 수단과 무관하므로 후보 역들의 탐색에서 공유한다.
 function railEdges(network: TravelNetwork) {
@@ -157,50 +165,53 @@ function railEdges(network: TravelNetwork) {
   };
 }
 
-function railPaths(
-  network: TravelNetwork, edgesFrom: (node: string) => Edge[], start: string, destinations: Set<string>,
-) {
-  const targets = new Set(destinations);
-  const distance = new Map<string, number>([[start, 0]]);
-  const previous = new Map<string, RailStep>();
+function railSteps(label: RailLabel) {
+  const steps: RailStep[] = [];
+  while (label.previous && label.edge) {
+    steps.push({ from: label.previous.node, edge: label.edge });
+    label = label.previous;
+  }
+  return steps.reverse();
+}
+
+// 접근 수단별 다중 출발점 다익스트라. 같은 역 경유가 금지된 조합에는 두 번째로 빠른
+// 다른 출발역이 필요하다. 역이 겹치지 않는 탐색은 노드마다 최단 경로 하나만 보관한다.
+function railPaths(network: TravelNetwork, edgesFrom: (node: string) => Edge[],
+  starts: StationConnection[], destinations: Set<string>, distinctAt: Set<string>) {
+  const remaining = new Set(destinations);
+  const settled = new Map<string, RailLabel[]>();
   const heap = new MinHeap();
-  heap.push([0, start]);
-  while (heap.size && targets.size) {
-    const [cost, node] = heap.pop();
-    if (cost > (distance.get(node) ?? Infinity)) continue;
-    targets.delete(node);
-    if (!targets.size) break;
+  const limit = distinctAt.size && starts.length > 1 ? 2 : 1;
+  for (const start of starts) heap.push({ cost: start.leg?.seconds ?? 0, node: 'g:' + start.complex.id, start });
+  while (heap.size && remaining.size) {
+    const label = heap.pop();
+    const { node, cost, start } = label;
+    const labels = settled.get(node);
+    if (labels) {
+      if (labels.length === limit || labels[0].start === start) continue;
+      labels.push(label);
+    } else {
+      settled.set(node, [label]);
+    }
+    if (limit === 1 || !distinctAt.has(node) || node !== 'g:' + start.complex.id || labels) remaining.delete(node);
+    if (!remaining.size) break;
     for (const edge of edgesFrom(node)) {
+      const known = settled.get(edge.to);
+      if (known && (known.length === limit || known[0].start === start)) continue;
       let edgeCost = edge.cost;
       // 승차(wait) 간선은 대기 뒤 첫 구간 주행시간까지 포함한다.
       if (edge.kind === "wait") edgeCost += network.runs[edge.run!].seconds;
-      const target = edge.to;
-      const next = cost + edgeCost;
-      if (next < (distance.get(target) ?? Infinity)) {
-        distance.set(target, next);
-        previous.set(target, { from: node, edge });
-        heap.push([next, target]);
-      }
+      heap.push({ node: edge.to, cost: cost + edgeCost, start, previous: label, edge });
     }
   }
-  return {
-    distance,
-    steps(end: string) {
-      const steps: RailStep[] = [];
-      for (let node = end; node !== start;) {
-        const step = previous.get(node)!;
-        steps.push(step);
-        node = step.from;
-      }
-      return steps.reverse();
-    },
-  };
+  return settled;
 }
 
 function connections(
   network: TravelNetwork, endpoint: TravelEndpoint, role: "access" | "egress", modes: readonly AccessMode[],
+  buses: ReturnType<typeof getBusNetwork>,
 ): StationConnection[] {
-  if (endpoint.kind === "point") return stationConnections(network, endpoint.coordinate, role, modes);
+  if (endpoint.kind === "point") return stationConnections(network, endpoint.coordinate, role, modes, buses);
   const complex = network.complexes.get(endpoint.complex);
   return complex ? [{ complex }] : [];
 }
@@ -210,6 +221,7 @@ type ComparisonMode = AccessComparison["mode"];
 
 function routeChoices(
   network: TravelNetwork, origin: TravelEndpoint, destination: TravelEndpoint, modes: readonly AccessMode[],
+  buses = getBusNetwork(),
 ) {
   const choices = new Map<ComparisonMode, Choice>();
   const consider = (mode: ComparisonMode, seconds: number, route: () => TravelRoute) => {
@@ -221,10 +233,10 @@ function routeChoices(
   const to = coordinate(destination);
   if (!from || !to) return choices;
 
-  function direct(mode: "walk" | "car", leg: AccessLeg | null) {
+  function direct(mode: "walk" | "car" | "bus", leg: AccessLeg | null) {
     if (!leg) return;
     const route = () => summarizeRoute(network, [], leg);
-    consider(mode === "car" ? "car-only" : "walk", leg.seconds, route);
+    consider(mode === "car" ? "car-only" : mode, leg.seconds, route);
     consider("auto", leg.seconds, route);
   }
   if (origin.kind === "point" && destination.kind === "point" && modes.includes("walk")
@@ -232,29 +244,32 @@ function routeChoices(
     direct("walk", estimateAccessLeg("walk", "direct", from, to, "목적지"));
   }
   if (modes.includes("car")) direct("car", estimateAccessLeg("car", "direct", from, to, "목적지"));
+  if (modes.includes("bus")) direct("bus", estimateAccessLeg("bus", "direct", from, to, "목적지", network.band.day, buses, network.band.hour));
 
-  const starts = connections(network, origin, "access", modes);
-  const ends = connections(network, destination, "egress", modes);
+  const starts = connections(network, origin, "access", modes, buses);
+  const ends = connections(network, destination, "egress", modes, buses);
   const targets = new Set(ends.map(end => `g:${end.complex.id}`));
   const edgesFrom = railEdges(network);
-  const paths = new Map<string, ReturnType<typeof railPaths>>();
+  const groups = new Map<AccessMode, StationConnection[]>();
   for (const start of starts) {
-    const startId = `g:${start.complex.id}`;
-    let tree = paths.get(startId);
-    if (!tree) {
-      tree = railPaths(network, edgesFrom, startId, targets);
-      paths.set(startId, tree);
-    }
+    const mode = start.leg?.mode ?? "walk";
+    const group = groups.get(mode);
+    if (group) group.push(start);
+    else groups.set(mode, [start]);
+  }
+  for (const [first, group] of groups) {
+    const startIds = new Set(group.map(s => s.complex.id));
+    const needsRail = (end: StationConnection) => first === "car" ||
+      Boolean(end.leg && origin.kind === "point" && (first !== "walk" || end.leg.mode !== "walk"));
+    const distinctAt = new Set(ends.filter(end => needsRail(end) && startIds.has(end.complex.id)).map(end => "g:" + end.complex.id));
+    const tree = railPaths(network, edgesFrom, group, targets, distinctAt);
     for (const end of ends) {
       const endId = `g:${end.complex.id}`;
-      const first = start.leg?.mode ?? "walk";
       const last = end.leg?.mode ?? "walk";
-      // 같은 게이트를 경유하는 기존 보행은 허용하되, 가상의 환승이나 철도 없는 P&R은 만들지 않는다.
-      if (startId === endId && (first === "car" || (start.leg && end.leg && (first !== "walk" || last !== "walk")))) continue;
-      const railSeconds = tree.distance.get(endId);
-      if (railSeconds === undefined) continue;
-      const seconds = (start.leg?.seconds ?? 0) + railSeconds + (end.leg?.seconds ?? 0);
-      const route = () => summarizeRoute(network, tree.steps(endId), start.leg, end.leg, start.complex.id, end.complex.id);
+      const label = tree.get(endId)?.find(item => item.start.complex.id !== end.complex.id || !needsRail(end));
+      if (!label) continue;
+      const seconds = label.cost + (end.leg?.seconds ?? 0);
+      const route = () => summarizeRoute(network, railSteps(label), label.start.leg, end.leg, label.start.complex.id, end.complex.id);
       consider("auto", seconds, route);
       // 환승주차는 출발 쪽에만 적용한다. 나머지 수단별 행에는 반대쪽의 도보를 조합한다.
       if (first === "car" || first === last || last === "walk") consider(first, seconds, route);
@@ -275,9 +290,9 @@ export function findTravelRoute(
 
 /** auto는 단독 주행과 혼합 여정을 포함한 최단, car는 철도를 탄 환승주차, car-only는 단독 주행이다. */
 export function compareAccessModes(
-  network: TravelNetwork, origin: TravelEndpoint, destination: TravelEndpoint,
+  network: TravelNetwork, origin: TravelEndpoint, destination: TravelEndpoint, buses = getBusNetwork(),
 ): AccessComparison[] {
-  const choices = routeChoices(network, origin, destination, ACCESS_MODES);
+  const choices = routeChoices(network, origin, destination, ACCESS_MODES, buses);
   return (["auto", ...ACCESS_MODES, "car-only"] as const).map(mode => ({
     mode, route: choices.get(mode)?.route() ?? null,
   }));
