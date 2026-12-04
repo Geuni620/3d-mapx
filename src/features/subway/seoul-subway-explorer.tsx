@@ -9,6 +9,12 @@ import { readLightingPreset } from "../cinematic/lighting-preset";
 import { readThemePreference, resolveMapTheme, saveThemePreference, THEME_OPTIONS } from "./map-theme-preference";
 import "./subway-map-theme.css";
 
+import type { InspectionRequest } from "./xray/xray-state";
+
+const urlInspection = () => {
+  const params = new URLSearchParams(location.search);
+  return params.get("xray") === "1" || params.get("follow") === "1" ? "url" as const : null;
+};
 const MapSearch=lazy(()=>import("../atlas/map-search"));
 // 사생활 보호 모드 등에서는 localStorage 접근 자체가 예외를 던진다.
 const storage=()=>{try{return window.localStorage;}catch{return undefined;}};
@@ -16,6 +22,17 @@ const storage=()=>{try{return window.localStorage;}catch{return undefined;}};
 export function SeoulSubwayExplorer() {
   const [entry,setEntry]=useState(()=>mapEntry(location.search));
   const [travel,setTravel]=useState(()=>travelEntry(location.search));
+  const [inspection, setInspection] = useState<{ request: InspectionRequest | "url" | null; key: number }>(() => ({ request: urlInspection(), key: 0 }));
+  function inspect(request: InspectionRequest | "url" | null) {
+    menu.current?.hidePopover();
+    setInspection(previous => ({ request, key: previous.key + 1 }));
+    if (!request) {
+      const url = new URL(location.href);
+      url.searchParams.delete("xray");
+      url.searchParams.delete("follow");
+      if (url.href !== location.href) history.replaceState(history.state, "", url);
+    }
+  }
   const mapRef=useRef<MapRef>(null);
   const [searchOpen,setSearchOpen]=useState(false);
   const menu=useRef<HTMLDivElement>(null);
@@ -41,6 +58,7 @@ export function SeoulSubwayExplorer() {
   }
   useEffect(()=>{
     const back=(e:PopStateEvent)=>{
+      setInspection(previous => ({ request: urlInspection(), key: previous.key + 1 }));
       setLightingSearch(new URLSearchParams(location.search));
       const restored=mapEntry(location.search);
       setEntry({...restored, camera:e.state?.mapCamera, reference:e.state?.mapReference ?? restored.reference,
@@ -51,18 +69,28 @@ export function SeoulSubwayExplorer() {
   },[]);
   function select(next:AtlasSelection|null,boarding=false,replace=false) {
     menu.current?.hidePopover();
+    setInspection(previous => ({ request: null, key: previous.key + 1 }));
     setTravel(false);
     const url=selectionUrl(location.href,next,boarding);
+    url.searchParams.delete("xray");
+    url.searchParams.delete("follow");
     if(!replace && url.href!==location.href) {
-      history.replaceState({...history.state,mapCamera:readMapCamera(mapRef.current?.getMap()),
+      // 이전 역으로 돌아갈 때 투과 모드 전용 음수 고도를 일반 지도에 적용하지 않는다.
+      history.replaceState({...history.state,mapCamera:inspection.request ? undefined : readMapCamera(mapRef.current?.getMap()),
         mapReference:entry.reference,mapCloseup:entry.closeup},"",location.href);
       history.pushState({fromMap:true},"",url);
     } else history.replaceState(null,"",url);
     setEntry({selection:next,reference:boarding?"boarding":"",closeup:boarding,camera:undefined});
   }
+  function openXray() {
+    if (entry.reference === "boarding") select(entry.selection, false, true);
+    setTravel(false);
+    inspect({mode:"manual"});
+  }
   function toggleTravel() {
     if(travel){setTravel(false);return;}
     if(entry.selection) select(null);
+    else inspect(null);
     setTravel(true);
   }
   function changeReference(key:string,close:boolean) {
@@ -72,12 +100,13 @@ export function SeoulSubwayExplorer() {
       else select(entry.selection,false,true);
       return;
     }
+    inspect(null);
     setEntry({...entry,reference:key,closeup:close,camera:undefined});
   }
   return <main className="subway-map relative h-dvh w-full" data-map-theme={theme} data-travel={travel ? "" : undefined}>
     <TrainClock.Provider value={clock}>
       <SeoulSubwayMap mapRef={mapRef} entry={entry} select={select} changeReference={changeReference}
-        travel={travel} menuOpen={searchOpen} closeTravel={()=>setTravel(false)} theme={theme} lighting={lighting}/>
+        inspection={inspection} inspect={inspect} travel={travel} menuOpen={searchOpen} closeTravel={()=>setTravel(false)} theme={theme} lighting={lighting}/>
     </TrainClock.Provider>
     <div className="subway-theme-switch">
       <div className="subway-theme-options" role="group" aria-label="지도 테마">
@@ -89,7 +118,7 @@ export function SeoulSubwayExplorer() {
       <button type="button" className="subway-pulse-toggle map-search-toggle" popoverTarget="map-search" aria-expanded={searchOpen}>탐색</button>
       <div ref={menu} id="map-search" popover="auto" className="map-search-menu" aria-label="지도 탐색"
         onBeforeToggle={ev=>setSearchOpen(ev.newState==="open")}>
-        {searchOpen && <Suspense fallback={<p>검색 준비 중…</p>}><MapSearch choose={select} overview={()=>select(null)}/></Suspense>}
+        {searchOpen && <Suspense fallback={<p>검색 준비 중…</p>}><MapSearch choose={select} overview={()=>select(null)} openXray={openXray}/></Suspense>}
       </div>
     </div>
   </main>;

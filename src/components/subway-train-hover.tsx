@@ -40,7 +40,8 @@ interface HoveredTrain {
 
 const HOVER_REFRESH_MS = 90;
 
-export function SubwayTrainHover({ selectedTrip, onSelectTrip, cinemaInput, selectedLines, onLine2Focus, pulse }: {
+export function SubwayTrainHover({ selectedTrip, onSelectTrip, cinemaInput, selectedLines, onLine2Focus, pulse, inspectTrain }: {
+  inspectTrain?: (train: HoveredTrain["train"]) => void;
   selectedTrip: TimetableTrip | null;
   onSelectTrip: (trip: TimetableTrip | null) => void;
   pulse: boolean;
@@ -169,7 +170,8 @@ export function SubwayTrainHover({ selectedTrip, onSelectTrip, cinemaInput, sele
       if (train) {
         event.preventDefault();
         cinemaInput.current.restoreBeforeFocus?.();
-        train.focus();
+        if (inspectTrain) inspectTrain(train.train);
+        else train.focus();
       } else {
         if (map.isEasing()) map.stop();
         onLine2Focus({ id: null });
@@ -196,7 +198,7 @@ export function SubwayTrainHover({ selectedTrip, onSelectTrip, cinemaInput, sele
       window.removeEventListener("blur", leave);
       leave();
     };
-  }, [mapRef, onLine2Focus, selectedLines, clock, cinemaInput, pulse, getLine2Fleet, onSelectTrip]);
+  }, [mapRef, onLine2Focus, selectedLines, clock, cinemaInput, pulse, getLine2Fleet, onSelectTrip, inspectTrain]);
 
   const card = selectedTrip && selectedLines.includes(selectedTrip[0]) &&
     <TripCard trip={selectedTrip} onClose={() => onSelectTrip(null)} />;

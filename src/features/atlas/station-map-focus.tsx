@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { useMap } from "react-map-gl/maplibre";
 import { LngLat } from "maplibre-gl";
 import { capitalBounds, operatingLineById, stationBounds } from "../subway/capital-network";
@@ -14,7 +14,11 @@ import { districtList, plannedPopulationText, railBounds, railProjects } from ".
 import type { AtlasSelection } from "./map-search";
 import { interchangeLines } from "./line-interchanges";
 
-export default function StationMapFocus({selection,reference,closeup,restore,change,onClose,phase}:{
+import type { InspectionRequest } from "../subway/xray/xray-state";
+const StationDepth = lazy(() => import("../subway/xray/depth-reading"));
+
+export default function StationMapFocus({selection,reference,closeup,restore,change,onClose,phase,inspect}:{
+  inspect?: (request: InspectionRequest) => void;
   selection:AtlasSelection|null;reference:string;closeup:boolean;restore?:MapCamera;phase:string;
   change:(key:string,close:boolean)=>void;onClose:()=>void;
 }) {
@@ -82,6 +86,7 @@ export default function StationMapFocus({selection,reference,closeup,restore,cha
       {station ? station.name+" · "+station.lineLabel : line?.label ?? district?.name ?? project?.name}</strong>
       <button type="button" aria-label="수도권 전체 지도" onClick={onClose}>×</button></div>
     {line && <small className="map-interchange-key">환승역</small>}
+    {station && !lineOverview && <Suspense fallback={null}><StationDepth id={station.id}/></Suspense>}
     {transfers && !closeup && <small className="map-interchange-key">환승 · {transfers.join(" · ")}</small>}
     {station && !lineOverview && (boarding || (!closeup && !/^[1-8]$/.test(station.line))) && phase && <small aria-label="열차 예시 상태">열차 예시 · {phase}</small>}
     {station && !lineOverview && <small>{[level,height?.elevated && height.actual!=null ? "승강장 지상 "+height.actual.toFixed(2)+" m" : null,
@@ -90,6 +95,8 @@ export default function StationMapFocus({selection,reference,closeup,restore,cha
     {district && <div className="map-selection-actions"><b aria-live="polite">{plannedPopulationText(district.plannedPopulation)}</b>
       <a href={"https://map.jigu.go.kr/dstrc/dstrcInfo.do?gubun=detailInfo&dstrcAppnNo="+district.id} target="_blank" rel="noreferrer">공식 지구정보</a></div>}
     {station && <div className="map-selection-actions"><button type="button" onClick={()=>change(boarding?"":BOARDING_VIEW,!boarding)}>{boarding?"지도로 돌아가기":"승강장 보기"}</button>
+      {!closeup && inspect && /^[1-8]$/.test(station.line) && <button type="button" onClick={()=>inspect({mode:"nearby"})}>가까운 열차 추적</button>}
+      {!closeup && inspect && <button type="button" onClick={()=>inspect({mode:"manual"})}>지하 엑스레이</button>}
       {!closeup && <button type="button" onClick={()=>change(lineOverview ? "" : "route",false)}>{lineOverview ? "선택역으로" : station.lineLabel+" 전체 보기"}</button>}</div>}
     {part && !boarding && !lineOverview && <div className="map-selection-actions">
       {options.length>1 && <select aria-label="지도에 표시할 관찰 자료" value={part.key} onChange={e=>change(e.target.value,true)}>

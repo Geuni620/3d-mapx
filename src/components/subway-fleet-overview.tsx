@@ -21,7 +21,8 @@ import { createSubwayScreenProjector } from "../features/subway/subway-screen-pr
 import { startSubwayOverlayFrames } from "../features/subway/subway-overlay-frames";
 import { SubwayTrainHover } from "./subway-train-hover";
 
-export default function SubwayFleetOverview({ selectedTrip, onSelectTrip, cinemaInput, selectedLines, onLine2Focus, pulse, renderedTrains, showOverview = true }: {
+export default function SubwayFleetOverview({ selectedTrip, onSelectTrip, cinemaInput, selectedLines, onLine2Focus, pulse, renderedTrains, showOverview = true, inspectTrain }: {
+  inspectTrain?: (train: import("../features/subway/xray/xray-state").InspectableTrain) => void;
   selectedTrip: TimetableTrip | null;
   onSelectTrip: (trip: TimetableTrip | null) => void;
   cinemaInput: RefObject<CinemaTrainInput>;
@@ -135,6 +136,6 @@ export default function SubwayFleetOverview({ selectedTrip, onSelectTrip, cinema
   return <>
     {!pulse && showOverview && <canvas ref={canvasRef} role="img" aria-label="시간표 기준 열차 위치"
       className="pointer-events-none absolute inset-0 z-2 h-full w-full" />}
-    <SubwayTrainHover selectedTrip={selectedTrip} onSelectTrip={onSelectTrip} pulse={pulse} cinemaInput={cinemaInput} selectedLines={selectedLines} onLine2Focus={onLine2Focus} />
+    <SubwayTrainHover inspectTrain={inspectTrain} selectedTrip={selectedTrip} onSelectTrip={onSelectTrip} pulse={pulse} cinemaInput={cinemaInput} selectedLines={selectedLines} onLine2Focus={onLine2Focus} />
   </>;
 }
