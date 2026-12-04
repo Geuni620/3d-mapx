@@ -14,6 +14,7 @@ import {
   WebGLRenderer,
 } from "three";
 import type { ScheduledTrain } from "./line-2-timetable";
+import type { ModelSources } from "../cinematic/model-sources";
 import type { TimetableTrip } from "./subway-timetable";
 import { DETAIL_START, detailBlend } from "./line-2-main-simulation";
 import type { createTrainClock } from "../night-pulse/train-clock";
@@ -44,6 +45,7 @@ export interface TrainLayerContent {
 export type RenderedTrains = Set<ScheduledTrain | TimetableTrip>;
 
 interface SubwayTrainCustomLayerOptions {
+  sources?: ModelSources;
   clock: Pick<ReturnType<typeof createTrainClock>, "now" | "getSnapshot" | "subscribe">;
   pulse: boolean;
   renderedTrains: RenderedTrains;
@@ -58,6 +60,7 @@ export function createSubwayTrainCustomLayer({
   renderedTrains,
   getLine2,
   createContent,
+  sources,
 }: SubwayTrainCustomLayerOptions): CustomLayerInterface {
   let map: MapLibreMap | undefined;
   let renderer: WebGLRenderer | undefined;
@@ -220,6 +223,7 @@ export function createSubwayTrainCustomLayer({
   }
 
   function dispose() {
+    sources?.delete(scene);
     cancelRepaint();
     unsubscribe?.();
     unsubscribe = undefined;
@@ -263,8 +267,11 @@ export function createSubwayTrainCustomLayer({
         surface.addEventListener("webglcontextlost", surfaceContextChanged);
         surface.addEventListener("webglcontextrestored", surfaceContextChanged);
       } else {
-        renderer = new WebGLRenderer({ canvas: nextMap.getCanvas(), context: gl as WebGL2RenderingContext });
-        renderer.autoClear = false;
+        if (sources) sources.set(scene, localToMercator);
+        else {
+          renderer = new WebGLRenderer({ canvas: nextMap.getCanvas(), context: gl as WebGL2RenderingContext });
+          renderer.autoClear = false;
+        }
         syncClipPlanes();
         nextMap.on("move", syncClipPlanes);
         nextMap.on("resize", syncClipPlanes);
@@ -273,16 +280,17 @@ export function createSubwayTrainCustomLayer({
       localToMercator.makeScale(1, -1, 1).setPosition(anchor.x, anchor.y, anchor.z);
       const key = new DirectionalLight("#ffffff", 2.4);
       key.position.set(-30, -50, 90);
-      scene.add(new AmbientLight("#b8d6dd", 1.8), key);
+      if (!sources) scene.add(new AmbientLight("#b8d6dd", 1.8), key);
       content = createContent(scene, nextMap);
       document.addEventListener("visibilitychange", visibilityChanged);
       nextMap.on("webglcontextlost", dispose);
       unsubscribe = clock.subscribe(clockChanged);
     },
     render(gl, input) {
-      if (!map || !renderer || !anchor || document.hidden || surfaceLost) return;
+      if (!map || (!renderer && !sources) || !anchor || document.hidden || surfaceLost) return;
       const zoom = map.getZoom();
       const opacity = pulse ? detailBlend(zoom, true) : Number(zoom >= DETAIL_START);
+      if (sources) scene.visible = opacity > 0;
       if (surface) surface.style.opacity = String(opacity);
       renderedTrains.clear();
       if (!opacity) {
@@ -299,7 +307,7 @@ export function createSubwayTrainCustomLayer({
       const fleet = content?.update(timestamp, anchor, { south, north, west, east });
       const line2 = updateLine2(getLine2(timestamp), anchor);
       const visible = Boolean(fleet || line2);
-      if (surface || visible) {
+      if (renderer && (surface || visible)) {
         setCamera(input);
         if (surface) {
           const { clientWidth, clientHeight } = map.getCanvas();

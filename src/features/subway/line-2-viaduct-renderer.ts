@@ -1,5 +1,6 @@
 import type { CustomLayerInterface, Map as MapLibreMap } from "maplibre-gl";
-import { Camera, DoubleSide, Matrix4, Mesh, MeshBasicMaterial, Scene, WebGLRenderer } from "three";
+import { Camera, DoubleSide, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Scene, WebGLRenderer } from "three";
+import type { ModelSources } from "../cinematic/model-sources";
 import { visibleViaductSpans, type ViaductSpan } from "./line-2-viaduct";
 import { createViaductGeometry, viaductOrigin } from "./line-2-viaduct-mesh";
 import { STATION_DETAIL_ZOOM } from "./station-map-geometry";
@@ -7,19 +8,24 @@ import { SUBWAY_TRAIN_LAYER_ID } from "./subway-layer-ids";
 
 const id = "line-2-eastern-viaduct";
 
-export function attachLine2Viaduct(map: MapLibreMap) {
+export function attachLine2Viaduct(map: MapLibreMap, sources?: ModelSources) {
   const meshes = new Map<ViaductSpan, Mesh>();
   const scene = new Scene(), camera = new Camera(), matrix = new Matrix4();
   let renderer: WebGLRenderer | undefined;
-  let material: MeshBasicMaterial | undefined;
+  let material: MeshBasicMaterial | MeshStandardMaterial | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const layer: CustomLayerInterface = {
     id, type: "custom", renderingMode: "3d",
     onAdd(loadedMap, gl) {
+      matrix.fromArray(loadedMap.transform.getMatrixForModel(viaductOrigin, 0));
+      if (sources) {
+        sources.set(scene, matrix);
+        material = new MeshStandardMaterial({ vertexColors: true, side: DoubleSide, roughness: 0.94 });
+        return;
+      }
       renderer = new WebGLRenderer({ canvas: loadedMap.getCanvas(), context: gl as WebGL2RenderingContext });
       renderer.autoClear = false;
       material = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide });
-      matrix.fromArray(loadedMap.transform.getMatrixForModel(viaductOrigin, 0));
     },
     render(gl, args) {
       if (!renderer || !meshes.size || map.getZoom() < STATION_DETAIL_ZOOM) return;
@@ -33,6 +39,7 @@ export function attachLine2Viaduct(map: MapLibreMap) {
       }
     },
     onRemove() {
+      sources?.delete(scene);
       for (const mesh of meshes.values()) mesh.geometry.dispose();
       meshes.clear(); scene.clear();
       material?.dispose(); renderer?.dispose();
@@ -59,6 +66,7 @@ export function attachLine2Viaduct(map: MapLibreMap) {
     }
     for (const span of spans) if (!meshes.has(span)) {
       const mesh = new Mesh(createViaductGeometry(span), material);
+      if (sources) mesh.geometry.computeVertexNormals();
       meshes.set(span, mesh); scene.add(mesh); changed = true;
     }
     if (changed) map.triggerRepaint();

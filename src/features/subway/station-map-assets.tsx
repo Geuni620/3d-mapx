@@ -1,12 +1,14 @@
-import { useEffect, useRef } from "react";
+import { useContext, useEffect, useRef } from "react";
 import { useMap } from "react-map-gl/maplibre";
 import type { CustomLayerInterface, FilterSpecification } from "maplibre-gl";
-import { Camera, DirectionalLight, HemisphereLight, MathUtils, Matrix4, Scene, WebGLRenderer, type Group } from "three";
+import { Camera, HemisphereLight, MathUtils, Matrix4, Scene, WebGLRenderer, type Group } from "three";
 import { loadStationExterior } from "./jayang-exterior";
 import type { StationPlacement } from "./station-map-placements";
 import { publicEntrance } from "./station-public-metrics";
 import { stationById } from "./station-map-geometry";
 import { operatingLineById } from "./capital-network";
+import { CinematicSources } from "../cinematic/model-sources";
+import { stationSun } from "./station-sun";
 
 type Model={group:Group;dispose:()=>void;animate?:(seconds:number)=>string};
 const layerId="station-map-models";
@@ -14,6 +16,7 @@ const layerId="station-map-models";
 /** 같은 지도 WebGL 컨텍스트에 하나의 렌더러만 연결한다. 떠난 모형과 늦게 끝난 요청은 즉시 해제한다. */
 export default function StationMapAssets({items,onLoaded,onPhase}: {items:StationPlacement[];onLoaded:(keys:string[])=>void;onPhase:(phase:string)=>void}) {
   const {current:ref}=useMap();
+  const sources=useContext(CinematicSources);
   const desired=useRef(items);
   const refresh=useRef<()=>void>(undefined);
   useEffect(()=>{desired.current=items;refresh.current?.();},[items]);
@@ -21,8 +24,7 @@ export default function StationMapAssets({items,onLoaded,onPhase}: {items:Statio
     const map=ref?.getMap();
     if(!map) return;
     const scene=new Scene(),camera=new Camera(),frame=new Matrix4();
-    const light=new DirectionalLight(0xfff3dd,2.0);light.position.set(-50,80,40);
-    scene.add(light,new HemisphereLight(0xf3f8fc,0xa2aaa0,1.65));
+    if (!sources) scene.add(stationSun(),new HemisphereLight(0xf3f8fc,0xa2aaa0,1.65));
     const resident=new Map<string,Model>(),pending=new Set<string>(),failed=new Set<string>();
     const origin:[number,number]=[0,0];
     let active=true, renderer:WebGLRenderer|undefined;
@@ -35,30 +37,34 @@ export default function StationMapAssets({items,onLoaded,onPhase}: {items:Statio
     const layer:CustomLayerInterface={
       id:layerId,type:"custom",renderingMode:"3d",
       onAdd(_map,gl){
+        if (sources) {sources.set(scene,frame);return;}
         renderer=new WebGLRenderer({canvas:map.getCanvas(),context:gl as WebGL2RenderingContext});
         renderer.autoClear=false;
       },
       render(gl,args){
-        if(!renderer || !resident.size) return;
+        if(!resident.size) return;
         let phase="";
         for(const model of resident.values()) if(model.animate) {
           phase=model.animate(reduceMotion?11:(performance.now()-started)/1000);
         }
         if(phase!==previousPhase){previousPhase=phase;onPhase(phase);}
         frame.fromArray(map.transform.getMatrixForModel(origin,0));
-        camera.projectionMatrix.fromArray(args.defaultProjectionData.mainMatrix).multiply(frame);
-        camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-        renderer.resetState();renderer.setViewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
-        renderer.render(scene,camera);renderer.resetState();
+        if (renderer) {
+          camera.projectionMatrix.fromArray(args.defaultProjectionData.mainMatrix).multiply(frame);
+          camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+          renderer.resetState();renderer.setViewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
+          renderer.render(scene,camera);renderer.resetState();
+        }
         if(phase && !reduceMotion && !document.hidden && !timer) {
           timer=setTimeout(()=>{timer=undefined;if(active)map.triggerRepaint();},42);
         }
       },
-      onRemove(){renderer?.dispose();renderer=undefined;},
+      onRemove(){sources?.delete(scene);renderer?.dispose();renderer=undefined;},
     };
     function place() {
       const c=map!.getCenter();
       origin[0]=c.lng;origin[1]=c.lat;
+      if (sources) frame.fromArray(map!.transform.getMatrixForModel(origin,0));
       const east=111320*Math.cos(c.lat*Math.PI/180);
       for(const item of desired.current) {
         const model=resident.get(item.key);
@@ -127,6 +133,6 @@ export default function StationMapAssets({items,onLoaded,onPhase}: {items:Statio
       if(previousPhase) onPhase("");
       scene.clear();
     };
-  },[ref,onLoaded,onPhase]);
+  },[ref,onLoaded,onPhase,sources]);
   return null;
 }

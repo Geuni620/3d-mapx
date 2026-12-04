@@ -8,6 +8,12 @@
 - 역을 검색한 뒤 **노선 전체 보기**를 누르면 해당 노선과 환승역을 따라볼 수 있습니다. 승차 예시에서는 선두차가 진행 방향의 승강장 끝에 도착해 정지한 뒤 출입문이 열립니다. 외곽이 없는 역에는 대표 치수를 적용합니다.
 - 지구를 선택하면 택지정보시스템의 **계획인구**와 원문 링크를 확인할 수 있습니다. 확대하면 지구명과 함께 인구가 표시됩니다. 기존 소요시간 공유 링크는 지도에 경로와 분 단위 결과를 표시합니다. 예시 주소는 `/?od=별내,상봉&year=2040`입니다.
 
+### 데모·녹화 조명
+
+`/?quality=cinematic`으로 열면 현재 지도 테마에 맞춰 낮이나 밤 조명을 적용합니다. 촬영 시각은 `&lighting=day`, `&lighting=sunset`, `&lighting=night`로 고정할 수 있습니다. 예를 들어 `/?station=osm-node-5933687293&quality=cinematic&lighting=sunset`은 구의역을 석양으로 엽니다. 지도에서 낮·밤·자동을 누르면 고정을 풉니다.
+
+상세 줌에서 열차·역사·고가교가 그림자를 공유합니다. 구의·연신내 반경 240m 안에서는 기존 지도 건물에 촬영용 창 패턴을 입힙니다. **소요시간**을 열면 기본 지도 조명으로 돌아갑니다.
+
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 
 Currently, two official plugins are available:

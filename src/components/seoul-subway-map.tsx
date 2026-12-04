@@ -1,5 +1,5 @@
 import { lazy, Suspense, useMemo, useState, useEffect, type RefObject } from "react";
-import Map, { useMap, useControl, type MapRef } from "react-map-gl/maplibre";
+import MapView, { useMap, useControl, type MapRef } from "react-map-gl/maplibre";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import type { LayersList } from "@deck.gl/core";
 import { getSeoulTransitColors, SEOUL_TRANSIT_STYLES } from "../app/map-style";
@@ -16,6 +16,11 @@ import { capitalBounds } from "../features/subway/capital-network";
 import type { AtlasSelection } from "../features/atlas/map-search";
 import { focusedOperatingLine, mapTrainLines, type mapEntry } from "../features/atlas/map-navigation";
 import type { VisibleFacilities } from "../features/subway/station-map-volumes";
+import { lightingProfiles, mapAtmosphere, type LightingTime } from "../features/cinematic/lighting-preset";
+import { CinematicSources, type ModelSources } from "../features/cinematic/model-sources";
+import { nightBuildingColor } from "../features/night-pulse/night-building-color";
+
+const CinematicLayer = lazy(() => import("../features/cinematic/cinematic-layer"));
 
 const Volumes=lazy(()=>import("../features/subway/station-map-volumes"));
 const Focus=lazy(()=>import("../features/atlas/station-map-focus"));
@@ -31,12 +36,14 @@ const visibility={isRouteLayerVisible:true,isStationCircleLayerVisible:true,isTr
 const blank:LayersList=[];
 type FacilityModule=typeof import("../features/subway/station-facilities");
 
-export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,menuOpen,closeTravel,theme}:{
+export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,menuOpen,closeTravel,theme,lighting}:{
   mapRef:RefObject<MapRef|null>;entry:ReturnType<typeof mapEntry>;select:(s:AtlasSelection|null,boarding?:boolean)=>void;
-  changeReference:(key:string,close:boolean)=>void;travel:boolean;menuOpen:boolean;closeTravel:()=>void;theme:MapTheme;
+  changeReference:(key:string,close:boolean)=>void;travel:boolean;menuOpen:boolean;closeTravel:()=>void;theme:MapTheme;lighting?:LightingTime;
 }) {
   // 스타일을 통째로 바꾸면 React로 붙인 소스·레이어가 지워지므로 첫 스타일만 쓰고 색은 MapThemeColors가 바꾼다.
   const [initialStyle]=useState(()=>SEOUL_TRANSIT_STYLES[theme]);
+  const cinematic = Boolean(lighting);
+  const sources = useMemo<ModelSources | undefined>(() => cinematic ? new Map() : undefined, [cinematic]);
   const {selection,reference,closeup}=entry;
   const selectedLine=focusedOperatingLine(selection);
   const focusedLineId=selectedLine?.id;
@@ -58,7 +65,7 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,menuO
     if(entry.camera) map.jumpTo(entry.camera);
     else {map.jumpTo({elevation:0});map.fitBounds(capitalBounds,{duration:0,padding:38,pitch:0,bearing:0});}
   },[entry,mapRef,selection,travel]);
-  return <Map ref={mapRef} initialViewState={{...INITIAL_VIEW_STATE,zoom:9,pitch:0}} mapStyle={initialStyle}
+  return <MapView ref={mapRef} initialViewState={{...INITIAL_VIEW_STATE,zoom:9,pitch:0}} mapStyle={initialStyle}
     transformRequest={transformJayangTile} centerClampedToGround={false} maxPitch={75} maxZoom={24} style={{width:"100%",height:"100%"}}
     onLoad={e=>{if(!selection && !travel)e.target.fitBounds(capitalBounds,{duration:0,padding:38});}}
     onZoom={e=>{
@@ -83,7 +90,8 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,menuO
         select({kind,id:String(key)},id==="station-map-solids");return;
       }
     }}>
-    <MapThemeColors theme={theme}/>
+    <CinematicSources.Provider value={sources}>
+    <MapThemeColors theme={theme} lighting={lighting}/>
     <Suspense fallback={null}><Plans dark={theme==="dark"} districtId={selection?.kind==="district"?selection.id:""} railId={selection?.kind==="rail"?selection.id:""} routeFocused={Boolean(selectedLine)}/></Suspense>
     <CapitalRailLayers theme={theme} routes={!closeup} stations={!closeup} focusedLineId={focusedLineId}/>
     <SeoulSubwayLayers stations={stations} theme={theme} showRouteLabels={false} focusedLineId={focusedLineId}/>
@@ -95,23 +103,49 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,menuO
       change={changeReference} onClose={()=>select(null)}/></Suspense>}
     {travel && <Suspense fallback={null}><TravelRoute theme={theme} settingsOpen={menuOpen} onClose={closeTravel}/></Suspense>}
     {!selection && !travel && zoom>=14.3 && <small className="station-map-key">역사 입체 · 지하층은 지표에 펼친 단면</small>}
-  </Map>;
+    {lighting && sources && zoom >= 15.9 && <Suspense fallback={null}><CinematicLayer time={lighting} sources={sources}/></Suspense>}
+    </CinematicSources.Provider>
+  </MapView>;
 }
 
-function MapThemeColors({ theme }: { theme: MapTheme }) {
+function MapThemeColors({ theme, lighting }: { theme: MapTheme; lighting?: LightingTime }) {
   const { current: mapReference } = useMap();
   useEffect(() => {
     const map = mapReference?.getMap();
     if (!map) return;
+    let savedStyle: typeof map.style | undefined;
+    let restore: (() => void) | undefined;
     const apply = () => {
+      if (!map.style?.getLayer("background")) return;
       for (const { layerId, property, value } of getSeoulTransitColors(theme)) {
-        if (map.getLayer(layerId) && map.getPaintProperty(layerId, property) !== value) map.setPaintProperty(layerId, property, value);
+        const profile = lighting && lightingProfiles[lighting];
+        const color = lighting === "night" && layerId === "building" ? nightBuildingColor :
+          profile && layerId === "background" ? profile.pavement :
+          profile && layerId.startsWith("building") ? profile.building : value;
+        if (map.getLayer(layerId) && map.getPaintProperty(layerId, property) !== color) map.setPaintProperty(layerId, property, color);
+      }
+      if (lighting) {
+        if (savedStyle !== map.style) {
+          savedStyle = map.style;
+          const oldLight = map.getLight(), oldSky = map.getSky();
+          restore = () => {
+            if (savedStyle !== map.style || !map.style?.getLayer("background")) return;
+            map.setLight({anchor:"viewport",position:[1.15,210,30],color:"#ffffff",intensity:0.5,...oldLight});
+            map.style.setSky(oldSky);
+          };
+        }
+        const { light, sky } = mapAtmosphere(lighting);
+        map.setLight(light);
+        map.setSky(sky);
       }
     };
     apply();
     map.on("style.load", apply);
-    return () => { map.off("style.load", apply); };
-  }, [mapReference, theme]);
+    return () => {
+      map.off("style.load", apply);
+      restore?.();
+    };
+  }, [mapReference, theme, lighting]);
   return null;
 }
 
