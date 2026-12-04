@@ -1,7 +1,7 @@
 import dockData from "./data/ddareungi-docks.json";
-import type { Coordinate } from "./travel-time-data";
+import type { Coordinate, ServiceDay } from "./travel-time-data";
 import type { StationComplex, TravelNetwork } from "./travel-network";
-import { TRAVEL_PARAMETERS as P } from "./travel-time-parameters";
+import { BUS_HEADWAYS, TRAVEL_PARAMETERS as P } from "./travel-time-parameters";
 
 export const ACCESS_MODES = ["walk", "bike", "ddareungi", "bus", "car"] as const;
 export type AccessMode = (typeof ACCESS_MODES)[number];
@@ -61,6 +61,12 @@ function driveSeconds(meters: number, kmh: number) {
   return meters * 3.6 / kmh;
 }
 
+// 우회와 정류장 보행을 반영한 차내 거리만 나눈다. 같은 차량으로 이동하며 시간은 구간별로 합산한다.
+function roadDistances(meters: number) {
+  const local = Math.min(meters, P.localRoadMeters.value);
+  return { local, trunk: meters - local };
+}
+
 function rentalTrip(from: Coordinate, to: Coordinate) {
   const starts = nearbyDocks(from);
   if (!starts.length) return;
@@ -82,7 +88,7 @@ function rentalTrip(from: Coordinate, to: Coordinate) {
 }
 
 export function estimateAccessLeg(
-  mode: AccessMode, role: AccessLeg["role"], from: Coordinate, to: Coordinate, name: string,
+  mode: AccessMode, role: AccessLeg["role"], from: Coordinate, to: Coordinate, name: string, day: ServiceDay = "DAY",
 ): AccessLeg | null {
   const straight = haversineMeters(from, to);
   const parts: AccessLeg["parts"] = [];
@@ -114,21 +120,28 @@ export function estimateAccessLeg(
       const stopWalk = P.busStopWalk.value;
       const ride = (straight - 2 * stopWalk / P.walkDetour.value) * P.roadDetour.value;
       if (ride <= 0) return null;
+      const { local, trunk } = roadDistances(ride);
+      const [feeder, regional] = BUS_HEADWAYS[day];
+      const headway = feeder.value + (regional.value - feeder.value) * (trunk / ride);
       meters = 2 * stopWalk + ride;
       parts.push({ label: "정류장까지 보행", seconds: stopWalk / P.walkSpeed.value },
-        { label: "버스 대기", seconds: P.busHeadway.value * 60 * P.busWaitRatio.value },
-        { label: "버스 차내", seconds: driveSeconds(ride, P.busSpeed.value) },
-        { label: "하차 후 보행", seconds: stopWalk / P.walkSpeed.value });
+        { label: "버스 대기", seconds: headway * 60 * P.busWaitRatio.value },
+        { label: "버스 차내 · 시내", seconds: driveSeconds(local, P.busSpeed.value) });
+      if (trunk > 0) parts.push({ label: "버스 차내 · 광역 추정", seconds: driveSeconds(trunk, P.regionalBusSpeed.value) });
+      parts.push({ label: "하차 후 보행", seconds: stopWalk / P.walkSpeed.value });
       break;
     }
-    case "car":
+    case "car": {
       if (role === "egress" || straight === 0) return null;
       meters = straight * P.roadDetour.value;
+      const { local, trunk } = roadDistances(meters);
       parts.push({ label: "출차", seconds: P.carDeparture.value },
-        { label: "승용차 주행", seconds: driveSeconds(meters, P.carSpeed.value) },
-        role === "access" ? { label: "환승주차·역까지 보행", seconds: P.parkRideParking.value }
-          : { label: "목적지 주차·보행", seconds: P.destinationParking.value });
+        { label: "승용차 주행 · 시내", seconds: driveSeconds(local, P.carSpeed.value) });
+      if (trunk > 0) parts.push({ label: "승용차 주행 · 도시고속 추정", seconds: driveSeconds(trunk, P.expresswaySpeed.value) });
+      parts.push(role === "access" ? { label: "환승주차·역까지 보행", seconds: P.parkRideParking.value }
+        : { label: "목적지 주차·보행", seconds: P.destinationParking.value });
       break;
+    }
   }
   return { kind: "access", role, mode, seconds: parts.reduce((sum, part) => sum + part.seconds, 0),
     meters, from, to, name, estimated: true, parts, path };
@@ -168,7 +181,7 @@ export function stationConnections(
       if (meters > radii[mode] || count >= limit) break;
       const from = role === "access" ? point : complex.coordinate;
       const to = role === "egress" ? point : complex.coordinate;
-      const leg = estimateAccessLeg(mode, role, from, to, complex.name);
+      const leg = estimateAccessLeg(mode, role, from, to, complex.name, network.band.day);
       if (leg) {
         connections.push({ complex, leg });
         count++;

@@ -1,3 +1,5 @@
+import type { ServiceDay } from "./travel-time-data";
+
 // 소요시간 계산에 쓰는 모든 상수는 여기 한 곳에 둔다. 근거 패널이 이 목록을 그대로 읽는다.
 // status 기준: "출처" = 1차 자료에서 값 확인, "문헌 가정" = 논문·지침이 분석 가정으로 쓴 값,
 // "가정값" = 이 프로젝트가 정한 값(출처 미확인). 가정값은 UI에서 반드시 배지로 드러낸다.
@@ -49,6 +51,15 @@ function accessAssumption(label: string, value: number, unit: string, note: stri
   return { label, value, unit, status: "가정값", sourceLabel: "앱 모델 가정", sourceUrl: undefined, checkedAt: accessCheckedAt, note };
 }
 
+function busHeadway(label: string, value: number, routes: number): TravelParameter {
+  return {
+    label, value, unit: "분", status: "출처", checkedAt: accessCheckedAt,
+    sourceLabel: "서울시 버스운행노선 정보 (2026-11-02)",
+    sourceUrl: "https://data.seoul.go.kr/dataList/OA-15066/F/1/datasetView.do",
+    note: `해당 요일·유형의 배차간격이 양수인 ${routes}개 노선 산술평균. 공동배차 노선은 한 번만 집계. 수도권에 대용한다.`,
+  };
+}
+
 export const TRAVEL_PARAMETERS = {
   walkSpeed: {
     label: "보행속도",
@@ -66,20 +77,34 @@ export const TRAVEL_PARAMETERS = {
   bikeRadius: accessAssumption("자전거 연결 반경", 5000, "m", "개인 자전거와 따릉이로 역까지 이동할 범위의 상한이다."),
   busRadius: accessAssumption("버스 연결 반경", 15000, "m", "노선 자료 없이 역 연결을 추정할 생활권 범위를 제한한다."),
   parkRideRadius: accessAssumption("환승주차 연결 반경", 25000, "m", "출발지에서 역까지 운전할 범위의 상한이다. 단독 주행에는 적용하지 않는다."),
-  bikeSpeed: accessAssumption("자전거 주행속도", 15, "km/h", "경사·이용자별 속도 자료가 없어 두 자전거 수단에 같은 속도를 적용한다."),
+  bikeSpeed: { label: "자전거 도시부 주행속도", value: 11.35, unit: "km/h", status: "출처", checkedAt: accessCheckedAt,
+    sourceLabel: "서울시·한양대, 서울시 자전거도로 이용행태 분석 및 활성화 방안 연구 (2022)",
+    sourceUrl: "https://opengov.seoul.go.kr/research/26057146",
+    note: "표 52의 주행조사 평균. 개인 자전거와 따릉이에 공통 적용하며 대여·반납은 별도로 더한다." },
   bikeDetour: accessAssumption("자전거 우회계수", 1.25, "배", "자전거 도로망의 굴곡을 직선거리의 배수로 근사한다."),
   bikeHandle: accessAssumption("개인 자전거 준비·정리", 60, "초", "한 구간의 잠금 해제·주차 또는 접기·펴기 시간이다. 하차역에서는 접이식 자전거 지참을 가정한다."),
   dockWalkRadius: accessAssumption("따릉이 대여소 보행 반경", 400, "m", "양 끝 각각에서 이 직선 반경 안에 있는 대여소만 짝지어 비교한다."),
   dockRental: accessAssumption("따릉이 대여", 90, "초", "대여 인증과 잠금 해제에 드는 시간이다. 재고는 확인하지 않는다."),
   dockReturn: accessAssumption("따릉이 반납", 60, "초", "거치와 반납 확인에 드는 시간이다. 빈 거치대가 있다고 가정한다."),
   roadDetour: accessAssumption("자동차 도로 우회계수", 1.35, "배", "도로망을 탐색하지 않아 승용차와 버스의 주행 직선거리에 곱한다."),
-  busSpeed: { label: "버스 평균 통행속도", value: 17.1, unit: "km/h", ...speedReport,
-    note: "본문 11쪽, 서울 전체 버스 평균. 수도권 모든 시간대·비교 연도에 같은 값을 적용한다." },
-  busHeadway: accessAssumption("버스 배차간격", 10, "분", "노선별 배차를 특정할 수 없어 균등 간격 도착을 가정하고 평균 절반을 기다린다."),
-  busWaitRatio: accessAssumption("버스 대기 / 배차간격", 0.5, "배", "버스가 일정 간격으로 다니고 승객이 임의 시점에 도착한다고 가정한 평균이다."),
+  localRoadMeters: accessAssumption("시내 주행거리 상한 (양 끝 합계)", 6000, "m",
+    "도로망·실제 노선이 없어 출발·도착 쪽 각각 3km를 시내 주행으로 본다. 전체 주행거리가 짧으면 전부 시내, 초과분은 도시고속·광역 구간으로 추정한다."),
+  busSpeed: { label: "지선형 버스 통행속도", value: 16.5, unit: "km/h", ...speedReport,
+    note: "본문 12쪽, 서울 지선형의 연평균. 정차가 잦은 시내 연결 구간에 적용한다." },
+  regionalBusSpeed: { label: "광역형 버스 통행속도", value: 22.7, unit: "km/h", ...speedReport,
+    note: "본문 11~12쪽, 서울 광역형 7개 노선 평균. 긴 구간의 대용값이며 해당 경기도 노선의 실측은 아니다." },
+  busHeadway: busHeadway("평일 지선 버스 배차간격", 13.2, 242),
+  regionalBusHeadway: busHeadway("평일 광역 버스 배차간격", 16.2, 13),
+  saturdayBusHeadway: busHeadway("토요일 지선 버스 배차간격", 14.4, 222),
+  saturdayRegionalBusHeadway: busHeadway("토요일 광역 버스 배차간격", 14.4, 7),
+  holidayBusHeadway: busHeadway("휴일 지선 버스 배차간격", 15.8, 222),
+  holidayRegionalBusHeadway: busHeadway("휴일 광역 버스 배차간격", 15.3, 7),
+  busWaitRatio: accessAssumption("버스 대기 / 배차간격", 0.5, "배", "실제 노선을 모르므로 요일별 지선·광역 배차를 각 주행거리 비중으로 가중한다. 균등 배차·임의 도착을 가정해 절반을 한 번 더한다."),
   busStopWalk: accessAssumption("버스 정류장 보행거리", 150, "m", "양 끝 각각의 보행거리다. 보행분을 제외해 차량 이동거리가 남을 때만 버스를 비교한다."),
-  carSpeed: { label: "승용차 평균 통행속도", value: 22.5, unit: "km/h", ...speedReport,
-    note: "본문 7쪽, 서울 전체 승용차 평균(택시 GPS). 수도권 모든 시간대·비교 연도에 같은 값을 적용한다." },
+  carSpeed: { label: "승용차 보조간선도로 통행속도", value: 20.8, unit: "km/h", ...speedReport,
+    note: "본문 7쪽, 보조간선도로 연평균(택시 GPS). 양 끝 시내 구간에 적용한다." },
+  expresswaySpeed: { label: "승용차 도시고속도로 통행속도", value: 51.0, unit: "km/h", ...speedReport,
+    note: "본문 7쪽, 서울 도시고속도로 연평균. 긴 주행의 중간 구간에 적용하며 실제 고속도로 진입과 시간대별 정체는 확인하지 않는다." },
   carDeparture: accessAssumption("승용차 출차", 120, "초", "차량 접근과 출차 시간을 한 번 더한다."),
   parkRideParking: accessAssumption("환승주차·역까지 보행", 600, "초", "후보 역에서 주차 후 게이트까지 이동하는 시간이다. 주차면이 있다고 가정한다."),
   destinationParking: accessAssumption("목적지 주차·보행", 300, "초", "단독 주행의 주차 및 최종 목적지 보행 시간을 한 번 더한다."),
@@ -139,6 +164,12 @@ export const TRAVEL_PARAMETERS = {
     note: "같은 역에서 다른 계통으로 갈아탈 때 거리 자료가 없으면 보행 0, 대기만 반영(성수·신도림·강동은 환승거리 자료 사용)",
   },
 } satisfies Record<string, TravelParameter>;
+
+export const BUS_HEADWAYS = {
+  DAY: [TRAVEL_PARAMETERS.busHeadway, TRAVEL_PARAMETERS.regionalBusHeadway],
+  SAT: [TRAVEL_PARAMETERS.saturdayBusHeadway, TRAVEL_PARAMETERS.saturdayRegionalBusHeadway],
+  END: [TRAVEL_PARAMETERS.holidayBusHeadway, TRAVEL_PARAMETERS.holidayRegionalBusHeadway],
+} satisfies Record<ServiceDay, [TravelParameter, TravelParameter]>;
 
 export const WALK_SENSITIVITY = [
   {

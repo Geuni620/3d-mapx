@@ -128,7 +128,16 @@ describe("실데이터 연도별 경로", () => {
     expect(direct.totalSeconds).toBe(direct.legs[0].seconds);
     expect(byMode.get("auto")).toEqual(findTravelRoute(network, paju, nearSeoul));
     expect(byMode.get("auto")!.totalSeconds).toBeLessThan(direct.totalSeconds);
-    expect(byMode.get("auto")!.totalSeconds).toBe(byMode.get("bike")!.totalSeconds);
+    expect(byMode.get("auto")!.totalSeconds).toBe(byMode.get("car")!.totalSeconds);
+  });
+
+  it("파주→서울역 공유 화면의 세 연도 비교는 같은 도로 모델과 정수 분을 사용한다", () => {
+    const origin: TravelEndpoint = { kind: "point", coordinate: [126.69, 37.75] };
+    for (const network of networks) {
+      const rows = compareAccessModes(network, origin, nearSeoul);
+      expect(Object.fromEntries(rows.map(({ mode, route }) => [mode, route && Math.round(route.totalSeconds / 60)])))
+        .toEqual({ auto: 60, walk: null, bike: null, ddareungi: null, bus: 64, car: 60, "car-only": 69 });
+    }
   });
 
   it("도착지가 외곽이면 하차 후 버스를 쓰고, 하차역에서 승용차를 새로 꺼내지 않는다", () => {

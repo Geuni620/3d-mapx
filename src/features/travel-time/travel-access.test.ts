@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ACCESS_MODES, estimateAccessLeg, haversineMeters, stationConnections, walkSeconds } from "./travel-access";
-import { TRAVEL_PARAMETERS as P } from "./travel-time-parameters";
+import { BUS_HEADWAYS, TRAVEL_PARAMETERS as P } from "./travel-time-parameters";
 import { BASE_GRAPH, FUTURE_LINES, type Coordinate } from "./travel-time-data";
 import { buildTravelNetwork, TIME_BANDS } from "./travel-network";
 
@@ -57,6 +57,52 @@ describe("도로 구간 시간 구성", () => {
     expect(parking.parts.map(part => part.seconds)).toEqual([P.carDeparture.value, drive, P.parkRideParking.value]);
     expect(direct.parts.map(part => part.seconds)).toEqual([P.carDeparture.value, drive, P.destinationParking.value]);
     expect(estimateAccessLeg("car", "egress", from, to, "")).toBeNull();
+  });
+
+  it.each(["access", "direct"] as const)("장거리 승용차 %s는 도로별 주행시간을 합하고 해당 주차 시간만 더한다", role => {
+    const leg = estimateAccessLeg("car", role, [126.69, 37.75], [126.9727, 37.557], "")!;
+    const urbanSeconds = P.localRoadMeters.value * 3.6 / P.carSpeed.value;
+    const expressSeconds = (leg.meters - P.localRoadMeters.value) * 3.6 / P.expresswaySpeed.value;
+    const parking = role === "access" ? P.parkRideParking : P.destinationParking;
+    expect(leg.parts.map(part => part.seconds)).toEqual([P.carDeparture.value, urbanSeconds, expressSeconds, parking.value]);
+    expect(leg.seconds).toBeLessThan(P.carDeparture.value + leg.meters * 3.6 / P.carSpeed.value + parking.value);
+  });
+
+  it.each(["DAY", "SAT", "END"] as const)("장거리 버스 %s는 시내·광역 차내시간과 그 요일의 평균 대기 한 번을 합한다", day => {
+    const leg = estimateAccessLeg("bus", "egress", from, [127.05, 37.56], "", day)!;
+    const ride = leg.meters - 2 * P.busStopWalk.value;
+    const trunk = ride - P.localRoadMeters.value;
+    const [localHeadway, regionalHeadway] = BUS_HEADWAYS[day];
+    const wait = (localHeadway.value * P.localRoadMeters.value + regionalHeadway.value * trunk) / ride * 60 * P.busWaitRatio.value;
+    expect(leg.parts).toHaveLength(5);
+    expect(leg.parts[1].seconds).toBeCloseTo(wait, 8);
+    expect(leg.parts[2].seconds).toBeCloseTo(P.localRoadMeters.value * 3.6 / P.busSpeed.value);
+    expect(leg.parts[3].seconds).toBeCloseTo(trunk * 3.6 / P.regionalBusSpeed.value);
+    expect(leg.seconds).toBeCloseTo(2 * P.busStopWalk.value / P.walkSpeed.value + wait + leg.parts[2].seconds + leg.parts[3].seconds);
+  });
+
+  it.each(["car", "bus"] as const)("%s의 거리가 경계에서 1m씩 늘면 시간도 연속해서 증가한다", mode => {
+    const latitudeDegree = haversineMeters([127, 37], [127, 38]);
+    const stopApproach = mode === "bus" ? 2 * P.busStopWalk.value / P.walkDetour.value : 0;
+    const seconds = [-1, 0, 1].map(offset => {
+      const straightMeters = stopApproach + (P.localRoadMeters.value + offset) / P.roadDetour.value;
+      return estimateAccessLeg(mode, "access", [127, 37], [127, 37 + straightMeters / latitudeDegree], "")!.seconds;
+    });
+    expect(seconds[1] - seconds[0]).toBeGreaterThan(0);
+    expect(seconds[2] - seconds[1]).toBeGreaterThan(0);
+    expect(seconds[2] - seconds[0]).toBeLessThan(1);
+  });
+
+  it("역 연결은 선택한 요일의 배차를 양쪽 끝의 버스 대기에 반영한다", () => {
+    for (const band of TIME_BANDS.filter(band => band.hour === 13)) {
+      const network = buildTravelNetwork(BASE_GRAPH, FUTURE_LINES.lines, 2026, band);
+      for (const role of ["access", "egress"] as const) {
+        const [candidate] = stationConnections(network, from, role, ["bus"]);
+        const leg = candidate.leg!;
+        expect(leg.parts.find(part => part.label === "버스 대기")!.seconds)
+          .toBeCloseTo(BUS_HEADWAYS[band.day][0].value * 60 * P.busWaitRatio.value);
+      }
+    }
   });
 
   it("각 수단의 후보 수와 반경을 지키고 따릉이는 대여소에 연결되는 역을 찾는다", () => {
