@@ -6,7 +6,8 @@ import type { Coordinate, FutureLine } from "./travel-time-data";
 import { endpointCoordinate } from "./travel-time-format";
 import type { TravelNetwork } from "./travel-network";
 import type { TravelEndpoint, TravelRoute } from "./travel-route";
-import type { AccessLeg } from "./travel-access";
+import type { AccessLeg, AccessMode } from "./travel-access";
+import { busColor, busRides } from "./bus-ride-display";
 import { ACCESS_COLORS } from "./travel-mode-display";
 import { TravelModeIcon } from "./travel-mode-icon";
 import { describeOpening, isLineOpen, type TravelYear } from "./travel-years";
@@ -63,12 +64,29 @@ function stationFeatures(lines: FutureLine[], year: TravelYear, showReference: b
 }
 
 
-function accessLines(leg: AccessLeg) {
+type AccessLine = { mode: AccessMode; path: Coordinate[]; busColor?: string };
+
+function accessLines(leg: AccessLeg, theme: MapTheme): AccessLine[] {
+  const rides = busRides(leg);
+  if (rides.length) {
+    const lines: AccessLine[] = [];
+    let from = leg.from;
+    function walkTo(stop: Coordinate) {
+      if (from[0] !== stop[0] || from[1] !== stop[1]) lines.push({ mode: "walk", path: [from, stop] });
+    }
+    for (const ride of rides) {
+      walkTo(ride.board.coordinate);
+      lines.push({ mode: "bus", path: ride.path, busColor: busColor(ride)[theme] });
+      from = ride.alight.coordinate;
+    }
+    walkTo(leg.to);
+    return lines;
+  }
   // 따릉이 path는 출발지·대여소·반납소·도착지 순이다.
   if (leg.mode === "ddareungi" && leg.path.length === 4) {
     const [from, rent, drop, to] = leg.path;
     return [{ mode: "walk", path: [from, rent] }, { mode: "ddareungi", path: [rent, drop] },
-      { mode: "walk", path: [drop, to] }] as const;
+      { mode: "walk", path: [drop, to] }];
   }
   return [{ mode: leg.mode, path: leg.path }];
 }
@@ -83,14 +101,37 @@ function routeFeatures(route: TravelRoute | null, network: TravelNetwork, theme:
         geometry: { type: "LineString" as const, coordinates: leg.path },
       }];
       if (leg.kind === "access") {
-        return accessLines(leg).map(({ mode, path }) => ({
+        return accessLines(leg, theme).map(({ mode, path, busColor }) => ({
           type: "Feature" as const,
-          properties: { kind: "access", mode, color: ACCESS_COLORS[mode][theme] },
-          geometry: { type: "LineString" as const, coordinates: [...path] },
+          properties: { kind: busColor ? "bus-ride" : "access", mode, color: busColor ?? ACCESS_COLORS[mode][theme] },
+          geometry: { type: "LineString" as const, coordinates: path },
         }));
       }
       return [];
     }),
+  };
+}
+
+function busStopFeatures(route: TravelRoute | null, theme: MapTheme) {
+  const stops = new Map<string, { name: string; role: string; color: string; coordinate: Coordinate }>();
+  for (const leg of route?.legs ?? []) {
+    if (leg.kind !== "access") continue;
+    for (const ride of busRides(leg)) {
+      for (const [role, stop] of [["승차", ride.board], ["하차", ride.alight]] as const) {
+        // 서울·경기 노선이 같은 승강장을 서로 다른 ID로 제공할 수 있다.
+        const key = `${stop.coordinate.join(",")}/${stop.name}`;
+        const previous = stops.get(key);
+        if (previous && previous.role !== role) previous.role = "승·하차";
+        else if (!previous) stops.set(key, { name: stop.name, role, color: busColor(ride)[theme], coordinate: stop.coordinate });
+      }
+    }
+  }
+  return {
+    type: "FeatureCollection" as const,
+    features: Array.from(stops.values(), ({ name, role, color, coordinate }) => ({
+      type: "Feature" as const, properties: { name, role, color },
+      geometry: { type: "Point" as const, coordinates: coordinate },
+    })),
   };
 }
 
@@ -177,7 +218,7 @@ export function TravelTimeLayers({ lines, year, showReference, route, network, t
     <Source id="travel-route" type="geojson" data={routeFeatures(route, network, theme)}>
       <Layer id="travel-route-casing" type="line" beforeId={BUILDING_LAYER_ID} layout={{ "line-cap": "round", "line-join": "round" }}
         paint={{ "line-color": dark ? "#020403" : "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 9, 5.5, 15, 10], "line-opacity": 0.92 }} />
-      <Layer id="travel-route-line" type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "kind"], "ride"]}
+      <Layer id="travel-route-line" type="line" beforeId={BUILDING_LAYER_ID} filter={["in", ["get", "kind"], ["literal", ["ride", "bus-ride"]]]}
         layout={{ "line-cap": "round", "line-join": "round" }}
         paint={{ "line-color": ["get", "color"], "line-width": ["interpolate", ["linear"], ["zoom"], 9, 3.5, 15, 6.3] }} />
       <Layer id="travel-route-walk" type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "kind"], "access"]}
@@ -190,6 +231,18 @@ export function TravelTimeLayers({ lines, year, showReference, route, network, t
       <Layer id={FLOW_LAYER_ID} type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "kind"], "ride"]}
         layout={{ "line-join": "round" }}
         paint={{ "line-color": "#ffffff", "line-opacity": 0.75, "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1, 15, 2], "line-dasharray": FLOW_STEPS[0] }} />
+    </Source>
+    <Source id="travel-bus-stops" type="geojson" data={busStopFeatures(route, theme)}>
+      <Layer id="travel-bus-stop-ring" type="circle"
+        paint={{ "circle-radius": 4.5, "circle-color": dark ? "#13221c" : "#ffffff",
+          "circle-stroke-color": ["get", "color"], "circle-stroke-width": 2.5 }} />
+      <Layer id="travel-bus-stop-label" type="symbol"
+        layout={{
+          "text-field": ["concat", ["get", "role"], " · ", ["get", "name"]],
+          "text-font": ["Noto Sans Regular"], "text-size": 12, "text-max-width": 13,
+          "text-variable-anchor": ["top", "bottom", "left", "right"], "text-radial-offset": 0.85,
+        }}
+        paint={{ "text-color": dark ? "#f5faf7" : "#162b23", "text-halo-color": dark ? "#13221c" : "#ffffff", "text-halo-width": 2 }} />
     </Source>
     {Array.from(docks, ([key, coordinate]) => (
       <Marker key={key} longitude={coordinate[0]} latitude={coordinate[1]} anchor="center">

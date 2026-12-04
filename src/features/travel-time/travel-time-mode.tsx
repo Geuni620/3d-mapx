@@ -11,11 +11,18 @@ import { TravelTimePanel, type YearResult } from "./travel-time-panel";
 import { compareAccessModes, type TravelEndpoint } from "./travel-route";
 import { readTravelUrl, writeTravelUrl } from "./travel-url";
 import { TRAVEL_YEARS, type TravelYear } from "./travel-years";
+import type { BusLoadStatus } from "./bus-ride-display";
 import "./travel-time.css";
 
 const STATION_PICK_RADIUS_PX = 18;
 
-export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme: MapTheme; settingsOpen: boolean; onClose: () => void }) {
+export default function TravelTimeMode({ theme, settingsOpen, onClose, busStatus = "idle", compareModes = compareAccessModes }: {
+  theme: MapTheme;
+  settingsOpen: boolean;
+  onClose: () => void;
+  busStatus?: BusLoadStatus;
+  compareModes?: typeof compareAccessModes;
+}) {
   const { current: mapRef } = useMap();
   const [initial] = useState(() => readTravelUrl(location.search));
   const [year, setYear] = useState<TravelYear>(initial.year ?? TRAVEL_YEARS[0]);
@@ -32,8 +39,8 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
   );
   const comparisons = useMemo(() => networks.map(network => {
     const { origin, destination } = od;
-    return origin && destination ? compareAccessModes(network, origin, destination) : [];
-  }), [networks, od]);
+    return origin && destination ? compareModes(network, origin, destination) : [];
+  }), [networks, od, compareModes]);
   const results = useMemo<YearResult[]>(() => networks.map((network, i) => ({
     year: network.year, network, choices: comparisons[i],
     route: comparisons[i].find(choice => choice.mode === mode)?.route ?? null,
@@ -114,6 +121,7 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
       route={current.route} network={current.network} theme={theme} origin={od.origin} destination={od.destination} />
     <TravelTimePanel
       results={results}
+      busStatus={busStatus}
       mode={mode}
       onMode={setMode}
       showReference={showReference}
