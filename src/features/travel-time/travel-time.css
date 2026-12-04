@@ -310,7 +310,7 @@
 }
 .travel-badge[data-status="출처"], .travel-badge[data-status="목표"] { color: var(--travel-badge-source); }
 .travel-badge[data-status="문헌 가정"] { color: var(--travel-badge-literature); }
-.travel-badge[data-status="가정값"] { color: var(--travel-badge-assumed); }
+.travel-badge[data-status="가정값"], .travel-delay-risk { color: var(--travel-badge-assumed); }
 .travel-badge[data-status="보도 기준"] { color: var(--travel-badge-reported); }
 .travel-badge[data-status="개통연도 미정"] { color: var(--travel-badge-unknown); }
 
@@ -328,6 +328,7 @@
 .travel-basis-list li { padding: 8px 10px; border-radius: 9px; background: var(--travel-row); }
 .travel-basis-list li p { margin-top: 3px; }
 .travel-basis-head { display: flex; align-items: center; gap: 8px; }
+.travel-basis-line .travel-basis-head { flex-wrap: wrap; }
 .travel-basis-head span:first-child { flex: 1; min-width: 0; font-weight: 650; }
 .travel-basis-head b { font-weight: 760; white-space: nowrap; }
 .travel-basis-line .travel-basis-head span:nth-child(2) { flex: 1; font-weight: 700; }
