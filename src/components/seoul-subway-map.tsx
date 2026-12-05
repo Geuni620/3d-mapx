@@ -10,6 +10,7 @@ import { createSubwayVisualLevel, createSubwayDeckLayers, createSubwayDeckView, 
 import { SUBWAY_STATION_LABEL_LAYER_ID } from "../features/subway/subway-layer-ids";
 import { transformJayangTile } from "../features/subway/jayang-tile-protocol";
 import { SeoulSubwayLayers } from "./seoul-subway-layers";
+import { MapSky } from "./map-sky";
 import { CapitalRailLayers, REGIONAL_LABEL, REGIONAL_STOP } from "./capital-rail-layers";
 import { capitalBounds } from "../features/subway/capital-network";
 import type { AtlasSelection } from "../features/atlas/map-search";
@@ -95,6 +96,7 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,menuO
     }}>
     <CinematicSources.Provider value={sources}>
     <MapThemeColors theme={theme} lighting={lighting}/>
+    <MapSky theme={theme}/>
     <Suspense fallback={null}><Plans dark={theme==="dark"} districtId={selection?.kind==="district"?selection.id:""} railId={selection?.kind==="rail"?selection.id:""} routeFocused={Boolean(selectedLine)}/></Suspense>
     <CapitalRailLayers theme={theme} routes={!closeup} stations={!closeup} focusedLineId={focusedLineId}/>
     <SeoulSubwayLayers stations={stations} theme={theme} showRouteLabels={false} focusedLineId={focusedLineId}/>
