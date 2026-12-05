@@ -209,7 +209,7 @@ function BusRideDetails({ ride }: { ride: BusRide }) {
     <b><span className="travel-stop-role">승차</span> {ride.board.name} → <span className="travel-stop-role">하차</span> {ride.alight.name}</b>
     <small>{ride.stopCount}개 정류장 · 대기 {minutesText(ride.waitSeconds)}분 · 차내 {minutesText(ride.rideSeconds)}분
       {" · "}{ride.headwayMinutes === null ? "배차 정보 없음" : `배차 ${ride.headwayMinutes}분`}</small>
-    {ride.shape === "stops" && <small>정류장 연결 근사</small>}
+    <small>{ride.shape === "line" ? "도로 형상" : "정류장 연결 근사"}</small>
   </div>;
 }
 
@@ -522,9 +522,14 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
       <summary>계산식과 가정값</summary>
       <p className="travel-formula">지하철 경유 = 출발지 접근 + 진입 + 대기 + 차내 + 환승 + 진출 + 도착지 이동</p>
       <p>따릉이는 대여·반납이 가능한 것으로 가정합니다. <a href={DOCK_SOURCE.sourceUrl} target="_blank" rel="noreferrer">{DOCK_SOURCE.sourceLabel}</a> (확인 {DOCK_SOURCE.checkedAt})</p>
-      <p>버스는 세 연도 모두 현재 정류장 순서로 연결합니다. 정류장 사이 선과 보행·대기·차내 시간은 앱 추정입니다.
+      <p>버스는 세 연도 모두 현재 노선을 사용합니다. 공식 도로 형상이 정류장 순서와 맞는 구간은 도로를 따라 표시합니다.
+        그 밖의 구간은 정류장을 직선으로 잇습니다. 보행·대기·차내 시간은 앱 추정이며, 차내 거리는 정류장 사이 거리로 계산합니다.
         {" "}<a href="https://data.seoul.go.kr/dataList/OA-1095/S/1/datasetView.do" target="_blank" rel="noreferrer">서울 열린데이터광장</a>
         {" · "}<a href="https://gbis.go.kr/" target="_blank" rel="noreferrer">경기버스정보</a></p>
+      <p>도로 형상 출처는 공공데이터포털의{" "}
+        <a href="https://www.data.go.kr/data/15000193/openapi.do" target="_blank" rel="noreferrer">서울특별시_노선정보조회 (getRoutePath, 15000193)</a>
+        {" "}(이용허락 제1유형 · 출처표시)와{" "}
+        <a href="https://www.data.go.kr/data/15080658/openapi.do" target="_blank" rel="noreferrer">경기도_기반정보 관리 (15080658)</a>입니다.</p>
       <p>
         경로는 연도별 그래프(역·승강장·구간)에서 총 시간이 가장 짧은 것을 고릅니다. 기존선 차내시간은
         서울교통공사 운행시각표({BASE_GRAPH.edition}) 역간 시간의 중앙값, 대기는 선택한 시간대 배차간격의 절반입니다.

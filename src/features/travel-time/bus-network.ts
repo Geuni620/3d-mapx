@@ -18,11 +18,19 @@ export interface PackedBusNetwork {
   patterns: [region: 0 | 1, id: number, name: string, type: string, days: Service[], calls: number[]][];
 }
 
+export interface PackedBusShapes {
+  version: 1;
+  networkPatterns: number;
+  networkSha256: string;
+  shapes: [patternIndex: number, deltas: number[], anchors: number[]][];
+}
+
 interface Pattern {
   data: PackedBusNetwork["patterns"][number];
   cumulative: Float64Array;
   regional: boolean;
   speed: number;
+  shape?: { coordinates: Int32Array; anchors: number[] };
 }
 interface Candidate {
   pattern: Pattern;
@@ -40,6 +48,15 @@ const cell = (degrees: number) => Math.floor(degrees * 100);
 // 정수 격자 좌표는 지구의 경위도 범위에서 겹치지 않는다.
 const gridKey = (x: number, y: number) => x * 20000 + y;
 
+function roadSegment(shape: NonNullable<Pattern["shape"]>, board: number, alight: number) {
+  const path: Coordinate[] = [];
+  for (let i = shape.anchors[board]; i <= shape.anchors[alight]; i++) {
+    path.push([shape.coordinates[i * 2] / 1e5, shape.coordinates[i * 2 + 1] / 1e5]);
+  }
+  // 인접 정류장들이 같은 도로 지점에 투영되면 탑승선이 사라지므로 정류장 선으로 돌린다.
+  return path.some(([x, y]) => x !== path[0][0] || y !== path[0][1]) ? path : undefined;
+}
+
 function inService(service: NonNullable<Service>, hour: number) {
   const [, first, last] = service;
   if (first === null || last === null) return true;
@@ -53,6 +70,7 @@ export class BusNetwork {
   private south = Infinity;
   private north = -Infinity;
   private visits: [Pattern, number][][];
+  private patterns: Pattern[] = [];
   private nearbyCache = new WeakMap<Coordinate, { stop: number; walk: number }[]>();
 
   constructor(raw: PackedBusNetwork) {
@@ -68,6 +86,7 @@ export class BusNetwork {
         : type === "순환" ? P.circularBusSpeed : P.busSpeed;
       const cumulative = new Float64Array(calls.length);
       const pattern: Pattern = { data, cumulative, regional, speed: speed.value };
+      this.patterns.push(pattern);
       for (let i = 0; i < calls.length; i++) {
         const stop = calls[i] >> 2;
         if (calls[i] & 3) this.visits[stop].push([pattern, i]);
@@ -84,6 +103,22 @@ export class BusNetwork {
       if (bucket) bucket.push(i);
       else this.grid.set(key, [i]);
     });
+  }
+
+  attachShapes(raw: PackedBusShapes) {
+    if (raw.version !== 1 || raw.networkPatterns !== this.patterns.length) {
+      console.warn("버스 형상과 버스망의 버전 또는 패턴 수가 달라 정류장 연결선을 사용합니다.");
+      return false;
+    }
+    for (const [index, deltas, anchors] of raw.shapes) {
+      const pattern = this.patterns[index];
+      if (!pattern || anchors.length !== pattern.data[5].length) continue;
+      // 전체 형상은 정수로 보관하고 검색에 선택된 구간만 경위도 쌍으로 펼친다.
+      const coordinates = Int32Array.from(deltas);
+      for (let i = 2; i < coordinates.length; i++) coordinates[i] += coordinates[i - 2];
+      pattern.shape = { coordinates, anchors };
+    }
+    return true;
   }
 
   private nearby(point: Coordinate) {
@@ -149,11 +184,13 @@ export class BusNetwork {
       const { pattern, start, end, wait, headway, rideMeters } = winner;
       const [region, id, name, type, , calls] = pattern.data;
       const segment = calls.slice(start, end + 1);
+      const road = pattern.shape && roadSegment(pattern.shape, start, end);
       const ride: BusRide = {
         routeId: String(id), routeName: name, routeType: type, region: region ? "gyeonggi" : "seoul",
         board: this.stops[calls[start] >> 2], alight: this.stops[calls[end] >> 2],
         stopCount: segment.slice(1).filter(code => code & 3).length,
-        path: segment.map(code => this.stops[code >> 2].coordinate), shape: "stops",
+        path: road ?? segment.map(code => this.stops[code >> 2].coordinate),
+        shape: road ? "line" : "stops",
         headwayMinutes: headway, waitSeconds: wait, rideSeconds: rideMeters * 3.6 / pattern.speed,
       };
       return { ride, rideMeters, firstWalk: reverse ? otherWalk : winner.walk, lastWalk: reverse ? winner.walk : otherWalk };
