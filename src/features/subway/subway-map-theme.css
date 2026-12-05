@@ -1,4 +1,8 @@
 .subway-map {
+  --map-sky-base: linear-gradient(#070d19, #171e29 22%);
+  --map-horizon: #171e29;
+  --map-haze-fall: clamp(18px, 3vh, 34px);
+  --map-haze-peak: 0.86;
   --map-control-bg: #101816f5;
   --map-control-edge: #36483f;
   --map-control-ink: #f1f7f3;
@@ -11,6 +15,10 @@
 }
 
 .subway-map[data-map-theme="light"] {
+  --map-sky-base: linear-gradient(#a3c1da, #dfe7ea 22%);
+  --map-horizon: #dfe7ea;
+  --map-haze-fall: clamp(34px, 6.5vh, 70px);
+  --map-haze-peak: 0.94;
   --map-control-bg: #fcfdf8fa;
   --map-control-edge: #c7d2c7;
   --map-control-ink: #182c24;
@@ -20,6 +28,35 @@
   --map-control-selected: #d9ebdc;
   --map-control-shadow: 0 6px 24px #263c2826;
   --map-control-scheme: light;
+}
+
+.subway-map .maplibregl-map {
+  background: var(--map-sky-base);
+}
+
+.map-cloud-sky {
+  position: absolute;
+  inset: 0 0 auto;
+  width: 100%;
+  pointer-events: none;
+}
+
+.map-horizon-haze {
+  --haze-rise: clamp(10px, 1.3vh, 22px);
+  position: absolute;
+  width: 240vmax;
+  height: calc(var(--haze-rise) + var(--map-haze-fall));
+  transform-origin: 50% 0;
+  pointer-events: none;
+  /* 지면 잘림선에서 가장 진하고 아래로 갈수록 완만히 걷히는 대기 원근. 하늘 아래끝과 같은 색이라 띠가 생기지 않는다.
+     밤에는 먼 노선이 묻히지 않도록 더 짧고 옅게 둔다. */
+  background: linear-gradient(
+    transparent,
+    color-mix(in srgb, var(--map-horizon) calc(var(--map-haze-peak) * 100%), transparent) var(--haze-rise),
+    color-mix(in srgb, var(--map-horizon) calc(var(--map-haze-peak) * 62%), transparent) calc(var(--haze-rise) + var(--map-haze-fall) * 0.25),
+    color-mix(in srgb, var(--map-horizon) calc(var(--map-haze-peak) * 26%), transparent) calc(var(--haze-rise) + var(--map-haze-fall) * 0.6),
+    transparent
+  );
 }
 
 .subway-theme-switch {
