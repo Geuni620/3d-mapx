@@ -38,10 +38,13 @@ export function routeFailure(endpoint: TravelEndpoint, network: TravelNetwork) {
   return null;
 }
 
+export const TIMELINE_PRESET = { id: "sanggye-samseong", label: "상계 → 삼성", origin: "상계", destination: "삼성" } as const;
+
 export const TRAVEL_PRESETS = [
   { id: "jinjeop-seoul", label: "진접 → 서울역", origin: "진접", destination: "서울역" },
   { id: "byeollae-jamsil", label: "별내 → 잠실", origin: "별내", destination: "잠실" },
   { id: "byeollae-sangbong", label: "별내 → 상봉", origin: "별내", destination: "상봉" },
+  TIMELINE_PRESET,
   { id: "onam-gwanghwamun", label: "오남 → 광화문", origin: "오남", destination: "광화문" },
 ] as const;
 

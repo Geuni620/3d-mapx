@@ -137,9 +137,10 @@ function busStopFeatures(route: TravelRoute | null, theme: MapTheme) {
   };
 }
 
-export function TravelTimeLayers({ lines, year, reveal, showReference, route, network, theme, origin, destination }: {
+export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference, route, network, theme, origin, destination }: {
   lines: FutureLine[];
   reveal?: Reveal | null;
+  endReveal?: () => void;
   year: TravelYear;
   showReference: boolean;
   route: TravelRoute | null;
@@ -157,8 +158,8 @@ export function TravelTimeLayers({ lines, year, reveal, showReference, route, ne
     const map = mapRef?.getMap();
     if (!map || !hasRide || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     let previous = -1, frame = 0;
-    const draw = (now: number) => {
-      const step = Math.floor(now / 60) % FLOW_STEPS.length;
+    const draw = () => {
+      const step = Math.floor(performance.now() / 60) % FLOW_STEPS.length;
       if (step !== previous && map.getLayer(FLOW_LAYER_ID)) {
         map.setPaintProperty(FLOW_LAYER_ID, "line-dasharray", FLOW_STEPS[step]);
         previous = step;
@@ -252,7 +253,7 @@ export function TravelTimeLayers({ lines, year, reveal, showReference, route, ne
         }}
         paint={{ "text-color": dark ? "#f5faf7" : "#162b23", "text-halo-color": dark ? "#13221c" : "#ffffff", "text-halo-width": 2 }} />
     </Source>
-    {reveal && opening.length > 0 && <OpeningLines key={reveal.start} lines={opening} start={reveal.start}/>}
+    {reveal && opening.length > 0 && <OpeningLines key={reveal.start} lines={opening} start={reveal.start} onFinish={endReveal}/>}
     {Array.from(docks, ([key, coordinate]) => (
       <Marker key={key} longitude={coordinate[0]} latitude={coordinate[1]} anchor="center">
         <span className="travel-facility" style={{ color: ACCESS_COLORS.ddareungi[theme] }}

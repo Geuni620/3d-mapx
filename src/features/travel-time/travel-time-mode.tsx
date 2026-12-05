@@ -4,7 +4,7 @@ import type { MapLayerMouseEvent } from "maplibre-gl";
 import type { MapTheme } from "../../app/seoul-daylight";
 import { BASE_GRAPH, FUTURE_LINES } from "./travel-time-data";
 import { REGIONAL_LINES, REGIONAL_TIMINGS } from "./travel-regional";
-import { endpointCoordinate, TRAVEL_PRESETS, routeBounds, travelFitPadding, unionBounds } from "./travel-time-format";
+import { endpointCoordinate, TIMELINE_PRESET, routeBounds, travelFitPadding, unionBounds } from "./travel-time-format";
 import { TravelTimeLayers } from "./travel-time-layers";
 import { buildTravelNetwork, TIME_BANDS, type TimeBand, type TravelNetwork } from "./travel-network";
 import { TravelTimePanel, type YearResult } from "./travel-time-panel";
@@ -25,8 +25,8 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
   const [band, setBand] = useState<TimeBand>(initial.band ?? TIME_BANDS[0]);
   const [selectedMode, setMode] = useState(initial.mode);
   const [od, setOd] = useState(() => autoplay && !initial.origin && !initial.destination ? {
-    origin: {kind:"station" as const,complex:TRAVEL_PRESETS[0].origin},
-    destination: {kind:"station" as const,complex:TRAVEL_PRESETS[0].destination},
+    origin: {kind:"station" as const,complex:TIMELINE_PRESET.origin},
+    destination: {kind:"station" as const,complex:TIMELINE_PRESET.destination},
   } : { origin: initial.origin, destination: initial.destination });
   const mode = selectedMode ?? (od.origin?.kind === "station" && od.destination?.kind === "station" ? "walk" : "auto");
   const [showReference, setShowReference] = useState(false);
@@ -139,7 +139,7 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
 
   return <>
     {rides.length > 0 && <BusVehicles theme={theme} rides={rides} band={band}/>}
-    <TravelTimeLayers lines={FUTURE_LINES.lines} year={year} reveal={timeline.reveal} showReference={showReference}
+    <TravelTimeLayers lines={FUTURE_LINES.lines} year={year} reveal={timeline.reveal} endReveal={timeline.clearReveal} showReference={showReference}
       route={current.route} network={current.network} theme={theme} origin={od.origin} destination={od.destination} />
     <TravelTimePanel
       busStatus={networkStatus} onRetryBus={() => setBusStatus("loading")}
@@ -149,7 +149,12 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
       showReference={showReference}
       onShowReference={setShowReference}
       year={year}
-      onYear={timeline.select} playing={timeline.playing} onPlay={timeline.toggle}
+      onYear={timeline.select} playing={timeline.playing} onPlay={() => {
+        if (!timeline.playing && !od.origin && !od.destination) {
+          setOd({origin:{kind:"station",complex:TIMELINE_PRESET.origin}, destination:{kind:"station",complex:TIMELINE_PRESET.destination}});
+        }
+        timeline.toggle();
+      }}
       band={band}
       onBand={setBand}
       origin={od.origin}

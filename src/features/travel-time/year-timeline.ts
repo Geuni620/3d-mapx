@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { isLineOpen, TRAVEL_YEARS, type TravelYear } from "./travel-years";
-import type { FutureLine } from "./travel-time-data";
+import { haversineMeters } from "./travel-distance";
+import type { Coordinate, FutureLine } from "./travel-time-data";
 
 const STOPS = [0, 2400, 6800];
 export const REVEAL_MS = 2200;
@@ -19,7 +20,7 @@ export function openingLines(lines: FutureLine[], from: TravelYear, to: TravelYe
 export interface Reveal { from: TravelYear; start: number }
 
 export function useYearTimeline(initial: TravelYear, autoplay: boolean, ready: boolean) {
-  const [year,setYear] = useState(initial);
+  const [year,setYear] = useState<TravelYear>(autoplay ? 2026 : initial);
   const [playing,setPlaying] = useState(autoplay);
   const [reveal,setReveal] = useState<Reveal | null>(null);
   const auto = useRef(autoplay);
@@ -32,8 +33,8 @@ export function useYearTimeline(initial: TravelYear, autoplay: boolean, ready: b
     if (media.matches) { finish(); return; }
     const start = performance.now();
     let last: TravelYear | undefined;
-    const tick = (now: number) => {
-      const step = timelineFrame(now - start);
+    const tick = () => {
+      const step = timelineFrame(performance.now() - start);
       if (step.done) { finish(); return; }
       if (step.year !== last) {
         setYear(step.year);
@@ -42,7 +43,7 @@ export function useYearTimeline(initial: TravelYear, autoplay: boolean, ready: b
       }
       frame = requestAnimationFrame(tick);
     };
-    tick(start);
+    tick();
     media.addEventListener("change", preference);
     return () => { cancelAnimationFrame(frame); media.removeEventListener("change", preference); };
   }, [playing,ready]);
@@ -58,5 +59,20 @@ export function useYearTimeline(initial: TravelYear, autoplay: boolean, ready: b
     if (!playing) setYear(2026);
     setPlaying(!playing);
   };
-  return { year, playing, reveal, select, toggle, auto };
+  return { year, playing, reveal, select, toggle, auto, clearReveal: () => setReveal(null) };
+}
+
+export function measure(path: Coordinate[]) {
+  let length = 0;
+  const distances = path.map((point,i) => i ? length += haversineMeters(path[i-1],point) : 0);
+  return {path,length,distances};
+}
+
+export function pathPrefix({path, length, distances}: ReturnType<typeof measure>, fraction: number): Coordinate[] {
+  if (fraction >= 1) return path;
+  const target = length * fraction;
+  const i = distances.findIndex(d => d > target);
+  if (i < 1) return [];
+  const a = path[i-1], b = path[i], t = (target-distances[i-1])/(distances[i]-distances[i-1]);
+  return [...path.slice(0,i), [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]];
 }

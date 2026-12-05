@@ -129,8 +129,8 @@ function AnimatedMinutes({ seconds }: { seconds: number }) {
     }
     const start = performance.now();
     let frame = 0;
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / 240);
+    const tick = () => {
+      const t = Math.min(1, (performance.now() - start) / 240);
       const eased = 1 - (1 - t) ** 3;
       element.textContent = String(Math.round((from + (to - from) * eased) / 60));
       if (t < 1) frame = requestAnimationFrame(tick);
