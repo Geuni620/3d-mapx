@@ -1,0 +1,30 @@
+{
+  "patterns": {
+    "seoul": {
+      "ok": 1357,
+      "far": 57,
+      "unmatched": 15,
+      "missing": 0,
+      "empty": 0
+    },
+    "gyeonggi": {
+      "ok": 5524,
+      "far": 11,
+      "unmatched": 1,
+      "missing": 0,
+      "empty": 0
+    }
+  },
+  "routesCached": {
+    "seoul": 709,
+    "gyeonggi": 2938
+  },
+  "routesWithShape": {
+    "seoul": 677,
+    "gyeonggi": 2934
+  },
+  "jsonBytes": 7814205,
+  "gzipBytes": 2043515,
+  "tolerance": 4.0,
+  "gyeonggiRouteLineVersion": 20261205
+}

@@ -111,6 +111,8 @@ def simplify(points, keep, tolerance):
 
 
 def pack_pattern(pattern, stops, route_shape, tolerance):
+    if len(route_shape) < 2:
+        return None, "empty"
     calls = pattern[5]
     lonlat = [stops[c >> 2] for c in calls]
     lat0 = sum(p[1] for p in lonlat) / len(lonlat)
@@ -167,7 +169,7 @@ def main():
     network = json.loads(gzip.decompress(raw))
     stops = [(s[3] / 1e5, s[4] / 1e5) for s in network["stops"]]
     cache = {}
-    stats = {"seoul": {}, "gyeonggi": {}}
+    stats = {r: dict.fromkeys(("ok", "far", "unmatched", "missing", "empty"), 0) for r in ("seoul", "gyeonggi")}
     routes = {"seoul": set(), "gyeonggi": set()}
     shapes = []
     for index, pattern in enumerate(network["patterns"]):
@@ -183,14 +185,19 @@ def main():
             if packed:
                 shapes.append([index, *packed])
                 routes[region].add(pattern[1])
-        stats[region][status] = stats[region].get(status, 0) + 1
+        stats[region][status] += 1
     output = dict(version=1, networkPatterns=len(network["patterns"]),
                   networkSha256=hashlib.sha256(raw).hexdigest(), shapes=shapes)
     text = json.dumps(output, separators=(",", ":"))
     compressed = gzip.compress(text.encode(), 9, mtime=0)
     (DATA / "bus-shapes.json.gz").write_bytes(compressed)
-    report = dict(patterns=stats, routesWithShape={r: len(v) for r, v in routes.items()},
+    report = dict(patterns=stats,
+                  routesCached={r: sum(region == r and points is not None for (region, _), points in cache.items()) for r in stats},
+                  routesWithShape={r: len(v) for r, v in routes.items()},
                   jsonBytes=len(text), gzipBytes=len(compressed), tolerance=args.tolerance)
+    metadata = args.cache / "gyeonggi" / "_baseinfo.json"
+    if metadata.exists():
+        report["gyeonggiRouteLineVersion"] = json.loads(metadata.read_text())["version"]
     (DATA / "bus-shapes-report.json").write_text(json.dumps(report, indent=2) + "\n")
     print(json.dumps(report, indent=2))
 

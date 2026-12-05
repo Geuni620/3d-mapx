@@ -14,6 +14,7 @@ import argparse
 import gzip
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -41,43 +42,44 @@ def service_key():
     return key if "%" in key else quote(key, safe="")
 
 
-def request(url, key):
+def request(url):
     try:
         with urlopen(url, timeout=30) as response:
             return response.read().decode("utf-8", "replace")
     except HTTPError as error:
         body = error.read().decode("utf-8", "replace")
-        raise Stop(f"HTTP {error.code} {body[:300]}".replace(key, "<KEY>")) from None
-    except URLError as error:
-        raise Stop(f"접속 실패: {error.reason}".replace(key, "<KEY>")) from None
+        check(body)
+        raise Stop(f"HTTP {error.code}") from None
+    except URLError:
+        raise Stop("API 접속 실패") from None
 
 
 def check(text):
     if any(word in text for word in QUOTA):
         raise Stop("일일 호출 한도 초과")
     if any(word in text for word in AUTH) and "<itemList>" not in text and "busRouteLineList" not in text:
-        raise Stop(f"인증 오류: {text[:300]}")
+        raise Stop("인증 오류")
 
 
 def seoul(route_id, key):
-    text = request(f"{SEOUL}?serviceKey={key}&busRouteId={route_id}", key)
+    text = request(f"{SEOUL}?serviceKey={key}&busRouteId={route_id}")
     check(text)
     root = ET.fromstring(text)
     code = root.findtext(".//headerCd")
     if code not in ("0", "4"):
-        raise Stop(f"서울 API 오류 headerCd={code} {root.findtext('.//headerMsg')}")
+        raise Stop(f"서울 API 오류 headerCd={code if code and code.isdecimal() and len(code) <= 3 else 'unknown'}")
     points = sorted((int(item.findtext("no")), float(item.findtext("gpsX")), float(item.findtext("gpsY")))
                     for item in root.iter("itemList"))
     return [[x, y] for _, x, y in points]
 
 
 def gyeonggi(route_id, key):
-    text = request(f"{GYEONGGI}?serviceKey={key}&routeId={route_id}&format=json", key)
+    text = request(f"{GYEONGGI}?serviceKey={key}&routeId={route_id}&format=json")
     check(text)
     body = json.loads(text)["response"]
     code = int(body["msgHeader"]["resultCode"])
     if code not in (0, 4):
-        raise Stop(f"경기 API 오류 resultCode={code} {body['msgHeader'].get('resultMessage')}")
+        raise Stop(f"경기 API 오류 resultCode={code}")
     items = (body.get("msgBody") or {}).get("busRouteLineList") or []
     if isinstance(items, dict):
         items = [items]
@@ -89,21 +91,39 @@ BASEINFO = "https://apis.data.go.kr/6410000/baseinfoservice/v2/getBaseInfoItemv2
 
 
 def gyeonggi_baseinfo(folder, ids, key):
-    """기반정보 노선형상 파일 하나를 받아 노선별 캐시로 나눈다. 반환: (파일 URL, 판)."""
-    text = request(f"{BASEINFO}?serviceKey={key}&format=json", key)
+    """기반정보 노선형상 파일 하나를 받아 버스망에 있는 노선별로 나눈다."""
+    text = request(f"{BASEINFO}?serviceKey={key}&format=json")
     check(text)
-    item = json.loads(text)["response"]["msgBody"]["baseInfoItem"]
+    response = json.loads(text)["response"]
+    code = int(response["msgHeader"]["resultCode"])
+    if code != 0:
+        raise Stop(f"경기 기반정보 API 오류 resultCode={code}")
+    item = response["msgBody"]["baseInfoItem"]
     url, version = item["routeLineDownloadUrl"], item.get("routeLineVersion")
-    raw = request(url, key)
-    lines = [line for line in raw.splitlines() if line.strip()]
-    delimiter = max("|^,\t", key=lines[0].count)
-    header = [h.strip() for h in lines[0].split(delimiter)]
-    col = {name: header.index(name) for name in ("routeId", "lineSeq", "x", "y")}
+    raw = request(url)
+    # GBIS는 행 끝에 개행 대신 ^를 붙이기도 한다. 열 구분자는 헤더의 첫 두 열에서 확인한다.
+    separators = re.match(r"\s*routeId([^\w\r\n]+)lineSeq\b", raw.lstrip("\ufeff"), re.I)
+    if not separators:
+        raise Stop("경기 노선형상 파일의 헤더를 인식할 수 없습니다.")
+    delimiter = separators[1]
+    records = raw.replace("^", "\n") if delimiter != "^" else raw
+    lines = [line for line in records.splitlines() if line.strip()]
+    header = [h.strip().lstrip("\ufeff") for h in lines[0].split(delimiter)]
+    try:
+        col = {name: header.index(name) for name in ("routeId", "lineSeq", "x", "y")}
+    except ValueError:
+        raise Stop("경기 노선형상 파일에 필수 열이 없습니다.") from None
     routes = {}
     for line in lines[1:]:
         cells = line.split(delimiter)
-        routes.setdefault(int(cells[col["routeId"]]), []).append(
-            (int(cells[col["lineSeq"]]), float(cells[col["x"]]), float(cells[col["y"]])))
+        try:
+            route_id, seq = int(cells[col["routeId"]]), int(cells[col["lineSeq"]])
+            x, y = float(cells[col["x"]]), float(cells[col["y"]])
+        except (IndexError, ValueError):
+            raise Stop("경기 노선형상 행의 순번 또는 좌표를 읽을 수 없습니다.") from None
+        if not (124 < x < 132 and 33 < y < 39):
+            raise Stop("경기 노선형상 파일의 좌표가 한국 경위도 범위를 벗어납니다.")
+        routes.setdefault(route_id, []).append((seq, x, y))
     wanted = set(ids)
     for route_id, points in routes.items():
         if route_id in wanted:
