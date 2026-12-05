@@ -17,6 +17,7 @@ export function deltaText(seconds: number) {
 export function endpointLabel(endpoint: TravelEndpoint | null, network: TravelNetwork) {
   if (!endpoint) return null;
   if (endpoint.kind === "station") return network.complexes.get(endpoint.complex)?.name ?? endpoint.complex.split(":").at(-1)!;
+  if (endpoint.label) return endpoint.label;
   const [nearest] = nearbyComplexes(network, endpoint.coordinate);
   return nearest ? `지점 · ${nearest.complex.name} ${Math.round(nearest.meters / 10) * 10}m` : "지점 · 주변 1.5km 역 없음";
 }
@@ -66,7 +67,7 @@ export function endpointCoordinate(endpoint: TravelEndpoint | null, network: Tra
 }
 
 
-// 세 연도 경로를 한 범위로 묶어 연도를 바꿔도 화면이 흔들리지 않게 한다.
+// 비교 연도의 경로를 한 범위로 묶어 연도를 바꿔도 화면이 흔들리지 않게 한다.
 export function unionBounds(all: ReturnType<typeof routeBounds>[]) {
   return all.reduce<ReturnType<typeof routeBounds>>((sum, next) => {
     if (!sum || !next) return sum ?? next;
@@ -82,7 +83,7 @@ export function travelFitPadding(containerWidth: number, panel: { width: number;
   const mobile = containerWidth <= 640;
   return {
     top: 86,
-    bottom: mobile && panel ? panel.height + 22 : 48,
+    bottom: mobile && panel ? panel.height + 42 : 48,
     left: mobile ? 30 : 48,
     right: panel && !mobile ? panel.width + 40 : mobile ? 30 : 48,
   };

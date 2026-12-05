@@ -4,13 +4,15 @@ import {
 } from "./travel-access";
 import type { Coordinate } from "./travel-time-data";
 import { getBusNetwork } from "./load-bus-network";
+import { MinHeap } from "./min-heap";
+import type { StreetPaths } from "./street-data";
 import { TRAVEL_PARAMETERS } from "./travel-time-parameters";
 import type { TransferRule, TravelNetwork } from "./travel-network";
 export { haversineMeters, nearbyComplexes, walkSeconds, type AccessMode } from "./travel-access";
 
 export type TravelEndpoint =
   | { kind: "station"; complex: string }
-  | { kind: "point"; coordinate: Coordinate };
+  | { kind: "point"; coordinate: Coordinate; label?: string };
 
 /** 역 밖 구간에 허용하는 수단. 버스·따릉이 등의 내부 보행은 해당 수단의 시간에 포함한다. */
 export interface TravelOptions { modes: AccessMode[] }
@@ -75,41 +77,6 @@ export function waitSeconds(headwaySeconds: number) {
   return headwaySeconds * TRAVEL_PARAMETERS.waitRatio.value;
 }
 
-class MinHeap {
-  private items: RailLabel[] = [];
-  get size() { return this.items.length; }
-  push(item: RailLabel) {
-    const items = this.items;
-    items.push(item);
-    let i = items.length - 1;
-    while (i > 0) {
-      const parent = (i - 1) >> 1;
-      if (items[parent].cost <= items[i].cost) break;
-      [items[parent], items[i]] = [items[i], items[parent]];
-      i = parent;
-    }
-  }
-  pop() {
-    const items = this.items;
-    const top = items[0];
-    const last = items.pop()!;
-    if (items.length) {
-      items[0] = last;
-      let i = 0;
-      for (;;) {
-        const left = i * 2 + 1;
-        const right = left + 1;
-        let smallest = i;
-        if (left < items.length && items[left].cost < items[smallest].cost) smallest = left;
-        if (right < items.length && items[right].cost < items[smallest].cost) smallest = right;
-        if (smallest === i) break;
-        [items[smallest], items[i]] = [items[i], items[smallest]];
-        i = smallest;
-      }
-    }
-    return top;
-  }
-}
 
 interface RailStep { from: string; edge: Edge }
 interface RailLabel {
@@ -180,7 +147,7 @@ function railPaths(network: TravelNetwork, edgesFrom: (node: string) => Edge[],
   starts: StationConnection[], destinations: Set<string>, distinctAt: Set<string>) {
   const remaining = new Set(destinations);
   const settled = new Map<string, RailLabel[]>();
-  const heap = new MinHeap();
+  const heap = new MinHeap<RailLabel>();
   const limit = distinctAt.size && starts.length > 1 ? 2 : 1;
   for (const start of starts) heap.push({ cost: start.leg?.seconds ?? 0, node: 'g:' + start.complex.id, start });
   while (heap.size && remaining.size) {
@@ -209,9 +176,9 @@ function railPaths(network: TravelNetwork, edgesFrom: (node: string) => Edge[],
 
 function connections(
   network: TravelNetwork, endpoint: TravelEndpoint, role: "access" | "egress", modes: readonly AccessMode[],
-  buses: ReturnType<typeof getBusNetwork>,
+  buses: ReturnType<typeof getBusNetwork>, streets?: StreetPaths,
 ): StationConnection[] {
-  if (endpoint.kind === "point") return stationConnections(network, endpoint.coordinate, role, modes, buses);
+  if (endpoint.kind === "point") return stationConnections(network, endpoint.coordinate, role, modes, buses, streets);
   const complex = network.complexes.get(endpoint.complex);
   return complex ? [{ complex }] : [];
 }
@@ -221,7 +188,7 @@ type ComparisonMode = AccessComparison["mode"];
 
 function routeChoices(
   network: TravelNetwork, origin: TravelEndpoint, destination: TravelEndpoint, modes: readonly AccessMode[],
-  buses = getBusNetwork(),
+  buses = getBusNetwork(), streets?: StreetPaths,
 ) {
   const choices = new Map<ComparisonMode, Choice>();
   const consider = (mode: ComparisonMode, seconds: number, route: () => TravelRoute) => {
@@ -241,13 +208,13 @@ function routeChoices(
   }
   if (origin.kind === "point" && destination.kind === "point" && modes.includes("walk")
     && haversineMeters(from, to) <= TRAVEL_PARAMETERS.accessRadius.value) {
-    direct("walk", estimateAccessLeg("walk", "direct", from, to, "목적지"));
+    direct("walk", estimateAccessLeg("walk", "direct", from, to, "목적지", network.band.day, buses, network.band.hour, streets));
   }
-  if (modes.includes("car")) direct("car", estimateAccessLeg("car", "direct", from, to, "목적지"));
+  if (modes.includes("car")) direct("car", estimateAccessLeg("car", "direct", from, to, "목적지", network.band.day, buses, network.band.hour, streets));
   if (modes.includes("bus")) direct("bus", estimateAccessLeg("bus", "direct", from, to, "목적지", network.band.day, buses, network.band.hour));
 
-  const starts = connections(network, origin, "access", modes, buses);
-  const ends = connections(network, destination, "egress", modes, buses);
+  const starts = connections(network, origin, "access", modes, buses, streets);
+  const ends = connections(network, destination, "egress", modes, buses, streets);
   const targets = new Set(ends.map(end => `g:${end.complex.id}`));
   const edgesFrom = railEdges(network);
   const groups = new Map<AccessMode, StationConnection[]>();
@@ -290,9 +257,9 @@ export function findTravelRoute(
 
 /** auto는 단독 주행과 혼합 여정을 포함한 최단, car는 철도를 탄 환승주차, car-only는 단독 주행이다. */
 export function compareAccessModes(
-  network: TravelNetwork, origin: TravelEndpoint, destination: TravelEndpoint, buses = getBusNetwork(),
+  network: TravelNetwork, origin: TravelEndpoint, destination: TravelEndpoint, buses = getBusNetwork(), streets?: StreetPaths,
 ): AccessComparison[] {
-  const choices = routeChoices(network, origin, destination, ACCESS_MODES, buses);
+  const choices = routeChoices(network, origin, destination, ACCESS_MODES, buses, streets);
   return (["auto", ...ACCESS_MODES, "car-only"] as const).map(mode => ({
     mode, route: choices.get(mode)?.route() ?? null,
   }));

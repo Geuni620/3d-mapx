@@ -18,9 +18,10 @@ export interface TravelUrlState {
 export function parseEndpoint(value: string | undefined): TravelEndpoint | null {
   if (!value) return null;
   if (value.startsWith("@")) {
-    const [lat, lon] = value.slice(1).split("_").map(Number);
+    const [coords, label] = value.slice(1).split("~");
+    const [lat, lon] = coords.split("_").map(Number);
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return null;
-    return { kind: "point", coordinate: [lon, lat] };
+    return { kind: "point", coordinate: [lon, lat], ...(label && { label }) };
   }
   return { kind: "station", complex: value };
 }
@@ -28,7 +29,8 @@ export function parseEndpoint(value: string | undefined): TravelEndpoint | null 
 export function formatEndpoint(endpoint: TravelEndpoint) {
   if (endpoint.kind === "station") return endpoint.complex;
   const [lon, lat] = endpoint.coordinate;
-  return `@${lat.toFixed(5)}_${lon.toFixed(5)}`;
+  const label = endpoint.label?.replace(/[,~]/g, " ");
+  return `@${lat.toFixed(5)}_${lon.toFixed(5)}${label ? "~" + label : ""}`;
 }
 
 export function readTravelUrl(search: string): TravelUrlState {

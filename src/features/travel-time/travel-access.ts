@@ -5,6 +5,7 @@ import { TRAVEL_PARAMETERS as P } from "./travel-time-parameters";
 import type { BusTrip, BusRide } from "./bus-network";
 import { getBusNetwork } from "./load-bus-network";
 import { radians, earthRadius, haversineMeters, walkSeconds } from "./travel-distance";
+import { streetKey, type StreetPaths } from "./street-data";
 export { haversineMeters, walkSeconds } from "./travel-distance";
 export type { BusStop, BusRide } from "./bus-network";
 
@@ -26,6 +27,7 @@ interface AccessDetails {
   estimated: true;
   parts: { label: string; seconds: number }[];
   path: Coordinate[];
+  streetMeters?: number;
 }
 
 export type AccessLeg = AccessDetails & (
@@ -98,17 +100,20 @@ function busLeg(trip: BusTrip | null, role: AccessLeg["role"],
 
 export function estimateAccessLeg(
   mode: AccessMode, role: AccessLeg["role"], from: Coordinate, to: Coordinate, name: string, day: ServiceDay = "DAY",
-  buses = getBusNetwork(), hour = 8,
+  buses = getBusNetwork(), hour = 8, streets?: StreetPaths,
 ): AccessLeg | null {
   if (mode === "bus") return busLeg(buses?.search(from, false, day, hour)(to) ?? null, role, from, to, name);
   const straight = haversineMeters(from, to);
+  const street = (mode === "walk" || mode === "car") && streets?.[streetKey(mode,from,to)];
+  const streetMeters = street && street.length ? [from,...street,to].reduce((sum, point, i, all) =>
+    i ? sum + haversineMeters(all[i-1], point) : sum, 0) : undefined;
   const parts: AccessLeg["parts"] = [];
   let path = [from, to];
   let meters: number;
   switch (mode) {
     case "walk":
-      meters = straight * P.walkDetour.value;
-      parts.push({ label: "보행", seconds: walkSeconds(straight) });
+      meters = streetMeters ?? straight * P.walkDetour.value;
+      parts.push({ label: "보행", seconds: meters / P.walkSpeed.value });
       break;
     case "bike":
       meters = straight * P.bikeDetour.value;
@@ -129,7 +134,7 @@ export function estimateAccessLeg(
     }
     case "car": {
       if (role === "egress" || straight === 0) return null;
-      meters = straight * P.roadDetour.value;
+      meters = streetMeters ?? straight * P.roadDetour.value;
       const { local, trunk } = roadDistances(meters);
       parts.push({ label: "출차", seconds: P.carDeparture.value },
         { label: "승용차 주행 · 시내", seconds: driveSeconds(local, P.carSpeed.value) });
@@ -140,7 +145,7 @@ export function estimateAccessLeg(
     }
   }
   return { kind: "access", role, mode, seconds: parts.reduce((sum, part) => sum + part.seconds, 0),
-    meters, from, to, name, estimated: true, parts, path };
+    meters, from, to, name, estimated: true, parts, path, streetMeters };
 }
 
 const radii: Record<AccessMode, number> = {
@@ -166,7 +171,7 @@ export interface StationConnection {
 
 export function stationConnections(
   network: TravelNetwork, point: Coordinate, role: "access" | "egress", modes: readonly AccessMode[],
-  buses = getBusNetwork(),
+  buses = getBusNetwork(), streets?: StreetPaths,
 ) {
   const connections: StationConnection[] = [];
   const stations = sortedStations(network, point, Math.max(...modes.map(mode => radii[mode])));
@@ -189,7 +194,7 @@ export function stationConnections(
       if (meters > radii[mode] || count >= limit) break;
       const from = role === "access" ? point : complex.coordinate;
       const to = role === "egress" ? point : complex.coordinate;
-      const leg = estimateAccessLeg(mode, role, from, to, complex.name, network.band.day);
+      const leg = estimateAccessLeg(mode, role, from, to, complex.name, network.band.day, buses, network.band.hour, streets);
       if (leg) {
         connections.push({ complex, leg });
         count++;

@@ -5,8 +5,8 @@ import { readTravelUrl, writeTravelUrl } from "./travel-url";
 import { TIME_BANDS } from "./travel-bands";
 
 it("프레임 생략이나 같은 시각 재조회에 관계없이 같은 연도를 표시한다", () => {
-  expect([0,2400,6800,12000].map(t => timelineFrame(t).year)).toEqual([2026,2030,2040,2040]);
-  expect(timelineFrame(12000).done).toBe(true);
+  expect([0,2400,6800,11200,15200].map(t => timelineFrame(t).year)).toEqual([2026,2030,2035,2040,2040]);
+  expect(timelineFrame(15200).done).toBe(true);
   expect(timelineFrame(6900)).toEqual(timelineFrame(6900));
 });
 it("새로 계산에 반영된 노선만 한 차례 그린다", () => {

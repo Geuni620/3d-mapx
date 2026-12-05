@@ -37,7 +37,7 @@ describe("연도별 노선 반영 기준", () => {
     expect(isLineOpen(line({ included: false, opening: { year: 2028 } }), 2040)).toBe(false);
   });
 
-  it("GTX-B는 2031 잠정이라 2040에만, 동북선은 2030부터 들어간다", () => {
+  it("GTX-B는 2031 잠정이라 2035부터, 동북선은 2030부터 들어간다", () => {
     expect([isLineOpen(byId("GTXB"), 2030), isLineOpen(byId("GTXB"), 2040)]).toEqual([false, true]);
     expect([isLineOpen(byId("DONGBUK"), 2030), isLineOpen(byId("DONGBUK"), 2040)]).toEqual([true, true]);
   });
@@ -50,9 +50,9 @@ describe("연도별 노선 반영 기준", () => {
     expect(describeOpening(byId("WIRYE_TRAM")).badge).toBe("개통연도 미정");
   });
 
-  it("위례선·옥정–포천·우이신설 연장과 2031년 목표 노선은 2040에만 반영한다", () => {
+  it("2035년까지 일정이 있는 사업과 개통연도 미정인 사업을 구분한다", () => {
     for (const id of ["WIRYE_TRAM", "okjeong-pocheon", "ui-banghak", "GTXC", "DAEJANG"]) {
-      expect(TRAVEL_YEARS.map(year => isLineOpen(byId(id), year)), id).toEqual([false, false, true]);
+      expect(TRAVEL_YEARS.map(year => isLineOpen(byId(id), year)), id).toEqual([false, false, id !== "WIRYE_TRAM", true]);
     }
     expect(byId("okjeong-pocheon").opening).toMatchObject({ year: null, reportedYear: 2031, confidence: "C" });
     for (const id of ["INDONG", "GTXC", "DAEJANG"]) {
@@ -73,7 +73,8 @@ describe("연도별 노선 반영 기준", () => {
 
   it("URL 연도는 슬라이더 눈금만 받는다", () => {
     expect(parseTravelYear("2040")).toBe(2040);
-    expect(parseTravelYear("2035")).toBeNull();
+    expect(parseTravelYear("2035")).toBe(2035);
+    expect(parseTravelYear("2050")).toBeNull();
     expect(parseTravelYear(null)).toBeNull();
   });
 });

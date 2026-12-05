@@ -8,7 +8,6 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { busFile, busShapeFile, loadTestBuses } from "./bus-test-fixture";
 import * as busLoader from "./load-bus-network";
 import { BusNetwork } from "./bus-network";
-import { BUILDING_LAYER_ID } from "../../app/map-style";
 import { createTrainClock, TrainClock } from "../night-pulse/train-clock";
 import TravelTimeMode from "./travel-time-mode";
 import type { Coordinate } from "./travel-time-data";
@@ -62,26 +61,26 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
     let finish!: (applied: boolean) => void;
     vi.mocked(busLoader.loadBusShapes).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
     openTrip("@37.55566_126.91065,@37.55062_126.91500", "bus");
-    const before = features[1].geometry.coordinates;
+    const before = features.find(f=>f.properties.mode==="bus")!.geometry.coordinates;
     const stops = busStops;
     const time = within(legs()).getByText(/3개 정류장 · 대기/).textContent!;
     expect(within(legs()).getByText("정류장 연결 근사")).toBeTruthy();
     await act(async () => { finish(buses.attachShapes(JSON.parse(gunzipSync(busShapeFile()).toString()))); });
     expect(within(legs()).getByText("도로 형상")).toBeTruthy();
     expect(within(legs()).getByText(time)).toBeTruthy();
-    expect(features[1].geometry.coordinates.length).toBeGreaterThan(before.length);
+    expect(features.find(f=>f.properties.mode==="bus")!.geometry.coordinates.length).toBeGreaterThan(before.length);
     expect(busStops).toEqual(stops);
   });
 
   it("파주의 일곱 총시간을 표시하고 버스·GTX-A·도보 구간에 아이콘, 시간, 추정 근거를 붙인다", () => {
     openTrip(paju);
     expect(choices().getAllByRole("button").map(item => item.textContent)).toEqual([
-      "자동 최적60분", "도보이용 불가", "자전거이용 불가", "따릉이이용 불가", "버스173분", "승용차 P&R60분", "승용차 단독69분",
+      "자동 최적60분", "도보·대중교통이용 불가", "자전거이용 불가", "따릉이이용 불가", "버스173분", "승용차 P&R60분", "승용차 단독69분",
     ]);
-    expect(modes()).toEqual(["car", "rail", "walk"]);
+    expect(modes()).toEqual(["rail"]);
     fireEvent.click(button("버스 173분"));
-    expect(modes()).toEqual(["walk", "bus", "walk", "rail", "rail", "walk"]);
-    expect(features[1].geometry.coordinates.length).toBeGreaterThan(20);
+    expect(modes()).toEqual(["bus", "rail", "rail"]);
+    expect(features[0].geometry.coordinates.length).toBeGreaterThan(20);
     expect(legs().querySelector('svg[data-mode="bus"]')).toBeTruthy();
     expect(legs().textContent).toContain("탑승 13분");
     expect(within(legs()).getAllByText("앱 추정")).toHaveLength(3);
@@ -135,14 +134,12 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
     expect(busStops.map(stop => [stop.properties.role, stop.properties.name, stop.geometry.coordinates])).toEqual([
       ["승차", trip.board, trip.start], ["하차", trip.alight, trip.end],
     ]);
-    const [walkIn, bus, walkOut] = features;
-    expect(modes().slice(0, 3)).toEqual(["walk", "bus", "walk"]);
-    expect(walkIn.geometry.coordinates.at(-1)).toEqual(trip.start);
+    const bus = features.find(feature=>feature.properties.mode==="bus")!;
+    expect(modes()).not.toContain("walk");
     expect(bus.properties.color).toBe(trip.color);
     expect(bus.geometry.coordinates.length).toBe(trip.count);
     expect(bus.geometry.coordinates[0]).toEqual(trip.start);
     expect(bus.geometry.coordinates.at(-1)).toEqual(trip.end);
-    expect(walkOut.geometry.coordinates[0]).toEqual(trip.end);
     fireEvent.click(choices().getByRole("button", { name: /승용차 단독/ }));
     expect(busStops).toEqual([]);
   });
@@ -150,9 +147,9 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
   it("승용차 단독 선택 시 철도가 사라지고 연도를 바꿔도 같은 선택을 공유한다", () => {
     openTrip(paju);
     fireEvent.click(button("승용차 단독 69분"));
-    expect(modes()).toEqual(["car"]);
-    expect(features[0].geometry.coordinates).toEqual([[126.69, 37.75], [126.9727, 37.557]]);
-    for (const year of [2030, 2040]) {
+    expect(modes()).toEqual([]);
+    expect(screen.getByText(/일부 구간의 도로 경로를 확인할 수 없습니다/)).toBeTruthy();
+    for (const year of [2030, 2035, 2040]) {
       fireEvent.click(screen.getByRole("radio", { name: new RegExp(String(year)) }));
       expect(screen.getByText(`${year}년 예상 · 승용차 단독`)).toBeTruthy();
       expect(button("승용차 단독 69분").getAttribute("aria-pressed")).toBe("true");
@@ -175,19 +172,19 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
 
   it("따릉이의 양 끝 보행과 대여·반납 지점을 표시하고 개인 자전거로 바꾸면 지운다", () => {
     openTrip("@37.57040_126.88000,공덕", "ddareungi");
-    expect(modes()).toEqual(["walk", "ddareungi", "walk", "rail"]);
+    expect(modes()).toEqual(["rail"]);
     expect(screen.getAllByRole("img", { name: "따릉이 대여소" })).toHaveLength(2);
     expect(legs().querySelector('svg[data-mode="ddareungi"]')).toBeTruthy();
     fireEvent.click(button("자전거 27분"));
     expect(legs().querySelector('svg[data-mode="bike"]')).toBeTruthy();
-    expect(modes()).toEqual(["bike", "rail"]);
+    expect(modes()).toEqual(["rail"]);
     expect(screen.queryByRole("img", { name: "따릉이 대여소" })).toBeNull();
   });
 
   it("선택 수단만 불가능할 때 대체 수단을 고를 수 있고 도착지 미선택 시 빈 경로 경고를 숨긴다", () => {
     openTrip(paju, "walk");
     expect(screen.queryByText(/경로 없음/)).toBeNull();
-    expect(screen.getByText(/도보 이용 불가 · 다른 수단/)).toBeTruthy();
+    expect(screen.getByText(/도보·대중교통 이용 불가 · 다른 수단/)).toBeTruthy();
     fireEvent.click(button("버스 173분"));
     expect(legs().textContent).toContain("GTX-A");
     fireEvent.click(screen.getByRole("button", { name: "다시 선택" }));
@@ -214,6 +211,7 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
     openTrip("상계,삼성");
     expect(screen.getByRole("radio",{name:/2026.*54분/})).toBeTruthy();
     expect(screen.getByRole("radio",{name:/2030.*51분/})).toBeTruthy();
+    expect(screen.getByRole("radio",{name:/2035.*30분/})).toBeTruthy();
     expect(screen.getByRole("radio",{name:/2040.*30분/})).toBeTruthy();
   });
 
@@ -225,18 +223,12 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
     expect(new URL(location.href).searchParams.get("access")).toBe("auto");
   });
 
-  it("기존 경로 레이어 순서와 수단별 대시를 MapLibre 스타일로 평가한다", () => {
-    openTrip(paju);
-    const routeLayers = layers.filter(layer => layer.id.startsWith("travel-route-"));
-    expect(routeLayers.map(layer => layer.id)).toEqual(["travel-route-casing", "travel-route-line", "travel-route-walk", "travel-route-flow"]);
-    expect(routeLayers.every(layer => layer.beforeId === BUILDING_LAYER_ID)).toBe(true);
-    const accessLayer = routeLayers[2];
-    if (accessLayer.type !== "line") throw new Error("접근선 레이어 누락");
+  it("선택한 경로의 출발색과 도착색을 MapLibre 선형 진행률로 연결한다", () => {
+    openTrip("별내,상봉");
+    const line = layers.find(layer=>layer.id==="travel-leg-0-route");
+    if (line?.type !== "line") throw new Error("선택 경로 레이어 누락");
     const spec = createRequire(createRequire(import.meta.url).resolve("maplibre-gl"))("@maplibre/maplibre-gl-style-spec");
-    const dash = spec.normalizePropertyExpression(accessLayer.paint?.["line-dasharray"], spec.latest.paint_line["line-dasharray"]);
-    const patterns = ["walk", "bike", "ddareungi", "bus", "car"].map(mode =>
-      dash.evaluate({ zoom: 12 }, { type: 2, properties: { mode } }));
-    expect(patterns[0]).toEqual([0.2, 1.8]);
-    expect(new Set(patterns.map(pattern => JSON.stringify(pattern))).size).toBe(5);
+    const gradient = spec.normalizePropertyExpression(line.paint?.["line-gradient"],spec.latest.paint_line["line-gradient"]);
+    expect(gradient.evaluate({zoom:12,lineProgress:0})).not.toEqual(gradient.evaluate({zoom:12,lineProgress:1}));
   });
 });

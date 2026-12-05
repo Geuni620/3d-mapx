@@ -1,12 +1,15 @@
-import { useEffect, useMemo } from "react";
-import { Layer, Marker, Source, useMap } from "react-map-gl/maplibre";
+import { useMemo } from "react";
+import { Layer, Marker, Source } from "react-map-gl/maplibre";
 import type { MapTheme } from "../../app/seoul-daylight";
 import { BUILDING_LAYER_ID } from "../../app/map-style";
 import type { Coordinate, FutureLine } from "./travel-time-data";
 import { endpointCoordinate } from "./travel-time-format";
 import type { TravelNetwork } from "./travel-network";
 import type { TravelEndpoint, TravelRoute } from "./travel-route";
-import type { AccessLeg, AccessMode, BusStop } from "./travel-access";
+import type { BusStop } from "./travel-access";
+import { resolvedParts, type JourneyPart } from "./journey-paths";
+import type { StreetPaths } from "./street-data";
+import { JourneyTrace } from "./journey-trace";
 import { busColor } from "./bus-ride-display";
 import { ACCESS_COLORS } from "./travel-mode-display";
 import { TravelModeIcon } from "./travel-mode-icon";
@@ -15,12 +18,6 @@ import { describeOpening, isLineOpen, type TravelYear } from "./travel-years";
 import { openingLines, type Reveal } from "./year-timeline";
 import { OpeningLines } from "./opening-lines";
 
-const FLOW_LAYER_ID = "travel-route-flow";
-// 진행 방향으로 흐르는 점선. 대시 배열을 순서대로 바꾸는 방식이라 줌과 무관하게 일정한 속도로 보인다.
-const FLOW_STEPS: number[][] = [
-  [0, 4, 3], [0.5, 4, 2.5], [1, 4, 2], [1.5, 4, 1.5], [2, 4, 1], [2.5, 4, 0.5], [3, 4, 0],
-  [0, 0.5, 3, 3.5], [0, 1, 3, 3], [0, 1.5, 3, 2.5], [0, 2, 3, 2], [0, 2.5, 3, 1.5], [0, 3, 3, 1], [0, 3.5, 3, 0.5],
-];
 
 function lineFeatures(lines: FutureLine[], year: TravelYear, showReference: boolean, opening: FutureLine[]) {
   return {
@@ -67,52 +64,6 @@ function stationFeatures(lines: FutureLine[], year: TravelYear, showReference: b
 }
 
 
-type AccessLine = { mode: AccessMode; path: Coordinate[]; busColor?: string };
-
-function accessLines(leg: AccessLeg, theme: MapTheme): AccessLine[] {
-  if (leg.mode === "bus") {
-    const lines: AccessLine[] = [];
-    let from = leg.from;
-    function walkTo(stop: Coordinate) {
-      if (from[0] !== stop[0] || from[1] !== stop[1]) lines.push({ mode: "walk", path: [from, stop] });
-    }
-    for (const ride of leg.bus) {
-      walkTo(ride.board.coordinate);
-      lines.push({ mode: "bus", path: ride.path, busColor: busColor(ride)[theme] });
-      from = ride.alight.coordinate;
-    }
-    walkTo(leg.to);
-    return lines;
-  }
-  // 따릉이 path는 출발지·대여소·반납소·도착지 순이다.
-  if (leg.mode === "ddareungi" && leg.path.length === 4) {
-    const [from, rent, drop, to] = leg.path;
-    return [{ mode: "walk", path: [from, rent] }, { mode: "ddareungi", path: [rent, drop] },
-      { mode: "walk", path: [drop, to] }];
-  }
-  return [{ mode: leg.mode, path: leg.path }];
-}
-
-function routeFeatures(route: TravelRoute | null, network: TravelNetwork, theme: MapTheme) {
-  return {
-    type: "FeatureCollection" as const,
-    features: (route?.legs ?? []).flatMap(leg => {
-      if (leg.kind === "ride") return [{
-        type: "Feature" as const,
-        properties: { kind: "ride", mode: "rail", color: network.services.get(leg.service)!.color },
-        geometry: { type: "LineString" as const, coordinates: leg.path },
-      }];
-      if (leg.kind === "access") {
-        return accessLines(leg, theme).map(({ mode, path, busColor }) => ({
-          type: "Feature" as const,
-          properties: { kind: busColor ? "bus-ride" : "access", mode, color: busColor ?? ACCESS_COLORS[mode][theme] },
-          geometry: { type: "LineString" as const, coordinates: path },
-        }));
-      }
-      return [];
-    }),
-  };
-}
 
 function busStopFeatures(route: TravelRoute | null, theme: MapTheme) {
   const stops = new Map<string, { stop: BusStop; role: string; color: string }>();
@@ -137,7 +88,9 @@ function busStopFeatures(route: TravelRoute | null, theme: MapTheme) {
   };
 }
 
-export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference, route, network, theme, origin, destination }: {
+export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference, route, network, theme, origin, destination, parts, streets }: {
+  parts: JourneyPart[];
+  streets: StreetPaths;
   lines: FutureLine[];
   reveal?: Reveal | null;
   endReveal?: () => void;
@@ -149,26 +102,8 @@ export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference
   origin: TravelEndpoint | null;
   destination: TravelEndpoint | null;
 }) {
-  const { current: mapRef } = useMap();
   const opening = useMemo(() => reveal ? openingLines(lines, reveal.from, year) : [], [lines, reveal, year]);
   const dark = theme === "dark";
-  const hasRide = route?.legs.some(leg => leg.kind === "ride");
-
-  useEffect(() => {
-    const map = mapRef?.getMap();
-    if (!map || !hasRide || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let previous = -1, frame = 0;
-    const draw = () => {
-      const step = Math.floor(performance.now() / 60) % FLOW_STEPS.length;
-      if (step !== previous && map.getLayer(FLOW_LAYER_ID)) {
-        map.setPaintProperty(FLOW_LAYER_ID, "line-dasharray", FLOW_STEPS[step]);
-        previous = step;
-      }
-      frame = requestAnimationFrame(draw);
-    };
-    frame = requestAnimationFrame(draw);
-    return () => cancelAnimationFrame(frame);
-  }, [mapRef, hasRide]);
 
   const originCoordinate = endpointCoordinate(origin, network);
   const destinationCoordinate = endpointCoordinate(destination, network);
@@ -224,23 +159,7 @@ export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference
           "text-opacity": ["case", ["==", ["get", "state"], "open"], 1, 0.7],
         }} />
     </Source>
-    <Source id="travel-route" type="geojson" data={routeFeatures(route, network, theme)}>
-      <Layer id="travel-route-casing" type="line" beforeId={BUILDING_LAYER_ID} layout={{ "line-cap": "round", "line-join": "round" }}
-        paint={{ "line-color": dark ? "#020403" : "#ffffff", "line-width": ["interpolate", ["linear"], ["zoom"], 9, 5.5, 15, 10], "line-opacity": 0.92 }} />
-      <Layer id="travel-route-line" type="line" beforeId={BUILDING_LAYER_ID} filter={["in", ["get", "kind"], ["literal", ["ride", "bus-ride"]]]}
-        layout={{ "line-cap": "round", "line-join": "round" }}
-        paint={{ "line-color": ["get", "color"], "line-width": ["interpolate", ["linear"], ["zoom"], 9, 3.5, 15, 6.3] }} />
-      <Layer id="travel-route-walk" type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "kind"], "access"]}
-        layout={{ "line-cap": "round", "line-join": "round" }}
-        paint={{ "line-color": ["get", "color"], "line-width": 3,
-          "line-dasharray": ["match", ["get", "mode"], "bike", ["literal", [1, 2]],
-            "ddareungi", ["literal", [1, 2, 3, 2]], "bus", ["literal", [4, 2]], "car", ["literal", [7, 2]],
-            ["literal", [0.2, 1.8]]],
-        }} />
-      <Layer id={FLOW_LAYER_ID} type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "kind"], "ride"]}
-        layout={{ "line-join": "round" }}
-        paint={{ "line-color": "#ffffff", "line-opacity": 0.75, "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1, 15, 2], "line-dasharray": FLOW_STEPS[0] }} />
-    </Source>
+    <JourneyTrace parts={resolvedParts(parts,streets)} theme={theme} route={route} network={network}/>
     <Source id="travel-bus-stops" type="geojson" data={busStopFeatures(route, theme)}>
       <Layer id="travel-bus-stop-ring" type="circle"
         paint={{ "circle-radius": 4.5, "circle-color": dark ? "#13221c" : "#ffffff",
@@ -262,11 +181,11 @@ export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference
         </span>
       </Marker>
     ))}
-    {originCoordinate && <Marker longitude={originCoordinate[0]} latitude={originCoordinate[1]} anchor="bottom" style={{ zIndex: 4 }}>
-      <span className="travel-pin" data-role="origin" aria-hidden="true">출발</span>
+    {originCoordinate && <Marker longitude={originCoordinate[0]} latitude={originCoordinate[1]} anchor="center" style={{ zIndex: 4, pointerEvents:"none" }}>
+      <span className="travel-pin" data-role="origin"><span>출발</span></span>
     </Marker>}
-    {destinationCoordinate && <Marker longitude={destinationCoordinate[0]} latitude={destinationCoordinate[1]} anchor="bottom" style={{ zIndex: 4 }}>
-      <span className="travel-pin" data-role="destination" aria-hidden="true">도착</span>
+    {destinationCoordinate && <Marker longitude={destinationCoordinate[0]} latitude={destinationCoordinate[1]} anchor="center" style={{ zIndex: 4, pointerEvents:"none" }}>
+      <span className="travel-pin" data-role="destination"><span>도착</span></span>
     </Marker>}
   </>;
 }
