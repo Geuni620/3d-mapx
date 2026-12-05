@@ -77,11 +77,12 @@ export default function XrayInspection({ request, stationId, theme, close }: Pro
     const cancel = () => finish.current();
     const escape = (e: KeyboardEvent) => { if (e.key === "Escape") cancel(); };
     const gesture = (e: { originalEvent?: unknown }) => { if (e.originalEvent) cancel(); };
-    function tick(now: number) {
+    function tick() {
+      const now = performance.now();
       // 차량 레이어와 같은 24fps에서 추적하고, 정차한 좌표에는 카메라 이벤트를 보내지 않는다.
       if (now - previousFrame + .5 < 1000 / 24) { raf = requestAnimationFrame(tick); return; }
       previousFrame = now;
-      const pose = train && trainFrame(train, clock.now(), map.getCanvas().clientWidth);
+      const pose = train && trainFrame(train, clock.now(), map.getCanvas().clientWidth, closeRef.current);
       if (train && !pose) { cancel(); return; }
       const transitioning = camera.update(pose || target, current.current, now, Boolean(train), closeRef.current ? "close" : undefined);
       if (!train && session.manual && !current.current && !transitioning) { cancel(); return; }

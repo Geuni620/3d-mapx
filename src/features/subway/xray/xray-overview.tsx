@@ -35,7 +35,8 @@ export default function XrayOverview({stationId,theme,choose,close}: {
     const media = matchMedia("(prefers-reduced-motion: reduce)");
     let frame = 0;
     const started = clock.now();
-    const draw = (now:number) => {
+    const draw = () => {
+      const now = performance.now();
       const elapsed = media.matches ? 0 : (clock.now()-started)/1000;
       const zoom = Math.min(17.25, Math.max(16.05, 17 + Math.log2(Math.min(map.getCanvas().clientWidth/1000,map.getCanvas().clientHeight/650))));
       camera.update({...view,zoom,bearing:25 + elapsed*2.4},true,now,false,"overview");

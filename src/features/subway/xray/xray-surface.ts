@@ -75,7 +75,7 @@ export function xraySurface(map: MapLibreMap, theme: MapTheme, overview = false)
       } else {
         restorePaint();
         const end = performance.now() + duration;
-        const restore = (now: number) => { if (now >= end) finish(); else restoreFrame = requestAnimationFrame(restore); };
+        const restore = () => { if (performance.now() >= end) finish(); else restoreFrame = requestAnimationFrame(restore); };
         restoreFrame = requestAnimationFrame(restore);
       }
     },
