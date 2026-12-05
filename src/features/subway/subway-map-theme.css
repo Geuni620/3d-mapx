@@ -226,3 +226,12 @@
   .subway-theme-switch > .subway-theme-options small { display: none; }
   .subway-theme-switch > .subway-theme-options button { padding-inline: 6px; }
 }
+
+.vehicle-toggle {width:100%;display:flex;justify-content:space-between;align-items:center;margin-top:8px;padding:9px 12px;border-radius:7px;background:var(--map-control-surface);cursor:pointer;}
+.vehicle-toggle[aria-pressed=true] b {color:var(--map-control-accent);}
+.bus-motion-canvas {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1;}
+.regional-trains {z-index:2;}
+.bus-motion-key {position:absolute;top:14px;left:14px;z-index:4;padding:6px 10px;display:flex;align-items:center;gap:5px;border:1px solid var(--map-control-edge);border-radius:7px;color:var(--map-control-ink);background:var(--map-control-bg);font:550 11px/1.4 system-ui,sans-serif;}
+.bus-motion-key i {width:6px;height:6px;background:#309980;border-radius:50%;}
+.bus-motion-key button {text-decoration:underline;cursor:pointer;}
+@media(max-width:720px){.bus-motion-key{top:62px;left:8px;}}

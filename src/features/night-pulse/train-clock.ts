@@ -96,6 +96,7 @@ export function createTrainClock({
   }
   return {
     now,
+    initialTime: current.time,
     forecast: (elapsedMs: number) => {
       const at = now();
       return mode === "live" ? at + elapsedMs : withinDay(at + (playing ? elapsedMs * rate : 0));

@@ -28,6 +28,8 @@ const Volumes=lazy(()=>import("../features/subway/station-map-volumes"));
 const Focus=lazy(()=>import("../features/atlas/station-map-focus"));
 const FocusedLineStops=lazy(()=>import("../features/atlas/focused-line-stops"));
 const Plans=lazy(()=>import("../features/atlas/atlas-layers").then(m=>({default:m.AtlasLayers})));
+const BusVehicles=lazy(()=>import("../features/travel-time/bus-vehicles"));
+const RegionalTrains=lazy(()=>import("./regional-trains"));
 const MapTrains=lazy(()=>import("./map-trains"));
 const TravelRoute=lazy(()=>import("../features/travel-time/travel-time-mode"));
 const stations=createSubwayDisplayStations(SEOUL_SUBWAY_OSM_NETWORK.stations);
@@ -37,10 +39,10 @@ const visibility={isRouteLayerVisible:true,isStationCircleLayerVisible:true,isTr
 const blank:LayersList=[];
 type FacilityModule=typeof import("../features/subway/station-facilities");
 
-export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,menuOpen,closeTravel,theme,lighting,inspection,inspect}:{
+export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,vehicles,menuOpen,closeTravel,theme,lighting,inspection,inspect}:{
   inspection: {request: InspectionRequest | "url" | null; key: number}; inspect: (request: InspectionRequest | null) => void;
   mapRef:RefObject<MapRef|null>;entry:ReturnType<typeof mapEntry>;select:(s:AtlasSelection|null,boarding?:boolean)=>void;
-  changeReference:(key:string,close:boolean)=>void;travel:boolean;menuOpen:boolean;closeTravel:()=>void;theme:MapTheme;lighting?:LightingTime;
+  changeReference:(key:string,close:boolean)=>void;travel:boolean;vehicles?:boolean;menuOpen:boolean;closeTravel:()=>void;theme:MapTheme;lighting?:LightingTime;
 }) {
   // 스타일을 통째로 바꾸면 React로 붙인 소스·레이어가 지워지므로 첫 스타일만 쓰고 색은 MapThemeColors가 바꾼다.
   const [initialStyle]=useState(()=>SEOUL_TRANSIT_STYLES[theme]);
@@ -103,8 +105,10 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,menuO
     {selectedLine && !closeup && <Suspense fallback={null}><FocusedLineStops line={selectedLine} stationId={selectedStation} theme={theme}/></Suspense>}
     <DeckRouteOverlay layers={decks}/>
     {zoom>=14.3 && <Suspense fallback={null}><Volumes theme={theme} selected={selectedStation} reference={reference} closeup={closeup} onFacilities={setNearby} onPhase={setPhase}/></Suspense>}
-    {!travel && reference!=="boarding" && (inspection.request || zoom>=13 && trainLines.length>0) && <Suspense fallback={null}>
-      <MapTrains zoom={zoom} lines={trainLines} inspection={inspection} inspect={inspect} stationId={selectedStation} theme={theme}/>
+    {vehicles && !travel && !inspection.request && <Suspense fallback={null}><BusVehicles theme={theme}/></Suspense>}
+    {(vehicles || travel) && !inspection.request && zoom < 13 && <Suspense fallback={null}><RegionalTrains lines={trainLines}/></Suspense>}
+    {reference!=="boarding" && (inspection.request || zoom>=13 && trainLines.length>0) && <Suspense fallback={null}>
+      <MapTrains zoom={zoom} lines={trainLines} inspection={inspection} inspect={inspect} interactive={!travel} stationId={selectedStation} theme={theme}/>
     </Suspense>}
     {selection && <Suspense fallback={null}><Focus selection={selection} reference={reference} closeup={closeup} phase={phase} restore={entry.camera}
       change={changeReference} inspect={inspect} onClose={()=>select(null)}/></Suspense>}

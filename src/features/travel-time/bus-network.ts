@@ -4,6 +4,7 @@ import { earthRadius, haversineMeters, radians, walkSeconds } from "./travel-dis
 
 export interface BusStop { id: string; name: string; arsId?: string; coordinate: Coordinate }
 export interface BusRide {
+  patternIndex?: number; boardIndex?: number; alightIndex?: number;
   routeId: string; routeName: string; routeType: string; region: "seoul" | "gyeonggi";
   board: BusStop; alight: BusStop; stopCount: number; path: Coordinate[]; shape: "stops" | "line";
   waitSeconds: number; rideSeconds: number; headwayMinutes: number | null;
@@ -26,6 +27,7 @@ export interface PackedBusShapes {
 }
 
 interface Pattern {
+  index: number;
   data: PackedBusNetwork["patterns"][number];
   cumulative: Float64Array;
   regional: boolean;
@@ -85,7 +87,7 @@ export class BusNetwork {
       const speed = regional ? P.regionalBusSpeed : type === "간선" ? P.trunkBusSpeed
         : type === "순환" ? P.circularBusSpeed : P.busSpeed;
       const cumulative = new Float64Array(calls.length);
-      const pattern: Pattern = { data, cumulative, regional, speed: speed.value };
+      const pattern: Pattern = { index: this.patterns.length, data, cumulative, regional, speed: speed.value };
       this.patterns.push(pattern);
       for (let i = 0; i < calls.length; i++) {
         const stop = calls[i] >> 2;
@@ -119,6 +121,24 @@ export class BusNetwork {
       pattern.shape = { coordinates, anchors };
     }
     return true;
+  }
+
+  *vehiclePaths(rides?: readonly BusRide[]) {
+    const selections = rides ? rides.flatMap(ride => {
+      const pattern = this.patterns[ride.patternIndex ?? -1];
+      return pattern ? [{ pattern, ride }] : [];
+    }) : this.patterns.map(pattern => ({ pattern, ride: undefined }));
+    for (const { pattern, ride } of selections) {
+      const [region, , , routeType, days, calls] = pattern.data;
+      const shape = ride?.shape === "stops" ? undefined : pattern.shape;
+      if (!shape && !ride) continue;
+      const coordinates = shape?.coordinates ?? Int32Array.from(calls.flatMap(call =>
+        this.stops[call >> 2].coordinate.map(value => Math.round(value * 1e5))));
+      const anchor = (i: number) => shape ? shape.anchors[i] : i;
+      yield { coordinates, start: anchor(ride?.boardIndex ?? 0), end: anchor(ride?.alightIndex ?? calls.length - 1),
+        days, routeType, region: region ? "gyeonggi" as const : "seoul" as const,
+        speed: pattern.speed, regional: pattern.regional };
+    }
   }
 
   private nearby(point: Coordinate) {
@@ -186,6 +206,7 @@ export class BusNetwork {
       const segment = calls.slice(start, end + 1);
       const road = pattern.shape && roadSegment(pattern.shape, start, end);
       const ride: BusRide = {
+        patternIndex: pattern.index, boardIndex: start, alightIndex: end,
         routeId: String(id), routeName: name, routeType: type, region: region ? "gyeonggi" : "seoul",
         board: this.stops[calls[start] >> 2], alight: this.stops[calls[end] >> 2],
         stopCount: segment.slice(1).filter(code => code & 3).length,

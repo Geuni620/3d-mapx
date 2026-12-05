@@ -12,6 +12,7 @@ import { compareAccessModes, type TravelEndpoint } from "./travel-route";
 import { readTravelUrl, writeTravelUrl } from "./travel-url";
 import { TRAVEL_YEARS, type TravelYear } from "./travel-years";
 import { getBusNetwork, loadBusNetwork, loadBusShapes } from "./load-bus-network";
+import BusVehicles from "./bus-vehicles";
 import "./travel-time.css";
 
 const STATION_PICK_RADIUS_PX = 18;
@@ -124,9 +125,11 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
     return () => observer.disconnect();
   }, [mapRef, od, band, mode, networkStatus]);
 
+  const rides = useMemo(() => current.route?.legs.flatMap(leg => leg.kind === "access" && leg.mode === "bus" ? leg.bus : []) ?? [], [current.route]);
   const picking = !od.origin ? "origin" : !od.destination ? "destination" : null;
 
   return <>
+    {rides.length > 0 && <BusVehicles theme={theme} rides={rides} band={band}/>}
     <TravelTimeLayers lines={FUTURE_LINES.lines} year={year} showReference={showReference}
       route={current.route} network={current.network} theme={theme} origin={od.origin} destination={od.destination} />
     <TravelTimePanel
