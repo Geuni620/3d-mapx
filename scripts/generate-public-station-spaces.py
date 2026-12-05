@@ -1005,6 +1005,240 @@ def gyeongbokgung_gate(mesh, images, font):
     mesh.box("charcoal",-1.265,.67,.216,.39,.35,.020)
 
 
+def jangam_tactile_strip(mesh, start, finish):
+    mesh.box("tactile",0,.112,(start+finish)/2,.30,.024,finish-start)
+    for x in (-.095,0,.095):
+        mesh.box("tactile",x,.133,(start+finish)/2,.027,.018,finish-start)
+
+
+def jangam_exit_passage(mesh, images, font):
+    mesh.material("exit-steel","717b77")
+    mesh.material("paver-bed","777976")
+    mesh.material("roof-sheet","727c7e")
+    mesh.box("paver-bed",0,.045,-1.4,3.16,.09,6.8)
+    # 보도블록 줄눈과 색은 원본 사진의 화소를 쓰지 않고 다시 그린다.
+    floor=Image.new("RGB",(480,960),"#71756d")
+    draw=ImageDraw.Draw(floor)
+    shades=("#a69e97","#9e9892","#ad9390","#938e83","#aaa298")
+    for row in range(32):
+        for col in range(-1,9):
+            x=col*60+(row%2)*30
+            draw.rectangle((x,row*30,x+58,row*30+28),fill=shades[(row*3+col*7+row//3)%len(shades)])
+    sign_texture(mesh,images,"exit-pavers",floor)
+    mesh.face("exit-pavers",[(-1.58,.094,2),(1.58,.094,2),(1.58,.094,-4.8),(-1.58,.094,-4.8)],
+              [(0,1),(1,1),(1,0),(0,0)])
+    jangam_tactile_strip(mesh,-4.8,2)
+    mesh.box("roof-sheet",0,3.08,-1.40,3.36,.12,6.88)
+    for side in (-1,1):
+        x=side*1.50
+        mesh.box("exit-steel",x,2.91,-1.4,.12,.20,6.8)
+        for z in (-4.55,-2.48,-.41,1.66):
+            mesh.box("exit-steel",x,1.49,z,.085,2.80,.10)
+        for y in (.48,1.0):
+            rail(mesh,(x,y,-4.72),(x,y,1.86),.032)
+    for i in range(41):
+        mesh.box("metal",-1.50,.64,-4.65+i*.16,.018,.69,.018)
+    for z in (-4.55,-2.48,-.41,1.66):
+        mesh.box("exit-steel",0,2.91,z,3.15,.14,.12)
+    mesh.box("charcoal",0,2.56,1.40,2.48,.42,.09)
+    board=Image.new("RGB",(1000,160),"#efb83f")
+    draw=ImageDraw.Draw(board)
+    draw.text((295,81),"나가는 곳",font=ImageFont.truetype(font,84),anchor="mm",fill="#272421")
+    draw.text((551,78),"Exit",font=ImageFont.truetype(font,50),anchor="mm",fill="#272421")
+    draw.rectangle((722,31,794,126),fill="#352d20")
+    draw.text((758,78),"1",font=ImageFont.truetype(font,72),anchor="mm",fill="#f1bf4a")
+    draw.text((896,77),"↑",font=ImageFont.truetype(font,95),anchor="mm",fill="#272421")
+    sign_texture(mesh,images,"exit-one-sign",board)
+    mesh.face("exit-one-sign",[(-1.21,2.37,1.45),(1.21,2.37,1.45),(1.21,2.75,1.45),(-1.21,2.75,1.45)],
+              [(0,1),(1,1),(1,0),(0,0)])
+
+
+def jangam_lift_passage(mesh, images, font):
+    mesh.material("russet-deck","a8614e")
+    mesh.material("red-frame","874e49")
+    mesh.material("pale-roof","c1b8b1")
+    mesh.box("russet-deck",0,.05,-1.65,2.95,.10,7.5)
+    jangam_tactile_strip(mesh,-5.4,2.1)
+    mesh.box("pale-roof",0,2.92,-1.65,3.05,.11,7.56)
+    # 사진에서 바깥이 비쳐 보이는 푸른 망은 반투명 면으로 표현한다.
+    weave=Image.new("RGBA",(192,128),(82,117,172,88))
+    draw=ImageDraw.Draw(weave)
+    for x in range(0,192,4):
+        draw.line((x,0,x,128),fill=(68,101,156,194),width=1)
+    for y in range(0,128,4):
+        draw.line((0,y,192,y),fill=(78,112,170,175),width=1)
+    sign_texture(mesh,images,"blue-mesh",weave)
+    mesh.colors["blue-mesh"]["alphaMode"]="BLEND"
+    for side in (-1,1):
+        x=side*1.44
+        mesh.face("blue-mesh",[(x,.12,-5.4),(x,2.55,-5.4),(x,2.55,2.1),(x,.12,2.1)],
+                  [(0,1),(0,0),(4,0),(4,1)])
+        for y in (.43,.98):
+            rail(mesh,(x-side*.068,y,-5.37),(x-side*.068,y,2.06),.025,"metal")
+        mesh.box("red-frame",x,2.76,-1.65,.074,.16,7.5)
+        for z in (-5.3,-3.5,-1.7,.1,1.9):
+            mesh.box("red-frame",x,1.44,z,.065,2.69,.075)
+    for z in (-5.3,-3.5,-1.7,.1,1.9):
+        mesh.box("red-frame",0,2.77,z,2.96,.10,.09)
+    mesh.box("light",0,2.70,-2.4,.06,.035,4.8)
+    for x in (-.66,.66):
+        rail(mesh,(x,2.54,1.43),(x,2.82,1.43),.013,"charcoal")
+    mesh.box("charcoal",0,2.40,1.43,1.86,.33,.076)
+    board=Image.new("RGB",(940,160),"#37363a")
+    draw=ImageDraw.Draw(board)
+    for text,x,y,size in [("←",105,80,95),("엘리베이터",378,81,64),("Elevator",660,94,39)]:
+        draw.text((x,y),text,font=ImageFont.truetype(font,size),anchor="mm",fill="#efefea")
+    draw.rounded_rectangle((800,50,876,122),radius=6,outline="#efefea",width=4)
+    draw.text((838,30),"↑↓",font=ImageFont.truetype(font,37),anchor="mm",fill="#efefea")
+    for x in (824,850):
+        draw.ellipse((x-5,63,x+5,73),fill="#efefea")
+        draw.rounded_rectangle((x-6,78,x+6,106),radius=3,fill="#efefea")
+    sign_texture(mesh,images,"lift-direction",board)
+    mesh.face("lift-direction",[(-.9,2.26,1.471),(.9,2.26,1.471),(.9,2.54,1.471),(-.9,2.54,1.471)],
+              [(0,1),(1,1),(1,0),(0,0)])
+
+
+def kkachisan_platform_wayfinding(mesh, images, font):
+    mesh.material("wall-tile", "d9cdbd")
+    mesh.material("vault", "b6ad94")
+    mesh.material("line-purple", "6245a4")
+    mesh.material("line-green", "12a877")
+    mesh.material("door-glass", "7a9393")
+    mesh.material("guide-tile", "aca69b")
+    mesh.box("stone", 0, -.07, -1.8, 5.6, .14, 8.4)
+    for joint in range(-7, 4):
+        mesh.box("paving-joint", 0, .001, joint*.80, 5.6, .002, .009)
+    for joint in range(-3, 4):
+        mesh.box("paving-joint", joint*.80, .001, -1.8, .009, .002, 8.4)
+    # 왼쪽 벽을 두 구간으로 나누어 안내 화살표가 가리키는 통로를 연다.
+    for start, end in [(-6.0, -1.5), (.1, 2.4)]:
+        length = end - start
+        z = (start + end) / 2
+        mesh.box("wall-tile", -2.55, 1.55, z, .32, 3.1, length)
+        for y, h, finish in [(.065, .13, "charcoal"), (2.07, .22, "line-purple"), (2.30, .12, "line-green")]:
+            mesh.box(finish, -2.385, y, z, .025, h, length)
+        for y in (.78, 1.4, 2.67):
+            mesh.box("paving-joint", -2.38, y, z, .006, .012, length)
+    for i in range(4):
+        z = -4.95 + i * 2.1
+        mesh.box("door-glass", 2.49, 1.20, z, .08, 2.30, 2.08)
+        for dz in (-1.025, 0):
+            mesh.box("metal", 2.44, 1.18, z + dz, .10, 2.36, .05)
+        mesh.box("metal", 2.44, .16, z, .10, .18, 2.08)
+        mesh.box("metal", 2.44, 2.33, z, .10, .09, 2.08)
+        mesh.box("white", 2.46, 2.53, z, .17, .38, 2.10)
+    mesh.box("timber", -2.12, .49, -4.20, .43, .09, 1.60)
+    for z in (-4.80, -3.60):
+        mesh.box("charcoal", -2.12, .24, z, .32, .48, .08)
+    mesh.box("tactile", 2.08, .015, -1.8, .28, .03, 8.4)
+    mesh.box("guide-tile", -.31, .016, -1.8, .28, .032, 8.4)
+    for x in (-.40, -.31, -.22):
+        mesh.box("stone", x, .036, -1.8, .026, .014, 8.4)
+    mesh.box("tactile", -1.49, .041, -.66, 2.39, .03, .26)
+    # 종단이 열린 완만한 곡면으로 사진 속 천장과 양옆 조명열을 표현한다.
+    for i in range(10):
+        x1 = -2.65 + i * .53
+        x2 = x1 + .53
+        y1, y2 = (3.57 - .072 * x * x for x in (x1, x2))
+        mesh.face("vault", [(x1,y1,2.4),(x2,y2,2.4),(x2,y2,-6.),(x1,y1,-6.)])
+    for x in (-2.23, 2.23):
+        mesh.box("light", x, 3.18, -1.8, .10, .036, 8.4)
+    for x in (-1.13, .13):
+        rail(mesh, (x,2.83,-.68), (x,3.57-.072*x*x,-.68), .014, "charcoal")
+    mesh.box("charcoal", -.50, 2.67, -.68, 1.76, .34, .076)
+    panel = Image.new("RGB", (880, 165), "#35363b")
+    draw = ImageDraw.Draw(panel)
+    for label, x, y, size in [("←", 80, 77, 104), ("엘리베이터", 341, 79, 68), ("Elevator", 627, 92, 44)]:
+        draw.text((x,y), label, font=ImageFont.truetype(font,size), anchor="mm", fill="#f5f4ef")
+    draw.rounded_rectangle((773,55,838,132), radius=5, outline="#f5f4ef", width=5)
+    draw.text((805,29), "↑↓", font=ImageFont.truetype(font,40), anchor="mm", fill="#f5f4ef")
+    for x in (793,818):
+        draw.ellipse((x-5,67,x+5,77), fill="#f5f4ef")
+        draw.rounded_rectangle((x-6,80,x+6,111), radius=3, fill="#f5f4ef")
+    sign_texture(mesh, images, "lift-panel", panel)
+    mesh.face("lift-panel", [(-1.36,2.515,-.638),(.36,2.515,-.638),(.36,2.825,-.638),(-1.36,2.825,-.638)],
+              [(0,1),(1,1),(1,0),(0,0)])
+
+
+def daeseong_ri_entrance(mesh, images, font):
+    mesh.material("front-glass", "526673")
+    mesh.material("lift-steel", "a78a40")
+    mesh.material("lift-glass", "879e9e")
+    glass = mesh.colors["lift-glass"]
+    glass["pbrMetallicRoughness"]["baseColorFactor"][3] = .33
+    glass["alphaMode"] = "BLEND"
+
+    mesh.box("stone", .5, .04, 4.25, 17.2, .08, 8.5)
+    for x in range(-7, 9):
+        mesh.box("paving-joint", x, .083, 6.85, .02, .006, 3.3)
+    for z in (5.3, 6.4, 7.5):
+        mesh.box("paving-joint", .5, .083, z, 17.2, .006, .02)
+    mesh.box("tactile", 1.7, .093, 5.48, 9.0, .018, .28)
+    mesh.box("tactile", 6.06, .093, 4.07, .28, .018, 2.82)
+    for i in range(15):
+        height = .08 + (i + 1) * .15
+        z = 5.18 - i * .28
+        mesh.box("dark-stone", -1, height/2, z, 9.50, height, .28)
+        mesh.box("step-edge", -1, height+.003, z+.12, 9.48, .008, .025)
+    mesh.box("dark-stone", -1, 1.165, .55, 9.5, 2.33, 1.10)
+    for x in (-5.92, 3.92):
+        for i in range(15):
+            height = .74 + (i+1)*.15
+            mesh.box("stone", x, height/2, 5.18-i*.28, .27, height, .28)
+        rail(mesh, (x,.98,5.30), (x,3.22,1.12), .036)
+
+    # 사진에서 확인한 지붕 곡선을 광장 쪽 정면에 맞춘다.
+    def eave(x):
+        return 9.55 - .020 * x*x
+    for i in range(12):
+        x = -8.4 + i * 1.4
+        nx = x + 1.4
+        h, nh = eave(x), eave(nx)
+        mesh.face("front-glass", [(x,.10,0),(nx,.10,0),(nx,nh,0),(x,h,0)])
+        mesh.box("metal", x, h/2, .03, .055, h, .085)
+        mesh.face("metal", [(x,h,.24),(nx,nh,.24),(nx,nh+.34,.24),(x,h+.34,.24)])
+        mesh.face("metal", [(x,h+.34,.24),(nx,nh+.34,.24),(nx,nh+.34,-.30),(x,h+.34,-.30)])
+        rail(mesh, (x,h+.68,.23), (nx,nh+.68,.23), .065)
+        if i%2 == 0:
+            rail(mesh, (x,h+.32,.10), (x,h+.68,.23), .035)
+    for y in (2.75,4.2,5.65,7.1):
+        mesh.box("metal", 0, y, .035, 16.8, .055, .075)
+    lettering = Image.new("RGBA", (1024, 288))
+    draw = ImageDraw.Draw(lettering)
+    for text, y, size in [("대성리역", 79, 148), ("Daeseong-ri Station   大成里驛", 229, 49)]:
+        draw.text((512,y), text, font=ImageFont.truetype(font,size), anchor="mm",
+                  fill="#e6e7e5", stroke_width=2, stroke_fill="#343c40")
+    sign_texture(mesh,images,"facade-letters",lettering)
+    mesh.colors["facade-letters"]["alphaMode"] = "BLEND"
+    mesh.face("facade-letters", [(-3.5,7.47,.12),(3.5,7.47,.12),(3.5,9.43,.12),(-3.5,9.43,.12)],
+              [(0,1),(1,1),(1,0),(0,0)])
+    mesh.box("charcoal", -1, 3.39, .095, 4.2, 2.12, .13)
+    for x in (-2.99,-1.99,-.99,.01,1.01):
+        mesh.box("metal", x, 3.39, .18, .065, 2.12, .08)
+    mesh.box("metal", -1, 4.77, .45, 4.8, .12, .9)
+    title_panel(mesh,images,font,"P131  대성리   1 출입구",4.26,.46,(-1,4.49,.91),"#184b91","entrance-sign")
+
+    # 오른쪽 승강기는 광장 바닥에서 바로 들어가는 유리 구조다.
+    for x in (4.62,7.48):
+        for z in (.26,2.65):
+            mesh.box("lift-steel", x, 3.43, z, .095, 6.70, .095)
+        mesh.box("lift-glass", x, 3.46, 1.45, .034, 6.65, 2.33)
+    for y in (1.91,3.26,5.03,6.79):
+        mesh.box("lift-steel", 6.05, y, 2.65, 2.96, .10, .105)
+        for x in (4.62,7.48):
+            mesh.box("lift-steel", x, y, 1.45, .105, .10, 2.49)
+    mesh.box("lift-glass", 6.05, 4.41, 2.63, 2.78, 4.65, .032)
+    mesh.box("lift-glass", 6.05, 6.83, 1.45, 2.98, .07, 2.54)
+    for x in (5.05,7.05):
+        mesh.box("metal", x, 3.34, .56, .055, 6.45, .065)
+    for y in (2.00,4.15):
+        mesh.box("metal", 6.05, y, 1.38, 1.93, .13, 1.42)
+    mesh.box("glazing", 6.05, 3.07, .71, 1.90, 2.0, .08)
+    mesh.box("charcoal", 6.05, 1.15, 2.66, 1.70, 2.14, .09)
+    for x in (5.65,6.45):
+        mesh.box("metal", x, 1.12, 2.72, .78, 2.06, .06)
+
+
 def generate(font):
     styles={"concrete":"b5b6ae","stone":"a6aaa7","terracotta":"b6674e","white":"eeece2",
             "metal":"a5aba9","glazing":"506c70","charcoal":"333936","timber":"957657",
@@ -1021,7 +1255,10 @@ def generate(font):
             "gwanaksan-hiking-reception":gwanaksan_reception, "gimyujeong-hanok-entrance":gimyujeong_entrance,
             "bukhansan-ui-exit-two":bukhansan_ui_exit_two, "hwagye-exit-two":hwagye_exit_two,
             "ungilsan-exit-two-portico":ungilsan_exit_two, "unjeong-jungang-concourse-atm":unjeong_concourse_atm,
-            "gyeongbokgung-bullomun":gyeongbokgung_gate}
+            "gyeongbokgung-bullomun":gyeongbokgung_gate,
+            "jangam-temporary-exit-passage":jangam_exit_passage, "jangam-temporary-lift-passage":jangam_lift_passage,
+            "kkachisan-platform-lift-wayfinding":kkachisan_platform_wayfinding,
+            "daeseong-ri-plaza-entrance":daeseong_ri_entrance}
     for record in json.loads(RECORDS.read_text()):
         mesh=Mesh();images=[]
         for name,color in styles.items():mesh.material(name,color)
