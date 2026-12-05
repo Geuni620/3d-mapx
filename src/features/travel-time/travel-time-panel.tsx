@@ -310,9 +310,11 @@ function FutureLineBasis({ line, open }: { line: FutureLine; open: boolean }) {
 }
 
 export function TravelTimePanel({
-  results, year, onYear, band, onBand, origin, destination, onPreset, onSwap, onReset, onClose, picking,
+  results, year, onYear, playing, onPlay, band, onBand, origin, destination, onPreset, onSwap, onReset, onClose, picking,
   showReference, onShowReference, mode, onMode, busStatus, onRetryBus,
 }: {
+  playing?: boolean;
+  onPlay?: () => void;
   busStatus: "loading" | "ready" | "error";
   onRetryBus: () => void;
   mode: ComparisonMode;
@@ -386,7 +388,8 @@ export function TravelTimePanel({
 
             <div>
               <b>{year}년 예상 · {modeLabel}</b>
-              <small>{[journeyModes(route, network), year !== 2026 && `2026 대비 ${baseline.route ? deltaText(total - baseline.route.totalSeconds) : "비교 불가"}`].filter(Boolean).join(" · ")}</small>
+              <small>{journeyModes(route, network)}</small>
+              {year !== 2026 && <span className="travel-delta">2026 대비 <b>{baseline.route ? deltaText(total - baseline.route.totalSeconds) : "비교 불가"}</b></span>}
             </div>
           </div>
         ) : origin && destination && busStatus !== "loading" && !(mode === "bus" && busStatus === "error") ? (
@@ -394,6 +397,8 @@ export function TravelTimePanel({
         ) : null}
         {busStatus === "loading" && <p className="travel-bus-status" role="status">서울·경기 버스 노선을 불러오는 중입니다.</p>}
         {busStatus === "error" && <p className="travel-bus-status" role="status">버스 노선을 불러오지 못해 다른 수단만 비교합니다. <button onClick={onRetryBus}>다시 불러오기</button></p>}
+        {onPlay && <button type="button" className="travel-play" aria-pressed={playing} onClick={onPlay}>
+          <span aria-hidden="true">{playing ? "■" : "▶"}</span> {playing ? "연도 흐름 중지" : "연도 흐름 재생"}</button>}
         <YearSegments year={year} onYear={onYear} results={results} />
       </div>
 

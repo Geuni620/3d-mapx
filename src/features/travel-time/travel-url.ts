@@ -35,7 +35,7 @@ export function readTravelUrl(search: string): TravelUrlState {
   const params = new URLSearchParams(search);
   const [origin, destination] = (params.get("od") ?? "").split(",");
   return {
-    active: params.get("travel") === "1" || params.has("od"),
+    active: params.get("travel") === "1" || params.has("od") || params.get("timeline") === "play",
     origin: parseEndpoint(origin),
     destination: parseEndpoint(destination),
     year: parseTravelYear(params.get("year")),
@@ -50,6 +50,7 @@ export function writeTravelUrl(
 ) {
   const url = new URL(href);
   for (const key of ["travel", "od", "year", "t", "access"]) url.searchParams.delete(key);
+  if (!state.active) url.searchParams.delete("timeline");
   if (state.active) {
     url.searchParams.set("travel", "1");
     if (state.origin) {

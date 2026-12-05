@@ -4,15 +4,16 @@ import type { MapLayerMouseEvent } from "maplibre-gl";
 import type { MapTheme } from "../../app/seoul-daylight";
 import { BASE_GRAPH, FUTURE_LINES } from "./travel-time-data";
 import { REGIONAL_LINES, REGIONAL_TIMINGS } from "./travel-regional";
-import { endpointCoordinate, routeBounds, travelFitPadding, unionBounds } from "./travel-time-format";
+import { endpointCoordinate, TRAVEL_PRESETS, routeBounds, travelFitPadding, unionBounds } from "./travel-time-format";
 import { TravelTimeLayers } from "./travel-time-layers";
 import { buildTravelNetwork, TIME_BANDS, type TimeBand, type TravelNetwork } from "./travel-network";
 import { TravelTimePanel, type YearResult } from "./travel-time-panel";
 import { compareAccessModes, type TravelEndpoint } from "./travel-route";
 import { readTravelUrl, writeTravelUrl } from "./travel-url";
-import { TRAVEL_YEARS, type TravelYear } from "./travel-years";
+import { TRAVEL_YEARS } from "./travel-years";
 import { getBusNetwork, loadBusNetwork, loadBusShapes } from "./load-bus-network";
 import BusVehicles from "./bus-vehicles";
+import { useYearTimeline } from "./year-timeline";
 import "./travel-time.css";
 
 const STATION_PICK_RADIUS_PX = 18;
@@ -20,13 +21,18 @@ const STATION_PICK_RADIUS_PX = 18;
 export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme: MapTheme; settingsOpen: boolean; onClose: () => void }) {
   const { current: mapRef } = useMap();
   const [initial] = useState(() => readTravelUrl(location.search));
-  const [year, setYear] = useState<TravelYear>(initial.year ?? TRAVEL_YEARS[0]);
+  const [autoplay] = useState(() => new URLSearchParams(location.search).get("timeline") === "play");
   const [band, setBand] = useState<TimeBand>(initial.band ?? TIME_BANDS[0]);
   const [selectedMode, setMode] = useState(initial.mode);
-  const [od, setOd] = useState({ origin: initial.origin, destination: initial.destination });
+  const [od, setOd] = useState(() => autoplay && !initial.origin && !initial.destination ? {
+    origin: {kind:"station" as const,complex:TRAVEL_PRESETS[0].origin},
+    destination: {kind:"station" as const,complex:TRAVEL_PRESETS[0].destination},
+  } : { origin: initial.origin, destination: initial.destination });
   const mode = selectedMode ?? (od.origin?.kind === "station" && od.destination?.kind === "station" ? "walk" : "auto");
   const [showReference, setShowReference] = useState(false);
   const [busStatus, setBusStatus] = useState<"loading" | "ready" | "shaped" | "error">(() => getBusNetwork() ? "ready" : "loading");
+  const timeline = useYearTimeline(initial.year ?? 2026, autoplay, busStatus !== "loading");
+  const year = timeline.year;
   const networkStatus = busStatus === "shaped" ? "ready" : busStatus;
   useEffect(() => {
     let active = true;
@@ -55,8 +61,11 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
   const current = results.find(result => result.year === year)!;
 
   useEffect(() => {
-    history.replaceState(history.state, "", writeTravelUrl(location.href, { active: true, ...od, year, band, mode: selectedMode }));
-  }, [od, year, band, selectedMode]);
+    const url = new URL(writeTravelUrl(location.href, { active: true, ...od, year, band, mode: selectedMode }));
+    if (timeline.auto.current || timeline.playing) url.searchParams.set("timeline", "play");
+    else url.searchParams.delete("timeline");
+    history.replaceState(history.state, "", url);
+  }, [od, year, band, selectedMode, timeline.playing, timeline.auto]);
   useEffect(() => () => {
     history.replaceState(history.state, "", writeTravelUrl(location.href, {
       active: false, origin: null, destination: null, year: TRAVEL_YEARS[0], band: TIME_BANDS[0],
@@ -130,7 +139,7 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
 
   return <>
     {rides.length > 0 && <BusVehicles theme={theme} rides={rides} band={band}/>}
-    <TravelTimeLayers lines={FUTURE_LINES.lines} year={year} showReference={showReference}
+    <TravelTimeLayers lines={FUTURE_LINES.lines} year={year} reveal={timeline.reveal} showReference={showReference}
       route={current.route} network={current.network} theme={theme} origin={od.origin} destination={od.destination} />
     <TravelTimePanel
       busStatus={networkStatus} onRetryBus={() => setBusStatus("loading")}
@@ -140,7 +149,7 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
       showReference={showReference}
       onShowReference={setShowReference}
       year={year}
-      onYear={setYear}
+      onYear={timeline.select} playing={timeline.playing} onPlay={timeline.toggle}
       band={band}
       onBand={setBand}
       origin={od.origin}
