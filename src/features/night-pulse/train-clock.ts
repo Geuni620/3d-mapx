@@ -16,8 +16,8 @@ type Day = (typeof REPLAY_DAYS)[number];
 type Rate = 1 | 10 | 60;
 
 function frameTime() {
-  const time = document.timeline.currentTime;
-  return performance.timeOrigin + (typeof time === "number" ? time : performance.now());
+  // CDP가 가상 시간을 멈춰도 문서의 합성 프레임 시계는 전진할 수 있다.
+  return performance.timeOrigin + performance.now();
 }
 
 export function parseReplayTime(value: string | null, wallTime: number, serviceDate?: string | null) {
@@ -55,6 +55,7 @@ export function createTrainClock({
   const initial = parseReplayTime(search.get("at"), anchor, search.get("day"));
   let mode: "live" | "replay" = initial !== null || reduced ? "replay" : "live";
   let playing = !reduced;
+  let motionHeld: "live" | "replay" | null = reduced ? (initial === null ? "live" : "replay") : null;
   let rate: Rate = 1;
   let day = getSubwayServiceMidnight(initial ?? anchor);
   const withinDay = (time: number) => Math.min(day + REPLAY_END, Math.max(day + REPLAY_START, time));
@@ -109,7 +110,23 @@ export function createTrainClock({
     start() {
       lastPublished = -Infinity;
       frame = requestAnimationFrame(tick);
-      return () => cancelAnimationFrame(frame);
+      const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+      const changeMotion = () => {
+        if (media.matches && playing) {
+          motionHeld = mode;
+          enterReplay();
+          time = now();
+          playing = false;
+        } else if (!media.matches && motionHeld) {
+          mode = motionHeld;
+          motionHeld = null;
+          anchor = readWall();
+          playing = true;
+        } else return;
+        publish();
+      };
+      media.addEventListener("change",changeMotion);
+      return () => { cancelAnimationFrame(frame); media.removeEventListener("change",changeMotion); };
     },
     seek(offsetMs: number) {
       const wasLive = mode === "live";

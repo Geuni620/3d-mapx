@@ -174,9 +174,9 @@ export function createSubwayTrainCustomLayer({
     if (repaintFrame !== undefined && delay === repaintDelay) return;
     cancelRepaint();
     repaintDelay = delay;
-    const start = Number(document.timeline?.currentTime ?? performance.now());
-    const repaint = (now: number) => {
-      if (now - start + .5 < delay) { repaintFrame = requestAnimationFrame(repaint); return; }
+    const start = performance.now();
+    const repaint = () => {
+      if (performance.now() - start + .5 < delay) { repaintFrame = requestAnimationFrame(repaint); return; }
       repaintFrame = undefined;
       if (!document.hidden && clock.getSnapshot().playing && !map?.isMoving()) map?.triggerRepaint();
     };
