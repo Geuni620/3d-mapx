@@ -1,16 +1,18 @@
 import type { CustomLayerInterface, Map as MapLibreMap } from "maplibre-gl";
 import {
-  Camera, Color, CustomBlending, DoubleSide, DstColorFactor, Frustum, Mesh, OneFactor,
-  OneMinusSrcAlphaFactor, Scene, ShaderMaterial, Vector3, Vector4, WebGLRenderer, ZeroFactor,
+  Camera, Color, CustomBlending, DoubleSide, Frustum, Mesh, OneFactor,
+  OneMinusDstColorFactor, OneMinusSrcAlphaFactor, Scene, ShaderMaterial, Vector3, Vector4, WebGLRenderer,
 } from "three";
 import type { MapTheme } from "../../../app/seoul-daylight";
 import { DETAIL_START } from "../line-2-main-simulation";
-import { SUBWAY_LINE_COLORS, SUBWAY_LINES, type SubwayLineNumber } from "../subway-constants";
+import { SUBWAY_LINE_COLORS, type SubwayLineNumber } from "../subway-constants";
 import { SUBWAY_TRAIN_LAYER_ID } from "../subway-layer-ids";
-import { createSubwayRoutePaths } from "../subway-paths";
+import { getSubwayMapPaths } from "../subway-paths";
 import { createTunnelGeometry, indexTunnelBatches, PORTAL_FADE_METERS, tunnelToMercator, type TunnelBatch } from "./tunnel-tube-geometry";
 
 let network: TunnelBatch[] | undefined;
+// 거의 수평인 지하 카메라에서 수 km 밖의 터널이 지평선에 밝은 선으로 겹치지 않게 한다.
+const FAR_METERS = 1250;
 
 function glass(line: SubwayLineNumber, theme: MapTheme, opacity: number, eye: Vector3) {
   const light = theme === "light";
@@ -18,40 +20,44 @@ function glass(line: SubwayLineNumber, theme: MapTheme, opacity: number, eye: Ve
   const material = new ShaderMaterial({
     uniforms: { tint: { value: tint }, opacity: { value: opacity }, eye: { value: eye } },
     vertexShader: `
-      attribute vec2 portalDistance;
-      varying vec2 portals;
+      attribute vec3 trackDistance;
+      varying vec3 distances;
       varying vec3 n, sight;
       uniform vec3 eye;
       void main() {
         n = normal;
         sight = eye - position;
-        portals = portalDistance;
+        distances = trackDistance;
         gl_Position = projectionMatrix * vec4(position, 1.);
       }`,
     fragmentShader: `
-      varying vec2 portals;
+      varying vec3 distances;
       varying vec3 n, sight;
       uniform vec3 tint;
       uniform float opacity;
       void main() {
         float rim = pow(1. - min(1., abs(dot(normalize(n), normalize(sight)))), 2.);
-        float mouth = smoothstep(0., ${PORTAL_FADE_METERS.toFixed(1)}, min(portals.x, portals.y));
-        float a = opacity * (.12 + .73 * rim) * mix(.12, 1., mouth);
+        float mouth = smoothstep(0., ${PORTAL_FADE_METERS.toFixed(1)}, min(distances.x, distances.y));
+        float nearView = 1. - smoothstep(600., ${FAR_METERS.toFixed(1)}, length(sight));
+        float seamDistance = abs(fract(distances.z / 12. + .5) - .5) * 12.;
+        float pixel = max(.025, fwidth(distances.z));
+        float seam = (1. - smoothstep(.08, .08 + pixel, seamDistance)) * min(1., .16 / pixel);
+        float a = opacity * (.12 + .73 * rim + .18 * seam) * mix(.12, 1., mouth) * nearView;
         gl_FragColor = vec4(tint * a, a);
       }`,
-    // 낮은 투과색을 곱하고 밤은 빛을 더한다. 두 연산 모두 터널 교차·안팎 면의 그리기 순서에 독립적이다.
+    // 투명 캔버스 아래의 지하 배경에도 유리가 보이도록 피복률을 누적한다.
+    // RGB는 스크린 합성, 알파는 피복률의 합집합이므로 겹치는 면의 순서에 독립적이다.
     side: DoubleSide, transparent: true, depthTest: true, depthWrite: false,
-    blending: CustomBlending, blendSrc: light ? DstColorFactor : OneFactor,
-    blendDst: light ? OneMinusSrcAlphaFactor : OneFactor,
-    blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor,
+    blending: CustomBlending, blendSrc: OneMinusDstColorFactor, blendDst: OneFactor,
+    blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor,
   });
   material.forceSinglePass = true;
   return material;
 }
 
-interface TunnelTubeOptions { id: string; theme: MapTheme; opacity: number }
+interface TunnelTubeOptions { id: string; theme: MapTheme; opacity: number; highlightedLine?: SubwayLineNumber }
 
-export function createTunnelTubeLayer({ id, theme, opacity }: TunnelTubeOptions): CustomLayerInterface {
+export function createTunnelTubeLayer({ id, theme, opacity, highlightedLine }: TunnelTubeOptions): CustomLayerInterface {
   const camera = new Camera(), scene = new Scene(), frustum = new Frustum();
   const eye = new Vector3(), homogeneousEye = new Vector4();
   const meshes = new Map<TunnelBatch, Mesh>(), materials = new Map<SubwayLineNumber, ShaderMaterial>();
@@ -71,7 +77,7 @@ export function createTunnelTubeLayer({ id, theme, opacity }: TunnelTubeOptions)
         if (import.meta.env.DEV) map.getCanvas().dataset.tunnelTriangles = "0";
         return;
       }
-      network ??= indexTunnelBatches(createSubwayRoutePaths(SUBWAY_LINES));
+      network ??= indexTunnelBatches(getSubwayMapPaths());
       camera.projectionMatrix.fromArray(input.defaultProjectionData.mainMatrix).multiply(tunnelToMercator);
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
       // 원근 투영의 시점은 클립 공간 (0, 0, 1, 0)의 역상이다. 지하 시점에서도 같은 림 계산을 쓴다.
@@ -80,12 +86,13 @@ export function createTunnelTubeLayer({ id, theme, opacity }: TunnelTubeOptions)
       frustum.setFromProjectionMatrix(camera.projectionMatrix);
       let visible = false;
       for (const batch of network) {
-        const inside = frustum.intersectsBox(batch.bounds);
+        const inside = frustum.intersectsBox(batch.bounds) && batch.bounds.distanceToPoint(eye) <= FAR_METERS;
         let mesh = meshes.get(batch);
         if (inside && !mesh) {
           let material = materials.get(batch.line);
           if (!material) {
-            material = glass(batch.line, theme, Math.min(1, opacity), eye);
+            const emphasis = highlightedLine && highlightedLine !== batch.line ? 0.4 : 1;
+            material = glass(batch.line, theme, Math.min(1, opacity) * emphasis, eye);
             materials.set(batch.line, material);
           }
           mesh = new Mesh(createTunnelGeometry(batch), material);
@@ -131,11 +138,10 @@ export function attachTunnelTubeLayer(map: MapLibreMap, options: TunnelTubeOptio
       return;
     }
     const order = map.getLayersOrder();
-    const next = order[order.indexOf(SUBWAY_TRAIN_LAYER_ID) + 1];
-    if (next === id) return;
-    // 불투명 차체가 먼저 깊이를 기록해야 유리의 앞면만 차량 위에 섞인다.
-    if (map.getLayer(id)) map.moveLayer(id, next);
-    else map.addLayer(createTunnelTubeLayer(options), next);
+    if (order[order.indexOf(SUBWAY_TRAIN_LAYER_ID) - 1] === id) return;
+    // 유리가 깊이를 쓰지 않으므로 뒤이어 합성하는 열차의 창과 외장이 그대로 보인다.
+    if (map.getLayer(id)) map.moveLayer(id, SUBWAY_TRAIN_LAYER_ID);
+    else map.addLayer(createTunnelTubeLayer(options), SUBWAY_TRAIN_LAYER_ID);
   };
   map.on("styledata", sync);
   sync();

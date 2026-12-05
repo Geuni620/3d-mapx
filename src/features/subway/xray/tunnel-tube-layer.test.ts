@@ -24,9 +24,9 @@ it("상세 배율·시야 안에서 처음 만들고 같은 배치로 돌아오�
   const gl = {} as WebGL2RenderingContext;
   const batch = indexTunnelBatches(createSubwayRoutePaths([2]))[0];
   const center = batch.bounds.getCenter(new Vector3());
-  function view(x: number) {
-    const projection = new Matrix4().makePerspective(-1, 1, 1, -1, 1, 300)
-      .multiply(new Matrix4().makeTranslation(-x, -center.y, -center.z - 100))
+  function view(x: number, height = 100) {
+    const projection = new Matrix4().makePerspective(-1, 1, 1, -1, 1, height + 200)
+      .multiply(new Matrix4().makeTranslation(-x, -center.y, -center.z - height))
       .multiply(tunnelToMercator.clone().invert());
     return { defaultProjectionData: { mainMatrix: projection.toArray() } } as CustomRenderMethodInput;
   }
@@ -35,6 +35,9 @@ it("상세 배율·시야 안에서 처음 만들고 같은 배치로 돌아오�
   expect(draw).not.toHaveBeenCalled();
   zoom = 18;
   tube.render(gl, view(center.x + 2e5));
+  expect(draw).not.toHaveBeenCalled();
+  // 원거리 평면 안에 있는 선로라도 눈에서 멀면 메시를 만들지 않는다.
+  tube.render(gl, view(center.x, 3000));
   expect(draw).not.toHaveBeenCalled();
   tube.render(gl, view(center.x));
   const scene = draw.mock.calls.at(-1)![0];
@@ -55,7 +58,7 @@ it("상세 배율·시야 안에서 처음 만들고 같은 배치로 돌아오�
   expect(release).toHaveBeenCalledOnce();
 });
 
-it("열차가 늦게 붙거나 스타일로 순서가 바뀌어도 차체 바로 다음에 유리를 합성한다", () => {
+it("열차가 늦게 붙거나 스타일이 복원돼도 차체 바로 앞에 유리를 등록한다", () => {
   const order = ["background", "labels"];
   let sync: (() => void) | undefined;
   const insert = (id: string, next?: string) => order.splice(next ? order.indexOf(next) : order.length, 0, id);
@@ -69,12 +72,15 @@ it("열차가 늦게 붙거나 스타일로 순서가 바뀌어도 차체 바로
   const detach = attachTunnelTubeLayer(map, { id: "subway-tunnel-tubes", theme: "dark", opacity: 1 });
   expect(order).toEqual(["background", "labels"]);
   insert(SUBWAY_TRAIN_LAYER_ID, "labels"); sync!();
-  const expected = ["background", SUBWAY_TRAIN_LAYER_ID, "subway-tunnel-tubes", "labels"];
+  const expected = ["background", "subway-tunnel-tubes", SUBWAY_TRAIN_LAYER_ID, "labels"];
   expect(order).toEqual(expected);
-  map.moveLayer("subway-tunnel-tubes", SUBWAY_TRAIN_LAYER_ID); sync!();
+  map.moveLayer("subway-tunnel-tubes", "labels"); sync!();
   expect(order).toEqual(expected);
   remove(SUBWAY_TRAIN_LAYER_ID); sync!();
   expect(order).toEqual(["background", "labels"]);
+  insert(SUBWAY_TRAIN_LAYER_ID, "labels"); sync!();
+  expect(order).toEqual(expected);
   detach();
+  expect(order).toEqual(["background", SUBWAY_TRAIN_LAYER_ID, "labels"]);
   expect(sync).toBeUndefined();
 });

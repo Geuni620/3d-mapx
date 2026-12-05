@@ -3,8 +3,7 @@ import { Line3, Vector3 } from "three";
 import { expect, it } from "vitest";
 import { getScheduledFleet } from "../line-2-timetable";
 import { SEOUL_SUBWAY_OSM_NETWORK, type SubwayCoordinate } from "../osm-subway-network";
-import { SUBWAY_LINES } from "../subway-constants";
-import { createSubwayRoutePaths } from "../subway-paths";
+import { getSubwayMapPaths } from "../subway-paths";
 import type { TrackPosition } from "../track-position";
 import { trackRanges } from "../track-position";
 import { createTunnelGeometry, indexTunnelBatches, PORTAL_FADE_METERS, tunnelToMercator } from "./tunnel-tube-geometry";
@@ -32,7 +31,7 @@ it("지상으로 나가는 포털은 경계 꼭짓점에서 열린 채 끝나고
   expect(batch.fadeStart).toBe(true);
   expect(batch.fadeEnd).toBe(false);
   const geometry = createTunnelGeometry(batch);
-  const portals = geometry.getAttribute("portalDistance");
+  const portals = geometry.getAttribute("trackDistance");
   const sides = portals.count / 2;
   for (let i = 0; i < sides; i++) {
     expect(portals.getX(i)).toBe(0);
@@ -55,7 +54,7 @@ it("곡선과 고도 보정점을 보존하고 컬링 배치 경계에서 좌표
   expect(batches).toHaveLength(2);
   const first = createTunnelGeometry(batches[0]), last = createTunnelGeometry(batches[1]);
   const sides = last.getAttribute("position").count / 2;
-  for (const name of ["position", "normal", "portalDistance"]) {
+  for (const name of ["position", "normal", "trackDistance"]) {
     const x = first.getAttribute(name), y = last.getAttribute(name);
     expect(x.array.slice(-sides * x.itemSize)).toEqual(y.array.slice(0, sides * y.itemSize));
   }
@@ -70,7 +69,7 @@ it("곡선과 고도 보정점을 보존하고 컬링 배치 경계에서 좌표
 it("삼성에서 종합운동장까지 2001열차 10량이 실제 지하 튜브의 단면 안에 들어간다", () => {
   const departure = Date.parse("2026-11-20T05:30:00+09:00");
   const train = getScheduledFleet(departure).find(t => t.number === "2001")!;
-  const batches = indexTunnelBatches(createSubwayRoutePaths(SUBWAY_LINES)).filter(b => b.line === 2);
+  const batches = indexTunnelBatches(getSubwayMapPaths()).filter(b => b.line === 2);
   const inverse = tunnelToMercator.clone().invert();
   const edge = new Line3(), closest = new Vector3();
   for (const seconds of [0, 30, 60, 90]) {
@@ -96,7 +95,9 @@ it("삼성에서 종합운동장까지 2001열차 10량이 실제 지하 튜브�
 });
 
 it("1~8호선에서 열린 터널 끝의 수평 좌표가 원본 지하 구간 경계와 일치한다", () => {
-  const batches = indexTunnelBatches(createSubwayRoutePaths(SUBWAY_LINES));
+  const paths = getSubwayMapPaths();
+  expect(getSubwayMapPaths()).toBe(paths);
+  const batches = indexTunnelBatches(paths);
   const key = (line: number, lng: number, lat: number) => [line, lng.toFixed(7), lat.toFixed(7)].join("/");
   const fromData = new Set<string>();
   for (const route of SEOUL_SUBWAY_OSM_NETWORK.routes) {

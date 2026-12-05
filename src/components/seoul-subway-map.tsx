@@ -4,10 +4,9 @@ import { MapboxOverlay } from "@deck.gl/mapbox";
 import type { LayersList } from "@deck.gl/core";
 import { getSeoulTransitColors, SEOUL_TRANSIT_STYLES } from "../app/map-style";
 import type { MapTheme } from "../app/seoul-daylight";
-import { SUBWAY_LINES } from "../features/subway/subway-constants";
 import { INITIAL_VIEW_STATE } from "../app/map-config";
 import { SEOUL_SUBWAY_OSM_NETWORK } from "../features/subway/osm-subway-network";
-import { createSubwayVisualLevel, createSubwayDeckLayers, createSubwayDeckView, createSubwayDisplayStations, createSubwayRoutePaths, createSubwayStationCircles } from "../features/subway/subway-paths";
+import { createSubwayVisualLevel, createSubwayDeckLayers, createSubwayDeckView, createSubwayDisplayStations, getSubwayMapPaths, createSubwayStationCircles } from "../features/subway/subway-paths";
 import { SUBWAY_STATION_LABEL_LAYER_ID } from "../features/subway/subway-layer-ids";
 import { transformJayangTile } from "../features/subway/jayang-tile-protocol";
 import { SeoulSubwayLayers } from "./seoul-subway-layers";
@@ -23,7 +22,6 @@ import { nightBuildingColor } from "../features/night-pulse/night-building-color
 import type { InspectionRequest } from "../features/subway/xray/xray-state";
 
 const CinematicLayer = lazy(() => import("../features/cinematic/cinematic-layer"));
-const TunnelPreview = import.meta.env.DEV ? lazy(() => import("../features/subway/xray/tunnel-tube-preview")) : null;
 
 const Volumes=lazy(()=>import("../features/subway/station-map-volumes"));
 const Focus=lazy(()=>import("../features/atlas/station-map-focus"));
@@ -31,9 +29,8 @@ const FocusedLineStops=lazy(()=>import("../features/atlas/focused-line-stops"));
 const Plans=lazy(()=>import("../features/atlas/atlas-layers").then(m=>({default:m.AtlasLayers})));
 const MapTrains=lazy(()=>import("./map-trains"));
 const TravelRoute=lazy(()=>import("../features/travel-time/travel-time-mode"));
-const lines=[...SUBWAY_LINES];
 const stations=createSubwayDisplayStations(SEOUL_SUBWAY_OSM_NETWORK.stations);
-const paths=createSubwayRoutePaths(lines);
+const paths=getSubwayMapPaths();
 const circles=createSubwayStationCircles(stations);
 const visibility={isRouteLayerVisible:true,isStationCircleLayerVisible:true,isTrainLayerVisible:true};
 const blank:LayersList=[];
@@ -154,8 +151,7 @@ function MapThemeColors({ theme, lighting }: { theme: MapTheme; lighting?: Light
       restore?.();
     };
   }, [mapReference, theme, lighting]);
-  return TunnelPreview && new URLSearchParams(location.search).get("tunnels") === "1"
-    ? <Suspense fallback={null}><TunnelPreview theme={theme}/></Suspense> : null;
+  return null;
 }
 
 interface DeckRouteOverlayProps {

@@ -101,7 +101,7 @@ export function createTunnelGeometry({ rings, start, end, fadeStart, fadeEnd }: 
       normal.copy(side).multiplyScalar(Math.cos(angle)).addScaledVector(up, Math.sin(angle));
       positions.push(center.x + radius * normal.x, center.y + radius * normal.y, center.z + radius * normal.z);
       normals.push(normal.x, normal.y, normal.z);
-      distances.push(fadeStart ? along : PORTAL_FADE_METERS, fadeEnd ? length - along : PORTAL_FADE_METERS);
+      distances.push(fadeStart ? along : PORTAL_FADE_METERS, fadeEnd ? length - along : PORTAL_FADE_METERS, along);
       if (i === end) continue;
       const a = (i - start) * SIDES + j, b = (i - start) * SIDES + (j + 1) % SIDES;
       indices.push(a, b, a + SIDES, b, b + SIDES, a + SIDES);
@@ -110,7 +110,7 @@ export function createTunnelGeometry({ rings, start, end, fadeStart, fadeEnd }: 
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
   geometry.setAttribute("normal", new Float32BufferAttribute(normals, 3));
-  geometry.setAttribute("portalDistance", new Float32BufferAttribute(distances, 2));
+  geometry.setAttribute("trackDistance", new Float32BufferAttribute(distances, 3));
   geometry.setIndex(indices);
   return geometry;
 }
