@@ -184,7 +184,12 @@ class SubwayDepthExtension extends LayerExtension {
   static extensionName = "SubwayDepthExtension";
 
   getShaders() {
-    return { inject: { "vs:#main-end": "gl_Position.z = min(gl_Position.z, gl_Position.w);" } };
+    return { inject: { "vs:#main-end": `
+      if (geometry.worldPosition.z < 0.0 && gl_Position.z > gl_Position.w) {
+        vec4 ground = gl_Position + project.viewProjectionMatrix[2] * project_size(-geometry.worldPosition.z);
+        gl_Position.z = gl_Position.w + max(ground.z - ground.w, 0.0);
+      }
+    ` } };
   }
 }
 

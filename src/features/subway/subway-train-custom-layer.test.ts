@@ -30,11 +30,10 @@ function setup({ pulse = false, playing = false, sources }: {pulse?:boolean;play
   rendererCreated.mockReset().mockReturnValue(renderer);
   const transform = {
     nearZ: 7, farZ: 700, autoCalculateNearFarZ: true, pixelsPerMeter: 3, pitchInRadians: 0.8,
-    clone: () => deeper,
-    overrideNearFarZ(near: number, far: number) { this.nearZ = near; this.farZ = far; this.autoCalculateNearFarZ = false; },
-    clearNearFarZOverride() { this.nearZ = 7; this.farZ = 700; this.autoCalculateNearFarZ = true; },
+    minElevationForCurrentTile: 0,
+    setMinElevationForCurrentTile(floor: number) { this.minElevationForCurrentTile = floor; },
+    clearNearFarZOverride() { this.farZ = this.minElevationForCurrentTile < 0 ? 900 : 700; this.autoCalculateNearFarZ = true; },
   };
-  const deeper = { nearZ: 7, farZ: 900, setMinElevationForCurrentTile: vi.fn(), clearNearFarZOverride: vi.fn() };
   const map = {
     on: vi.fn(), off: vi.fn(), triggerRepaint: vi.fn(), transform, getCanvas: () => canvas,
     getCenter: () => ({ lng: 127.09, lat: 37.53 }), getTerrain: () => null, getZoom: () => 18, isMoving: () => false,
@@ -44,9 +43,10 @@ function setup({ pulse = false, playing = false, sources }: {pulse?:boolean;play
   const layer = createSubwayTrainCustomLayer({ pulse, clock, sources, renderedTrains: new Set(), getLine2: () => null, createContent: () => content });
   const input = { nearZ: 7, farZ: 900, defaultProjectionData: { mainMatrix: new Matrix4().makeScale(2, 3, 4).toArray() } } as CustomRenderMethodInput;
   const add = () => layer.onAdd!(map as unknown as MapLibreMap, context);
+  const prepare = () => layer.prerender?.(context, input);
   const draw = () => layer.render(context, input);
   const remove = () => layer.onRemove!(map as unknown as MapLibreMap, context);
-  return { add, draw, remove, clock, map, canvas, surface, doc, renderer, content, context, input, deeper };
+  return { add, prepare, draw, remove, clock, map, canvas, surface, doc, renderer, content, context, input };
 }
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
@@ -70,7 +70,8 @@ it("일반 편성은 MapLibre 캔버스·깊이·행렬에 그리며 공유 자�
   expect(rendererCreated).toHaveBeenCalledWith({ canvas: f.canvas, context: f.context });
   expect(f.doc.createElement).not.toHaveBeenCalled();
   expect(f.renderer.autoClear).toBe(false);
-  expect(f.deeper.setMinElevationForCurrentTile).toHaveBeenCalledWith(MIN_SUBWAY_RAIL_ALTITUDE - 2);
+  f.prepare();
+  expect(f.map.transform.minElevationForCurrentTile).toBe(MIN_SUBWAY_RAIL_ALTITUDE - 2);
   expect(f.map.transform.farZ).toBe(900);
   f.draw();
   const origin = MercatorCoordinate.fromLngLat(f.map.getCenter());
@@ -90,6 +91,21 @@ it("일반 편성은 MapLibre 캔버스·깊이·행렬에 그리며 공유 자�
   expect(f.content.dispose).toHaveBeenCalledOnce();
   expect(f.canvas.remove).not.toHaveBeenCalled();
   expect(f.renderer.forceContextLoss).not.toHaveBeenCalled();
+});
+
+it("지하 편성을 그린 뒤 축소해도 다음 카메라는 지평선 거리를 자동 계산한다", () => {
+  const f = setup();
+  f.add();
+  const afterFrame = f.map.on.mock.calls.find(([event]) => event === "render")![1];
+  f.prepare();
+  expect(f.map.transform.autoCalculateNearFarZ).toBe(true);
+  afterFrame();
+  expect(f.map.transform.minElevationForCurrentTile).toBe(0);
+  expect(f.map.transform.farZ).toBe(700);
+  vi.spyOn(f.map, "getZoom").mockReturnValue(12);
+  f.prepare();
+  expect(f.map.transform.farZ).toBe(700);
+  f.remove();
 });
 
 it("재생 타이머는 지도 프레임만 요청하고 빈 화면·일시정지·숨김에서는 렌더를 줄인다", () => {
