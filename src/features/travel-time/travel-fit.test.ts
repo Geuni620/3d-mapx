@@ -7,7 +7,7 @@ describe("소요시간 경로 맞춤", () => {
     expect(travelFitPadding(1280, null)).toEqual({ top: 86, bottom: 48, left: 48, right: 48 });
     expect(travelFitPadding(1280, { width: 392, height: 500 })).toEqual({ top: 86, bottom: 48, left: 48, right: 432 });
     expect(travelFitPadding(390, null)).toEqual({ top: 86, bottom: 48, left: 30, right: 30 });
-    expect(travelFitPadding(390, { width: 390, height: 230 })).toEqual({ top: 86, bottom: 252, left: 30, right: 30 });
+    expect(travelFitPadding(390, { width: 390, height: 230 })).toEqual({ top: 86, bottom: 272, left: 30, right: 30 });
   });
 
   it("세 연도 경로 범위를 하나로 묶고, 경로가 없는 연도는 건너뛴다", () => {

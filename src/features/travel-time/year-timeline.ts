@@ -3,13 +3,13 @@ import { isLineOpen, TRAVEL_YEARS, type TravelYear } from "./travel-years";
 import { haversineMeters } from "./travel-distance";
 import type { Coordinate, FutureLine } from "./travel-time-data";
 
-const STOPS = [0, 2400, 6800];
+const STOPS = [0, 2400, 6800, 11200];
 export const REVEAL_MS = 2200;
 export const BADGE_MS = 4000;
-const END = STOPS[2] + BADGE_MS;
+const END = STOPS[STOPS.length - 1] + BADGE_MS;
 
 export function timelineFrame(elapsed: number) {
-  const index = elapsed < STOPS[1] ? 0 : elapsed < STOPS[2] ? 1 : 2;
+  const index = Math.max(0, STOPS.findLastIndex(start => elapsed >= start));
   return { year: TRAVEL_YEARS[index], previous: TRAVEL_YEARS[Math.max(0,index-1)], since: STOPS[index], done: elapsed >= END };
 }
 

@@ -1,6 +1,6 @@
 import type { FutureLine } from "./travel-time-data";
 
-export const TRAVEL_YEARS = [2026, 2030, 2040] as const;
+export const TRAVEL_YEARS = [2026, 2030, 2035, 2040] as const;
 export type TravelYear = (typeof TRAVEL_YEARS)[number];
 
 /**
@@ -12,9 +12,8 @@ export type TravelYear = (typeof TRAVEL_YEARS)[number];
  */
 export function isLineOpen(line: Pick<FutureLine, "included" | "opening">, year: TravelYear): boolean {
   if (!line.included || year === TRAVEL_YEARS[0]) return false;
-  if (year === TRAVEL_YEARS[TRAVEL_YEARS.length - 1]) return true;
   const expected = line.opening.year ?? line.opening.reportedYear ?? null;
-  return expected !== null && expected <= year;
+  return expected === null ? year === 2040 : expected <= year;
 }
 
 export type OpeningBadge = "목표" | "보도 기준" | "개통연도 미정";

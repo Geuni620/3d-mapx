@@ -33,6 +33,7 @@
 
 .subway-map[data-travel] :is(.line2-follow-card, .line1-card) { display: none; }
 .subway-map[data-travel] .maplibregl-canvas { cursor: crosshair; }
+.subway-map[data-travel]:has(.travel-legs) .regional-trains { opacity: .45; }
 
 .sr-only {
   position: absolute;
@@ -129,6 +130,12 @@
 }
 .travel-od p { position: relative; display: flex; align-items: center; min-height: 26px; grid-column: 1; min-width: 0; }
 .travel-od p b { overflow: hidden; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.travel-place-search { display:grid; gap:4px; min-width:0; }
+.travel-place-search input { padding:8px 10px; border-radius:8px; border:1px solid var(--replay-border); background:var(--travel-row); color:var(--map-control-ink); font:inherit; }
+.travel-place-search ul { list-style:none; margin:0; padding:0; max-height:145px; overflow:auto; }
+.travel-place-search button { display:flex; align-items:baseline; flex-wrap:wrap; gap:6px; width:100%; text-align:left; padding:5px; }
+.travel-place-search button:hover { background:var(--map-control-selected); }
+.travel-place-search small { color:var(--map-control-muted); }
 .travel-od p span {
   position: absolute;
   left: -20px;
@@ -174,7 +181,7 @@
 
 .travel-year-segments {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   border-block: 1px solid var(--map-control-edge);
 }
 .travel-year-segments button {
@@ -188,7 +195,7 @@
   transition: background-color 160ms ease, color 160ms ease;
 }
 .travel-year-segments button small { font-size: 10px; font-weight: 650; opacity: .85; }
-.travel-year-segments button[aria-checked="true"] { border-block-end-color: var(--map-control-accent); background: var(--travel-row); color: var(--map-control-accent); }
+.travel-year-segments button[aria-checked="true"] { border-block-end-color: var(--map-control-accent); background: linear-gradient(0deg, var(--map-control-selected), transparent); color: var(--map-control-accent); }
 .travel-tabs {
   display: flex;
   gap: 16px;
@@ -245,7 +252,7 @@
   align-items: center;
   min-height: 36px;
 }
-.travel-mode-options button[aria-pressed="true"] { border-color: var(--map-control-accent); background: var(--map-control-selected); }
+.travel-mode-options button[aria-pressed="true"] { border-color: var(--map-control-accent); background: linear-gradient(110deg, var(--map-control-selected), var(--travel-row)); }
 .travel-mode-options button[aria-pressed="true"] :is(span, b) { color: var(--map-control-accent); }
 .travel-mode-options button:disabled { color: var(--replay-muted); border-style: dashed; cursor: default; }
 .travel-mode-options button:disabled b { font-size: 11px; font-weight: 500; }
@@ -388,33 +395,35 @@
 .travel-reference-toggle input { accent-color: var(--map-control-accent); }
 
 .travel-pin {
-  display: grid;
-  place-items: center;
-  min-width: 38px;
-  height: 24px;
-  margin-bottom: 6px;
-  padding: 0 8px;
-  border: 2px solid #fff;
-  border-radius: 12px;
-  background: #13a36a;
-  box-shadow: 0 4px 14px #0006;
-  color: #fff;
-  font: 800 11px/1 system-ui, sans-serif;
-  pointer-events: none;
+  --pin-color: #076e4e;
+  position: relative;
+  display: block;
+  width: 15px;
+  height: 15px;
+  border: 2.5px solid #fff;
+  border-radius: 50%;
+  background: var(--pin-color);
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--pin-color) 35%, transparent), 0 1px 5px #172b32a6;
 }
-.travel-pin::after {
-  content: "";
+.travel-pin > span {
   position: absolute;
-  bottom: -1px;
+  bottom: calc(100% + 6px);
   left: 50%;
-  width: 8px;
-  height: 8px;
-  border-right: 2px solid #fff;
-  border-bottom: 2px solid #fff;
-  background: inherit;
-  transform: translate(-50%, 50%) rotate(45deg);
+  transform: translateX(-50%);
+  padding: 5px 10px;
+  white-space: nowrap;
+  border: 1.5px solid #fff;
+  border-radius: 8px;
+  background: var(--pin-color);
+  box-shadow: 0 2px 8px #12202766;
+  color: #fff;
+  font: 750 12px/1 system-ui, sans-serif;
 }
-.travel-pin[data-role="destination"] { background: #e8473a; }
+.travel-pin[data-role="destination"] {
+  --pin-color: #ad3045;
+  border-radius: 4px;
+}
+.travel-pin[data-role="destination"] > span { top: calc(100% + 6px); bottom: auto; }
 
 @media (max-width: 640px) {
   .travel-panel {

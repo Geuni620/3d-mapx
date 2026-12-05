@@ -215,7 +215,7 @@ describe("실데이터 연도별 경로", () => {
 
   it("역↔역 기본값은 기준 커밋의 시간·노선을 보존하고 단독 운전은 별도로 비교한다", () => {
     // d6d0900에서 같은 평일 08시 입력으로 계산한 값.
-    const totals = [1230, 1230, 879.8111587982833];
+    const totals = [1230, 1230, 879.8111587982833, 879.8111587982833];
     for (const [index, network] of networks.entries()) {
       const from = station("별내"), to = station("상봉");
       const route = findTravelRoute(network, from, to)!;

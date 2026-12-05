@@ -27,6 +27,7 @@ import {
 } from "./travel-time-parameters";
 import { describeOpening, isLineOpen, TRAVEL_YEARS, type TravelYear } from "./travel-years";
 import { REGIONAL_CSV_NAMES } from "./travel-regional";
+import { TravelPlaceSearch } from "./travel-place-search";
 
 
 export interface YearResult {
@@ -213,7 +214,7 @@ function BusRideDetails({ ride }: { ride: BusRide }) {
   </div>;
 }
 
-function LegList({ route, network }: { route: TravelRoute; network: TravelNetwork }) {
+function LegList({ route, network, start, end }: { route: TravelRoute; network: TravelNetwork; start:string; end:string }) {
   return (
     <ol className="travel-legs" aria-label="경로 구간">
       {route.legs.map((leg, index) => {
@@ -226,9 +227,9 @@ function LegList({ route, network }: { route: TravelRoute; network: TravelNetwor
               {ACCESS_MODE_LABELS[mode]} <EstimateBadge /></span>
             <div>
               {mode === "bus" ? leg.bus.map((ride, i) => <BusRideDetails key={i} ride={ride} />) :
-                <b>{leg.role === "access" ? `출발지 → ${station}` : leg.role === "egress" ? `${station} → 도착지` : "출발지 → 도착지"}
+                <b>{leg.role === "access" ? `${start} → ${station}` : leg.role === "egress" ? `${station} → ${end}` : `${start} → ${end}`}
                   {mode === "car" && leg.role === "access" && " · 환승주차"}</b>}
-              <small>예상 이동거리 {leg.meters < 1000 ? `${Math.round(leg.meters)}m` : `${(leg.meters / 1000).toFixed(1)}km`}</small>
+              <small>{leg.streetMeters === undefined ? "예상 이동거리" : "도로망 기준 거리"} {leg.meters < 1000 ? `${Math.round(leg.meters)}m` : `${(leg.meters / 1000).toFixed(1)}km`}</small>
               {leg.parts.length > 0 && <details className="travel-leg-parts">
                 <summary>세부 시간</summary>
                 <ul>{leg.parts.map((part, i) => <li key={i}><span>{part.label}</span><span>{minutesText(part.seconds)}분</span></li>)}</ul>
@@ -253,7 +254,7 @@ function LegList({ route, network }: { route: TravelRoute; network: TravelNetwor
             <span className="travel-leg-chip"><TravelModeIcon mode="rail" /><span className="sr-only">지하철 </span>{service.label}
               {(leg.assumedRide || leg.assumedWait) && <EstimateBadge />}</span>
             <div>
-              <b>{platformName(network, leg.fromPlatform)} → {platformName(network, leg.toPlatform)}</b>
+              <b>{platformName(network, leg.fromPlatform)} 승차 → {platformName(network, leg.toPlatform)} 하차</b>
               <small>
                 {leg.stops}개 구간 · 대기 {minutesText(leg.waitSeconds)}분
                 {service.future && " · 장래선"}
@@ -311,9 +312,11 @@ function FutureLineBasis({ line, open }: { line: FutureLine; open: boolean }) {
 
 export function TravelTimePanel({
   results, year, onYear, playing, onPlay, band, onBand, origin, destination, onPreset, onSwap, onReset, onClose, picking,
-  showReference, onShowReference, mode, onMode, busStatus, onRetryBus,
+  showReference, onShowReference, mode, onMode, busStatus, onRetryBus, onChoose, streetStatus,
 }: {
   playing?: boolean;
+  onChoose?: (endpoint:TravelEndpoint)=>void;
+  streetStatus?: string;
   onPlay?: () => void;
   busStatus: "loading" | "ready" | "error";
   onRetryBus: () => void;
@@ -358,14 +361,15 @@ export function TravelTimePanel({
           </label>
         </div>
         <button type="button" className="travel-icon-button travel-expand" aria-expanded={expanded}
-          aria-label={expanded ? "패널 접기" : origin && destination ? "수단 비교 펼치기" : "예시 구간 펼치기"} onClick={() => setExpanded(!expanded)}>
-          <span>{expanded ? "접기" : origin && destination ? "수단 비교" : "예시 구간"}</span>
+          aria-label={expanded ? "패널 접기" : origin && destination ? "경로 상세 펼치기" : "예시 구간 펼치기"} onClick={() => setExpanded(!expanded)}>
+          <span>{expanded ? "접기" : origin && destination ? "경로 상세" : "예시 구간"}</span>
           <span aria-hidden="true">{expanded ? "▾" : "▴"}</span>
         </button>
         <button type="button" className="travel-icon-button" aria-label="소요시간 모드 닫기" onClick={onClose}>×</button>
       </header>
 
       <div className="travel-summary">
+        {onChoose && picking && <TravelPlaceSearch key={picking} network={labelNetwork} role={picking==="origin" ? "출발지" : "도착지"} choose={onChoose}/>}
         {origin && destination ? <div className="travel-journey">
           <h3><span>{endpointLabel(origin, labelNetwork)}</span><span aria-hidden="true">→</span><span>{endpointLabel(destination, labelNetwork)}</span></h3>
           <div>
@@ -418,9 +422,12 @@ export function TravelTimePanel({
         ))}
       </div>
       <div className="travel-panel-body" id="travel-view-route" role="tabpanel" aria-labelledby="travel-tab-route" hidden={tab !== "route"}>
+        {route && <>
+          <LegList route={route} network={network} start={endpointLabel(origin,labelNetwork) ?? "출발지"} end={endpointLabel(destination,labelNetwork) ?? "도착지"} />
+          {streetStatus && <p className="travel-bus-status" role="status">{streetStatus}</p>}
+        </>}
         {current.choices.length > 0 && <TravelModeComparison choices={current.choices} mode={mode} stationPair={stationPair} onMode={onMode} />}
         {route && <>
-          <LegList route={route} network={network} />
           <details className="travel-breakdown">
             <summary>시간 구성</summary>
             <div className="travel-bar" role="img" aria-label={BREAKDOWN_KEYS.filter(key => route.breakdown[key] > 0)
@@ -527,7 +534,11 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
       <summary>계산식과 가정값</summary>
       <p className="travel-formula">지하철 경유 = 출발지 접근 + 진입 + 대기 + 차내 + 환승 + 진출 + 도착지 이동</p>
       <p>따릉이는 대여·반납이 가능한 것으로 가정합니다. <a href={DOCK_SOURCE.sourceUrl} target="_blank" rel="noreferrer">{DOCK_SOURCE.sourceLabel}</a> (확인 {DOCK_SOURCE.checkedAt})</p>
-      <p>버스는 세 연도 모두 현재 노선을 사용합니다. 공식 도로 형상이 정류장 순서와 맞는 구간은 도로를 따라 표시합니다.
+      <p>2026·2030·2035·2040년 비교에는 현재 도로망을 사용합니다. 보행·승용차는 연결된 도로 거리로 시간을 추정합니다. 단지와 역의 대표점에서 도로까지는 짧은 연결선으로 표시합니다.
+        {" "}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap 기여자 · ODbL</a></p>
+      <p>제5차 국가철도망 구축계획 공청회안의 계획기간은 2026~2035년입니다. 각 연도에는 앱에 개통 근거와 경로 자료가 있는 사업을 반영합니다.
+        {" "}<a href="https://www.korea.kr/news/policyNewsView.do?newsId=148977224" target="_blank" rel="noreferrer">국토교통부 · 2026.12.04</a></p>
+      <p>버스는 모든 비교 연도에 현재 노선을 사용합니다. 공식 도로 형상이 정류장 순서와 맞는 구간은 도로를 따라 표시합니다.
         그 밖의 구간은 정류장을 직선으로 잇습니다. 보행·대기·차내 시간은 앱 추정이며, 차내 거리는 정류장 사이 거리로 계산합니다.
         {" "}<a href="https://data.seoul.go.kr/dataList/OA-1095/S/1/datasetView.do" target="_blank" rel="noreferrer">서울 열린데이터광장</a>
         {" · "}<a href="https://gbis.go.kr/" target="_blank" rel="noreferrer">경기버스정보</a></p>
@@ -564,8 +575,9 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
     <details>
       <summary>장래 노선 반영 기준</summary>
       <p>
-        실시계획(철도)·사업계획(도시철도) 승인·고시 이후 단계인 <b>착공</b> 사업만 반영합니다. 2030은 개통 목표·보도 연도가
-        2030 이하인 노선, 2040은 반영 대상 전부입니다. 기본계획·예타 단계는 계산하지 않고 "조건부 시나리오(참고)"로만 지도에 표시합니다.
+        실시계획(철도)·사업계획(도시철도) 승인·고시 이후 단계인 <b>착공</b> 사업을 대상으로 합니다.
+        2030·2035년은 각 시점까지의 목표·보도 연도를 적용합니다. 2040년은 개통연도 미정인 대상 사업도 포함하는 시나리오입니다.
+        기본계획·예타 단계는 지도에서 조건부 시나리오로 표시합니다.
         {" "}2029년 말 목표 노선은 개통이 지연되면 2030년 반영 대상에서 빠질 수 있습니다.
       </p>
       {FUTURE_LINES.pending.displayOnlyStations.map(station => (

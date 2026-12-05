@@ -14,6 +14,9 @@ import { TRAVEL_YEARS } from "./travel-years";
 import { getBusNetwork, loadBusNetwork, loadBusShapes } from "./load-bus-network";
 import BusVehicles from "./bus-vehicles";
 import { useYearTimeline } from "./year-timeline";
+import { journeyParts, resolvedParts } from "./journey-paths";
+import { nearbyComplexes } from "./travel-access";
+import { streetKey, type StreetPaths, type StreetRequest } from "./street-data";
 import "./travel-time.css";
 
 const STATION_PICK_RADIUS_PX = 18;
@@ -28,7 +31,10 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
     origin: {kind:"station" as const,complex:TIMELINE_PRESET.origin},
     destination: {kind:"station" as const,complex:TIMELINE_PRESET.destination},
   } : { origin: initial.origin, destination: initial.destination });
-  const mode = selectedMode ?? (od.origin?.kind === "station" && od.destination?.kind === "station" ? "walk" : "auto");
+  const [streets,setStreets] = useState<StreetPaths>({});
+  const worker = useRef<Worker | null>(null);
+  const requested = useRef(new Set<string>());
+  useEffect(() => () => { worker.current?.terminate(); worker.current=null; requested.current.clear(); }, []);
   const [showReference, setShowReference] = useState(false);
   const [busStatus, setBusStatus] = useState<"loading" | "ready" | "shaped" | "error">(() => getBusNetwork() ? "ready" : "loading");
   const timeline = useYearTimeline(initial.year ?? 2026, autoplay, busStatus !== "loading");
@@ -52,13 +58,48 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
   );
   const comparisons = useMemo(() => networks.map(network => {
     const { origin, destination } = od;
-    return origin && destination && busStatus !== "loading" ? compareAccessModes(network, origin, destination) : [];
-  }), [networks, od, busStatus]);
+    return origin && destination && busStatus !== "loading" ? compareAccessModes(network, origin, destination, getBusNetwork(), streets) : [];
+  }), [networks, od, busStatus, streets]);
+  const baseline = comparisons[0];
+  const stationPair = od.origin?.kind==="station" && od.destination?.kind==="station";
+  const mode = selectedMode ?? (stationPair || baseline.some(c=>c.mode==="walk" && c.route) ? "walk" : "auto");
   const results = useMemo<YearResult[]>(() => networks.map((network, i) => ({
     year: network.year, network, choices: comparisons[i],
     route: comparisons[i].find(choice => choice.mode === mode)?.route ?? null,
   })), [networks, comparisons, mode]);
   const current = results.find(result => result.year === year)!;
+  const parts = useMemo(()=>journeyParts(current.route,current.network,theme),[current.route,current.network,theme]);
+  useEffect(()=>{
+    if (!od.origin || !od.destination || !current.route) return;
+    const batch: StreetRequest[]=[];
+    function add(request:StreetRequest) {
+      if (requested.current.has(request.key)) return;
+      requested.current.add(request.key);
+      batch.push(request);
+    }
+    for (const part of parts) if(part.street) add(part.street);
+    // 도보로 갈 수 있는 후보 역도 같은 도로망으로 비교해야 승차역을 고를 수 있다.
+    for (const network of networks) for (const endpoint of [od.origin,od.destination]) {
+      if (endpoint.kind!=="point") continue;
+      for (const {complex} of nearbyComplexes(network,endpoint.coordinate)) {
+        const [from,to]=endpoint===od.origin ? [endpoint.coordinate,complex.coordinate] : [complex.coordinate,endpoint.coordinate];
+        add({mode:"walk",from,to,key:streetKey("walk",from,to)});
+      }
+    }
+    if (!batch.length) return;
+    const unavailable = (keys:Iterable<string>)=>setStreets(old=>{
+      const next={...old};
+      for(const key of keys) if (!(key in next)) next[key]=null;
+      return next;
+    });
+    if (typeof Worker === "undefined") { unavailable(batch.map(r=>r.key)); return; }
+    worker.current ??= new Worker(new URL("./street-worker.ts",import.meta.url),{type:"module"});
+    worker.current.onerror=()=>{unavailable(requested.current);worker.current?.terminate();worker.current=null;};
+    worker.current.onmessage=(event:MessageEvent<StreetPaths>)=>setStreets(old=>({...old,...event.data}));
+    worker.current.postMessage(batch);
+  },[od,networks,current.route,parts]);
+  const missingStreets = parts.filter(p=>p.street && !(p.street.key in streets)).length;
+  const failedStreets = parts.filter(p=>p.street && streets[p.street.key]===null).length;
 
   useEffect(() => {
     const url = new URL(writeTravelUrl(location.href, { active: true, ...od, year, band, mode: selectedMode }));
@@ -101,26 +142,30 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
     };
   }, [mapRef, settingsOpen]);
 
-  // 세 연도의 경로를 같은 범위에서 비교한다. 패널이 보이면 패널이 차지하는 실제 공간을 비우고,
+  // 연도별 경로를 같은 범위에서 비교한다. 패널이 보이면 패널이 차지하는 실제 공간을 비우고,
   // 패널이 아직 없거나 숨겨져 있어도 경로 맞춤은 건너뛰지 않는다(공유 링크 첫 화면).
   // 형상만 늦게 도착하면 사용자가 이동한 카메라는 유지한다.
   const getRouteBounds = useEffectEvent(() => {
     const latest = networks.at(-1)!;
     const extra = [endpointCoordinate(od.origin, latest), endpointCoordinate(od.destination, latest)].filter(Boolean) as [number, number][];
+    for (const part of resolvedParts(parts,streets)) for (const point of part.path) extra.push(point);
     return unionBounds(results.map(result => routeBounds(result.route, extra)));
   });
+  const fitUpdatedRoute = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
     const map = mapRef?.getMap();
     if (!map || !od.origin || !od.destination) return;
-    const bounds = getRouteBounds();
-    if (!bounds) return;
     const container = map.getContainer();
     const panel = container.querySelector<HTMLElement>(".travel-panel");
     let lastLayout = "";
+    let userMoved = false;
+    const manualMove = (event: {originalEvent?: unknown}) => { if (event.originalEvent) userMoved = true; };
     const fit = () => {
+      const bounds = getRouteBounds();
+      if (!bounds) return;
       const shown = panel?.getClientRects().length ? panel : null;
       const padding = travelFitPadding(container.clientWidth, shown && { width: shown.offsetWidth, height: shown.offsetHeight });
-      const layout = [container.clientWidth, container.clientHeight, padding.bottom, padding.right].join(",");
+      const layout = [container.clientWidth, container.clientHeight, padding.bottom, padding.right, ...bounds.flat()].join(",");
       if (layout === lastLayout) return;
       lastLayout = layout;
       // 역 상세에서 넘어오면 카메라 기준 고도가 남아 있어 경로가 화면 밖으로 밀린다.
@@ -128,11 +173,14 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
       map.fitBounds(bounds, { padding, maxZoom: 14, bearing: 0, pitch: 0, duration: 0 });
     };
     fit();
+    fitUpdatedRoute.current = () => { if (!userMoved) fit(); };
+    map.on("movestart", manualMove);
     const observer = new ResizeObserver(fit);
     observer.observe(container);
     if (panel) observer.observe(panel);
-    return () => observer.disconnect();
+    return () => { observer.disconnect(); map.off("movestart", manualMove); fitUpdatedRoute.current=undefined; };
   }, [mapRef, od, band, mode, networkStatus]);
+  useEffect(() => { fitUpdatedRoute.current?.(); }, [parts, streets]);
 
   const rides = useMemo(() => current.route?.legs.flatMap(leg => leg.kind === "access" && leg.mode === "bus" ? leg.bus : []) ?? [], [current.route]);
   const picking = !od.origin ? "origin" : !od.destination ? "destination" : null;
@@ -140,8 +188,11 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
   return <>
     {rides.length > 0 && <BusVehicles theme={theme} rides={rides} band={band}/>}
     <TravelTimeLayers lines={FUTURE_LINES.lines} year={year} reveal={timeline.reveal} endReveal={timeline.clearReveal} showReference={showReference}
-      route={current.route} network={current.network} theme={theme} origin={od.origin} destination={od.destination} />
+      route={current.route} network={current.network} theme={theme} origin={od.origin} destination={od.destination} parts={parts} streets={streets} />
     <TravelTimePanel
+      streetStatus={missingStreets ? "보행로와 도로 경로를 찾는 중…" : failedStreets ? "일부 구간의 도로 경로를 확인할 수 없습니다. 해당 시간은 거리 기반 추정입니다." : undefined}
+      onChoose={endpoint=>{setMode(null);setOd(previous=>previous.origin && !previous.destination ?
+        {origin:previous.origin,destination:endpoint}:{origin:endpoint,destination:null});}}
       busStatus={networkStatus} onRetryBus={() => setBusStatus("loading")}
       results={results}
       mode={mode}
