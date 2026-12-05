@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useMap } from "react-map-gl/maplibre";
 import type { MapLayerMouseEvent } from "maplibre-gl";
 import type { MapTheme } from "../../app/seoul-daylight";
@@ -11,7 +11,7 @@ import { TravelTimePanel, type YearResult } from "./travel-time-panel";
 import { compareAccessModes, type TravelEndpoint } from "./travel-route";
 import { readTravelUrl, writeTravelUrl } from "./travel-url";
 import { TRAVEL_YEARS, type TravelYear } from "./travel-years";
-import { getBusNetwork, loadBusNetwork } from "./load-bus-network";
+import { getBusNetwork, loadBusNetwork, loadBusShapes } from "./load-bus-network";
 import "./travel-time.css";
 
 const STATION_PICK_RADIUS_PX = 18;
@@ -25,12 +25,16 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
   const [od, setOd] = useState({ origin: initial.origin, destination: initial.destination });
   const mode = selectedMode ?? (od.origin?.kind === "station" && od.destination?.kind === "station" ? "walk" : "auto");
   const [showReference, setShowReference] = useState(false);
-  const [busStatus, setBusStatus] = useState<"loading" | "ready" | "error">(() => getBusNetwork() ? "ready" : "loading");
+  const [busStatus, setBusStatus] = useState<"loading" | "ready" | "shaped" | "error">(() => getBusNetwork() ? "ready" : "loading");
+  const networkStatus = busStatus === "shaped" ? "ready" : busStatus;
   useEffect(() => {
-    if (busStatus !== "loading") return;
     let active = true;
-    loadBusNetwork().then(() => { if (active) setBusStatus("ready"); },
-      () => { if (active) setBusStatus("error"); });
+    if (busStatus === "loading") {
+      loadBusNetwork().then(() => { if (active) setBusStatus("ready"); },
+        () => { if (active) setBusStatus("error"); });
+    } else if (busStatus === "ready") {
+      loadBusShapes().then(applied => { if (active && applied) setBusStatus("shaped"); });
+    }
     return () => { active = false; };
   }, [busStatus]);
 
@@ -89,12 +93,16 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
 
   // 세 연도의 경로를 같은 범위에서 비교한다. 패널이 보이면 패널이 차지하는 실제 공간을 비우고,
   // 패널이 아직 없거나 숨겨져 있어도 경로 맞춤은 건너뛰지 않는다(공유 링크 첫 화면).
+  // 형상만 늦게 도착하면 사용자가 이동한 카메라는 유지한다.
+  const getRouteBounds = useEffectEvent(() => {
+    const latest = networks.at(-1)!;
+    const extra = [endpointCoordinate(od.origin, latest), endpointCoordinate(od.destination, latest)].filter(Boolean) as [number, number][];
+    return unionBounds(results.map(result => routeBounds(result.route, extra)));
+  });
   useEffect(() => {
     const map = mapRef?.getMap();
     if (!map || !od.origin || !od.destination) return;
-    const latest = networks.at(-1)!;
-    const extra = [endpointCoordinate(od.origin, latest), endpointCoordinate(od.destination, latest)].filter(Boolean) as [number, number][];
-    const bounds = unionBounds(results.map(result => routeBounds(result.route, extra)));
+    const bounds = getRouteBounds();
     if (!bounds) return;
     const container = map.getContainer();
     const panel = container.querySelector<HTMLElement>(".travel-panel");
@@ -114,7 +122,7 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
     observer.observe(container);
     if (panel) observer.observe(panel);
     return () => observer.disconnect();
-  }, [mapRef, od, networks, results]);
+  }, [mapRef, od, band, mode, networkStatus]);
 
   const picking = !od.origin ? "origin" : !od.destination ? "destination" : null;
 
@@ -122,7 +130,7 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
     <TravelTimeLayers lines={FUTURE_LINES.lines} year={year} showReference={showReference}
       route={current.route} network={current.network} theme={theme} origin={od.origin} destination={od.destination} />
     <TravelTimePanel
-      busStatus={busStatus} onRetryBus={() => setBusStatus("loading")}
+      busStatus={networkStatus} onRetryBus={() => setBusStatus("loading")}
       results={results}
       mode={mode}
       onMode={setMode}

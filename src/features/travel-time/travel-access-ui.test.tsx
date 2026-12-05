@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import type { ReactNode } from "react";
 import { createRequire } from "node:module";
+import { gunzipSync } from "node:zlib";
 import type { LayerSpecification } from "maplibre-gl";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { loadTestBuses } from "./bus-test-fixture";
+import { busFile, busShapeFile, loadTestBuses } from "./bus-test-fixture";
 import * as busLoader from "./load-bus-network";
-import type { BusNetwork } from "./bus-network";
+import { BusNetwork } from "./bus-network";
 import { BUILDING_LAYER_ID } from "../../app/map-style";
 import TravelTimeMode from "./travel-time-mode";
 import type { Coordinate } from "./travel-time-data";
@@ -47,11 +48,29 @@ beforeEach(() => {
   features = [];
   busStops = [];
   vi.stubGlobal("matchMedia", () => ({ matches: true }));
+  vi.spyOn(busLoader, "loadBusShapes").mockResolvedValue(false);
 });
 beforeAll(async () => { await loadTestBuses(); });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
+  it("같은 화면에서 형상이 늦게 도착하면 도로로 바꾸고 정류장·차내 시간은 유지한다", async () => {
+    const buses = new BusNetwork(JSON.parse(gunzipSync(busFile()).toString()));
+    vi.spyOn(busLoader, "getBusNetwork").mockReturnValue(buses);
+    let finish!: (applied: boolean) => void;
+    vi.mocked(busLoader.loadBusShapes).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    openTrip("@37.55566_126.91065,@37.55062_126.91500", "bus");
+    const before = features[1].geometry.coordinates;
+    const stops = busStops;
+    const time = within(legs()).getByText(/3개 정류장 · 대기/).textContent!;
+    expect(within(legs()).getByText("정류장 연결 근사")).toBeTruthy();
+    await act(async () => { finish(buses.attachShapes(JSON.parse(gunzipSync(busShapeFile()).toString()))); });
+    expect(within(legs()).getByText("도로 형상")).toBeTruthy();
+    expect(within(legs()).getByText(time)).toBeTruthy();
+    expect(features[1].geometry.coordinates.length).toBeGreaterThan(before.length);
+    expect(busStops).toEqual(stops);
+  });
+
   it("파주의 일곱 총시간을 표시하고 버스·GTX-A·도보 구간에 아이콘, 시간, 추정 근거를 붙인다", () => {
     openTrip(paju);
     expect(choices().getAllByRole("button").map(item => item.textContent)).toEqual([
