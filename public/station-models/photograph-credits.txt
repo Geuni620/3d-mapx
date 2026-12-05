@@ -195,3 +195,23 @@ https://cdn.imweb.me/upload/S20240815b6045e1dbddf1/f4d14903bfb30.png
 observations/gyeongbokgung-bullomun.glb · 경복궁역 3호선 대합실 불로문
 스마일 김상호 · 2026년 3월 25일 · 7월 26일
 https://sangho443.tistory.com/2194
+
+observations/jangam-temporary-exit-passage.glb · 장암역 임시역사 나가는 곳 통로
+의정부시 철도교통과 제공 · 2026년 10월 22일 07:29:55
+https://www.ui4u.go.kr/portal/bbs/view.do?mId=0301020000&bIdx=369546&ptIdx=1709
+https://www.ui4u.go.kr/cmm/fms/FileDown.do?atchFileId=FILE_000000000235714&fileSn=2
+
+observations/jangam-temporary-lift-passage.glb · 장암역 임시역사 엘리베이터 안내 통로
+의정부시 철도교통과 제공 · 2026년 10월 28일 14:39:15
+https://www.ui4u.go.kr/portal/bbs/view.do?mId=0301020000&bIdx=369546&ptIdx=1709
+https://www.ui4u.go.kr/cmm/fms/FileDown.do?atchFileId=FILE_000000000235714&fileSn=3
+
+observations/kkachisan-platform-lift-wayfinding.glb · 까치산역 5호선 승강장 엘리베이터 방향 표지
+조선비즈 윤희훈 기자 현장 취재 · 서울도시철도공사 촬영 지원(원문 표기) · 2026년 1월 26일
+https://biz.chosun.com/topics/topics_social/2026/02/02/2EUTGNEUS5EA3B7WG7GIWFLYD4/
+https://biz.chosun.com/resizer/v2/FJYIBQHW5BEO7AU54VFDK4L2MQ.jpg?auth=866b23fd18b0d0588260029333ca562ce247e639db5d01167c02f5dfccacce9a&width=616
+
+observations/daeseong-ri-plaza-entrance.glb · 대성리역 1번 출입구 광장 정면
+the road of wind · 2026년 2월 20일 13:38:43
+https://ipbg1.tistory.com/6882308
+https://www.openstreetmap.org/way/622737878

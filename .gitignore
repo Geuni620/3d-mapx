@@ -27,3 +27,4 @@ storybook-static
 
 # Tool artifacts
 .playwright-mcp/
+__pycache__/
