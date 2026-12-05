@@ -4,8 +4,31 @@ import { readMapCamera } from "../../atlas/map-navigation";
 import { TRANSITION_MS } from "./xray-surface";
 import type { trainFrame } from "./inspection-train";
 
-export type Target = Pick<NonNullable<ReturnType<typeof trainFrame>>, "center" | "elevation" | "bearing"> & { zoom?: number };
+export type Target = Pick<NonNullable<ReturnType<typeof trainFrame>>, "center" | "elevation" | "bearing"> & { zoom?: number; length?: number; body?: [number,number,number][] };
 const angleDelta = (from: number, to: number) => ((to - from + 540) % 360) - 180;
+
+// 편성의 가까운 끝과 먼 끝은 투영 배율이 다르다. 가까운 후방 시점에서 두 끝의 화면 폭을 맞춘다.
+export function closeTrainFraming(width: number, focal: number, tileSize: number, meter: number, length: number, pitch: number,
+  heading = 0, body: readonly [number,number,number][] = [[0,length/2,0],[0,-length/2,0]]) {
+  const half = length / 2;
+  const distance = Math.max(half * 1.35, Math.min(focal * length / (width * .4), focal / (tileSize * 2 ** 19.35 * meter)));
+  const zoom = Math.log2(focal / (distance * tileSize * meter));
+  const slope = pitch * Math.PI / 180;
+  let low = 0, high = 90;
+  for (let i = 0; i < 15; i++) {
+    const angle = (low + high) / 2;
+    const bearing = (heading - angle) * Math.PI / 180;
+    const sin = Math.sin(bearing), cos = Math.cos(bearing);
+    let left = Infinity, right = -Infinity;
+    for (const [east,north,up] of body) {
+      const depth = distance + (east * sin + north * cos) * Math.sin(slope) - up * Math.cos(slope);
+      const x = focal * (east * cos - north * sin) / Math.max(1,depth);
+      left = Math.min(left,x); right = Math.max(right,x);
+    }
+    if (right - left < width * .4) low = angle; else high = angle;
+  }
+  return {zoom, angle:(low+high)/2, distance};
+}
 
 export function inspectionCamera(map: MapLibreMap) {
   const original = readMapCamera(map)!;
@@ -39,17 +62,21 @@ export function inspectionCamera(map: MapLibreMap) {
   map.setMaxPitch(Math.max(limit, 94));
   map.transformCameraUpdate = override;
   return {
-    update(target: Target, active: boolean, now: number, train: boolean) {
+    update(target: Target, active: boolean, now: number, train: boolean, framing?: "overview" | "close") {
       if (active !== lastActive) { origin = readMapCamera(map)!; start = now; lastActive = active; }
       const t = reduced.matches ? 1 : Math.min(1, (now - start) / TRANSITION_MS);
       const { clientWidth, clientHeight } = map.getCanvas();
-      const zoom = 18.9 + Math.min(0, Math.log2(Math.max(.4, clientWidth / Math.max(1, clientHeight)) / 1.45));
+      const meter = MercatorCoordinate.fromLngLat(target.center).meterInMercatorCoordinateUnits();
+      const close = framing === "close" && train && target.length
+        ? closeTrainFraming(clientWidth,map.transform.cameraToCenterDistance,map.transform.tileSize,meter,target.length,active ? 89 : 56,target.bearing + 74,target.body)
+        : undefined;
+      const zoom = close?.zoom ?? 18.9 + Math.min(0, Math.log2(Math.max(.4, clientWidth / Math.max(1, clientHeight)) / 1.45));
       const elevation = target.elevation + 1.8;
       // 화면 비율이 달라도 얕은 선로에서는 눈높이가 지표 아래에 오도록 시선 각도를 정한다.
-      const meter = MercatorCoordinate.fromLngLat(target.center).meterInMercatorCoordinateUnits();
       const distance = map.transform.cameraToCenterDistance / (map.transform.tileSize * 2 ** zoom * meter);
       const pitch = Math.min(94, Math.max(87, Math.acos(Math.max(-1, Math.min(1, (-1 - elevation) / distance))) * 180 / Math.PI));
-      const to: MapCamera = active ? { ...target, bearing: target.bearing + (train ? 18 : 0), elevation, pitch, zoom } :
+      const to: MapCamera = framing === "overview" ? {...target,zoom:target.zoom!,pitch:57} :
+        close ? {...target, elevation:active ? elevation : target.elevation, zoom:close.zoom, pitch:active ? pitch : 56, bearing:target.bearing + 74 - close.angle} : active ? { ...target, bearing: target.bearing + (train ? 18 : 0), elevation, pitch, zoom } :
         train ? { ...target, pitch: 52, zoom: target.zoom ?? 17.8 } : original;
       draw(to, t);
       return t < 1;

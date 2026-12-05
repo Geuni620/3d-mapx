@@ -21,7 +21,8 @@ import { createSubwayScreenProjector } from "../features/subway/subway-screen-pr
 import { startSubwayOverlayFrames } from "../features/subway/subway-overlay-frames";
 import { SubwayTrainHover } from "./subway-train-hover";
 
-export default function SubwayFleetOverview({ selectedTrip, onSelectTrip, cinemaInput, selectedLines, onLine2Focus, pulse, renderedTrains, showOverview = true, inspectTrain }: {
+export default function SubwayFleetOverview({ selectedTrip, onSelectTrip, cinemaInput, selectedLines, onLine2Focus, pulse, renderedTrains, showOverview = true, interactive = true, inspectTrain }: {
+  interactive?: boolean;
   inspectTrain?: (train: import("../features/subway/xray/xray-state").InspectableTrain) => void;
   selectedTrip: TimetableTrip | null;
   onSelectTrip: (trip: TimetableTrip | null) => void;
@@ -67,10 +68,12 @@ export default function SubwayFleetOverview({ selectedTrip, onSelectTrip, cinema
         console.error("Three.js 열차 레이어를 초기화하지 못했습니다.", error);
       }
     };
+    map.on("render", attach);
     map.on("zoom", attach);
     map.on("styledata", attach);
     attach();
     return () => {
+      map.off("render", attach);
       map.off("zoom", attach);
       map.off("styledata", attach);
       if (map.getLayer(SUBWAY_TRAIN_LAYER_ID)) map.removeLayer(SUBWAY_TRAIN_LAYER_ID);
@@ -136,6 +139,6 @@ export default function SubwayFleetOverview({ selectedTrip, onSelectTrip, cinema
   return <>
     {!pulse && showOverview && <canvas ref={canvasRef} role="img" aria-label="시간표 기준 열차 위치"
       className="pointer-events-none absolute inset-0 z-2 h-full w-full" />}
-    <SubwayTrainHover inspectTrain={inspectTrain} selectedTrip={selectedTrip} onSelectTrip={onSelectTrip} pulse={pulse} cinemaInput={cinemaInput} selectedLines={selectedLines} onLine2Focus={onLine2Focus} />
+    {interactive && <SubwayTrainHover inspectTrain={inspectTrain} selectedTrip={selectedTrip} onSelectTrip={onSelectTrip} pulse={pulse} cinemaInput={cinemaInput} selectedLines={selectedLines} onLine2Focus={onLine2Focus} />}
   </>;
 }

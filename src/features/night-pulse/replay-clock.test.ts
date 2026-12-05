@@ -1,4 +1,4 @@
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { countScheduledTrains, getReplayProfile } from "./day-profile";
 import { createTrainClock, formatSeoulClock, parseReplayTime, REPLAY_DAYS, REPLAY_END } from "./train-clock";
 
@@ -28,4 +28,18 @@ it("배속과 일시정지를 같은 시각에 적용하고 자정 이후에는 
   expect(parseReplayTime("01:30", wall, "2026-11-23")).toBe(clock.now());
   clock.live();
   expect(clock.now()).toBe(wall);
+});
+
+it("합성 프레임이 계속 와도 가상 시간이 멈추면 운행 시각을 유지한다", () => {
+  let elapsed = 0;
+  const perf = vi.spyOn(performance,"now").mockImplementation(()=>elapsed);
+  vi.stubGlobal("document",{timeline:{currentTime:0}});
+  try {
+    const clock = createTrainClock({search:new URLSearchParams("at=08:10&day=2026-12-04"),reduced:false,replaceTime() {}});
+    const start = clock.now();
+    vi.stubGlobal("document",{timeline:{currentTime:260}});
+    expect(clock.now()).toBe(start);
+    elapsed = 1000 / 24;
+    expect(clock.now()-start).toBeCloseTo(1000/24,3);
+  } finally {perf.mockRestore(); vi.unstubAllGlobals();}
 });

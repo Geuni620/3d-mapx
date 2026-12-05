@@ -28,6 +28,8 @@ const Volumes=lazy(()=>import("../features/subway/station-map-volumes"));
 const Focus=lazy(()=>import("../features/atlas/station-map-focus"));
 const FocusedLineStops=lazy(()=>import("../features/atlas/focused-line-stops"));
 const Plans=lazy(()=>import("../features/atlas/atlas-layers").then(m=>({default:m.AtlasLayers})));
+const BusVehicles=lazy(()=>import("../features/travel-time/bus-vehicles"));
+const RegionalTrains=lazy(()=>import("./regional-trains"));
 const MapTrains=lazy(()=>import("./map-trains"));
 const TravelRoute=lazy(()=>import("../features/travel-time/travel-time-mode"));
 const stations=createSubwayDisplayStations(SEOUL_SUBWAY_OSM_NETWORK.stations);
@@ -37,10 +39,10 @@ const visibility={isRouteLayerVisible:true,isStationCircleLayerVisible:true,isTr
 const blank:LayersList=[];
 type FacilityModule=typeof import("../features/subway/station-facilities");
 
-export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,menuOpen,closeTravel,theme,lighting,inspection,inspect}:{
+export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,vehicles,menuOpen,closeTravel,theme,lighting,inspection,inspect}:{
   inspection: {request: InspectionRequest | "url" | null; key: number}; inspect: (request: InspectionRequest | null) => void;
   mapRef:RefObject<MapRef|null>;entry:ReturnType<typeof mapEntry>;select:(s:AtlasSelection|null,boarding?:boolean)=>void;
-  changeReference:(key:string,close:boolean)=>void;travel:boolean;menuOpen:boolean;closeTravel:()=>void;theme:MapTheme;lighting?:LightingTime;
+  changeReference:(key:string,close:boolean)=>void;travel:boolean;vehicles?:boolean;menuOpen:boolean;closeTravel:()=>void;theme:MapTheme;lighting?:LightingTime;
 }) {
   // 스타일을 통째로 바꾸면 React로 붙인 소스·레이어가 지워지므로 첫 스타일만 쓰고 색은 MapThemeColors가 바꾼다.
   const [initialStyle]=useState(()=>SEOUL_TRANSIT_STYLES[theme]);
@@ -49,7 +51,8 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,menuO
   const {selection,reference,closeup}=entry;
   const selectedLine=focusedOperatingLine(selection);
   const focusedLineId=selectedLine?.id;
-  const trainLines=useMemo(()=>mapTrainLines(focusedLineId),[focusedLineId]);
+  const overview = Boolean(inspection.request && inspection.request !== "url" && "mode" in inspection.request && inspection.request.mode === "overview");
+  const trainLines=useMemo(()=>mapTrainLines(overview ? undefined : focusedLineId),[focusedLineId,overview]);
   const [zoom,setZoom]=useState(INITIAL_VIEW_STATE.zoom);
   const [phase,setPhase]=useState("");
   const level=createSubwayVisualLevel(zoom);
@@ -63,13 +66,16 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,menuO
   const selectedStation=selection?.kind==="station" ? selection.id : undefined;
   useEffect(()=>{
     const map=mapRef.current?.getMap();
-    if(!map || selection || travel) return;
+    if(!map || selection || travel || overview) return;
     if(entry.camera) map.jumpTo(entry.camera);
     else {map.jumpTo({elevation:0});map.fitBounds(capitalBounds,{duration:0,padding:38,pitch:0,bearing:0});}
-  },[entry,mapRef,selection,travel]);
+  },[entry,mapRef,selection,travel,overview]);
   return <MapView ref={mapRef} initialViewState={{...INITIAL_VIEW_STATE,zoom:9,pitch:0}} mapStyle={initialStyle}
     transformRequest={transformJayangTile} centerClampedToGround={false} maxPitch={75} maxZoom={24} style={{width:"100%",height:"100%"}}
-    onLoad={e=>{if(!selection && !travel && !inspection.request)e.target.fitBounds(capitalBounds,{duration:0,padding:38});}}
+    onLoad={e=>{if(!selection && !travel && !inspection.request) {
+      if (entry.camera) e.target.jumpTo(entry.camera);
+      else e.target.fitBounds(capitalBounds,{duration:0,padding:38});
+    }}}
     onZoom={e=>{
       const z=e.viewState.zoom;
       const band=(v:number)=>[10.75,12.4,13,14.3,14.5,15.9,16.65,17].filter(t=>v>=t).length;
@@ -100,13 +106,15 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,menuO
     <Suspense fallback={null}><Plans dark={theme==="dark"} districtId={selection?.kind==="district"?selection.id:""} railId={selection?.kind==="rail"?selection.id:""} routeFocused={Boolean(selectedLine)}/></Suspense>
     <CapitalRailLayers theme={theme} routes={!closeup} stations={!closeup} focusedLineId={focusedLineId}/>
     <SeoulSubwayLayers stations={stations} theme={theme} showRouteLabels={false} focusedLineId={focusedLineId}/>
-    {selectedLine && !closeup && <Suspense fallback={null}><FocusedLineStops line={selectedLine} stationId={selectedStation} theme={theme}/></Suspense>}
-    <DeckRouteOverlay layers={decks}/>
-    {zoom>=14.3 && <Suspense fallback={null}><Volumes theme={theme} selected={selectedStation} reference={reference} closeup={closeup} onFacilities={setNearby} onPhase={setPhase}/></Suspense>}
-    {!travel && reference!=="boarding" && (inspection.request || zoom>=13 && trainLines.length>0) && <Suspense fallback={null}>
-      <MapTrains zoom={zoom} lines={trainLines} inspection={inspection} inspect={inspect} stationId={selectedStation} theme={theme}/>
+    {!overview && selectedLine && !closeup && <Suspense fallback={null}><FocusedLineStops line={selectedLine} stationId={selectedStation} theme={theme}/></Suspense>}
+    <DeckRouteOverlay layers={overview ? blank : decks}/>
+    {!overview && zoom>=14.3 && <Suspense fallback={null}><Volumes theme={theme} selected={selectedStation} reference={reference} closeup={closeup} onFacilities={setNearby} onPhase={setPhase}/></Suspense>}
+    {vehicles && !travel && !inspection.request && <Suspense fallback={null}><BusVehicles theme={theme}/></Suspense>}
+    {(vehicles || travel) && !inspection.request && zoom < 13 && <Suspense fallback={null}><RegionalTrains lines={trainLines}/></Suspense>}
+    {reference!=="boarding" && (inspection.request || zoom>=13 && trainLines.length>0) && <Suspense fallback={null}>
+      <MapTrains zoom={zoom} lines={trainLines} inspection={inspection} inspect={inspect} interactive={!travel} stationId={selectedStation} theme={theme}/>
     </Suspense>}
-    {selection && <Suspense fallback={null}><Focus selection={selection} reference={reference} closeup={closeup} phase={phase} restore={entry.camera}
+    {selection && !overview && <Suspense fallback={null}><Focus selection={selection} reference={reference} closeup={closeup} phase={phase} restore={entry.camera}
       change={changeReference} inspect={inspect} onClose={()=>select(null)}/></Suspense>}
     {travel && <Suspense fallback={null}><TravelRoute theme={theme} settingsOpen={menuOpen} onClose={closeTravel}/></Suspense>}
     {!selection && !travel && !inspection.request && zoom>=14.3 && <small className="station-map-key">역사 입체 · 지하층은 지표에 펼친 단면</small>}

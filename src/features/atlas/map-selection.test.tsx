@@ -145,3 +145,9 @@ it("역에서 노선 전체를 보아도 선택역과 환승 노선, 역으로 �
   expect(panel).toContain("선택역으로");
   expect(panel).not.toContain("열차 예시 · 정차");
 });
+
+it("공유한 광역 시점은 일반 지도에만 적용하고 잘못된 좌표는 거른다", () => {
+  expect(mapEntry("?vehicles=1&center=126.998,37.545&zoom=11").camera).toMatchObject({center:[126.998,37.545],zoom:11});
+  expect(mapEntry("?center=127,95&zoom=11").camera).toBeUndefined();
+  expect(mapEntry("?line=2&center=126.998,37.545&zoom=11").camera).toBeUndefined();
+});

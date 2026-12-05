@@ -1,8 +1,10 @@
+import { MercatorCoordinate } from "maplibre-gl";
 import { capitalStations, type CapitalStation } from "../capital-network";
 import { getSubwayServiceMidnight, type ScheduledTrain } from "../line-2-timetable";
 import { getActiveSubwayTrips, getSubwayServiceSecond, getSubwayTripJourney, sampleSubwayTrip } from "../subway-timetable";
 import { getTripRouteStops } from "../train-route-stops";
 import { line2Headsign } from "../line-2-presentation";
+import { SUBWAY_TRAIN_CAR_LENGTH_METERS } from "../subway-train-dimensions";
 import { LINE_2_MAIN_CAR_COUNT } from "../subway-train-model";
 import { SUBWAY_LINES } from "../subway-constants";
 import { getSubwayTrainFraming } from "../subway-train-camera";
@@ -16,12 +18,24 @@ export function trainPose(train: InspectableTrain, time: number) {
   return { sampler: train.sampler, carCount: LINE_2_MAIN_CAR_COUNT, frontDistanceMeters: train.getMotion(time).frontDistanceMeters };
 }
 
-export function trainFrame(train: InspectableTrain, time: number, width = 1024) {
+export function trainFrame(train: InspectableTrain, time: number, width = 1024, close = false) {
   const pose = trainPose(train, time);
   if (!pose) return;
   const { sampler, frontDistanceMeters, carCount } = pose;
-  return { ...getSubwayTrainFraming(width, carCount, pose),
-    position: sampler.trackPositionAt?.(frontDistanceMeters) ?? "unknown" };
+  const view = getSubwayTrainFraming(width, carCount, pose);
+  const length = carCount * SUBWAY_TRAIN_CAR_LENGTH_METERS;
+  let body: [number,number,number][] | undefined;
+  if (close) {
+    const center = MercatorCoordinate.fromLngLat(view.center,view.elevation);
+    const meter = center.meterInMercatorCoordinateUnits();
+    body = [];
+    for (let i = 0; i <= carCount * 2; i++) {
+      const d = frontDistanceMeters + SUBWAY_TRAIN_CAR_LENGTH_METERS * (1-i)/2;
+      const point = MercatorCoordinate.fromLngLat(sampler.sample(d).coordinate,sampler.elevationAt?.(d) ?? 0);
+      body.push([(point.x-center.x)/meter,(center.y-point.y)/meter,(point.z-center.z)/meter]);
+    }
+  }
+  return { length, body, ...view, position: sampler.trackPositionAt?.(frontDistanceMeters) ?? "unknown" };
 }
 
 export function trainInfo(train: InspectableTrain, time: number) {

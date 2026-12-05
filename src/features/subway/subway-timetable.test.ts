@@ -71,3 +71,14 @@ describe("1~8호선 시간표 지도", () => {
     expect(createSubwayVisualLevel(12.4)).not.toBe(createSubwayVisualLevel(12.41));
   });
 });
+
+it("광역 열차도 24fps의 같은 시각에 같은 위치로 돌아가고 진행 중에는 전진한다", () => {
+  const time = Date.parse("2026-12-04T08:10:00+09:00");
+  const seconds = getSubwayServiceSecond(time);
+  const active = getActiveSubwayTrips(time,[4]);
+  const trip = active.find(t=>(sampleSubwayTrip(t,seconds,true)?.speedMetersPerSecond ?? 0)>2)!;
+  const before = sampleSubwayTrip(trip,seconds,true)!;
+  const next = sampleSubwayTrip(trip,seconds+1/24,true)!;
+  expect(next.frontDistanceMeters).toBeGreaterThan(before.frontDistanceMeters);
+  expect(sampleSubwayTrip(trip,seconds,true)?.front).toEqual(before.front);
+});

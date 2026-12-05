@@ -16,7 +16,7 @@ const imageGroups=[
   {label:"안내도만",ids:new Set([...guideStations].filter(id=>!photos.has(id)))},
   {label:"이미지 미확보",ids:new Set(capitalStations.filter(s=>!photos.has(s.id) && !guideStations.has(s.id)).map(s=>s.id))},
 ];
-export default function MapSearch({choose,overview,openXray}: {choose:(s:AtlasSelection)=>void;overview:()=>void;openXray?:()=>void}) {
+export default function MapSearch({choose,overview,openXray,openOverview,vehicles,toggleVehicles}: {choose:(s:AtlasSelection)=>void;overview:()=>void;openXray?:()=>void;openOverview?:()=>void;vehicles?:boolean;toggleVehicles?:()=>void}) {
   const [query,setQuery]=useState("");
   const [group,setGroup]=useState("");
   const [imageGroup,setImageGroup]=useState("");
@@ -39,6 +39,7 @@ export default function MapSearch({choose,overview,openXray}: {choose:(s:AtlasSe
       <span>{e.name}</span><small>{e.detail}</small></button>)}
       {!results.length && <p role="status">검색 결과가 없습니다.</p>}
       {results.length>limit && <button type="button" onClick={()=>setLimit(limit+20)}>더 보기</button>}</div>
-    <div className="map-search-actions"><button type="button" onClick={overview}>수도권 전체 지도</button>{openXray && <button type="button" onClick={openXray}>지하 엑스레이</button>}</div>
+    {toggleVehicles && <button type="button" className="vehicle-toggle" aria-pressed={vehicles} onClick={toggleVehicles}>버스·열차 운행 <b>{vehicles ? "켜짐" : "꺼짐"}</b></button>}
+    <div className="map-search-actions"><button type="button" onClick={overview}>수도권 전체 지도</button>{openXray && <button type="button" onClick={openXray}>지하 엑스레이</button>}{openOverview && <button type="button" onClick={openOverview}>지하 전체 보기</button>}</div>
   </>;
 }

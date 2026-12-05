@@ -18,7 +18,7 @@ export function mapTrainLines(focusedLineId?: string) {
 
 export function selectionUrl(href: string, selection: AtlasSelection | null, boarding = false) {
   const url = new URL(href);
-  for (const key of ["station", "line", "view", "district", "rail", "travel", "od"]) url.searchParams.delete(key);
+  for (const key of ["station", "line", "view", "district", "rail", "travel", "od", "timeline", "center", "zoom"]) url.searchParams.delete(key);
   if (selection) url.searchParams.set(selection.kind === "operating" ? "line" : selection.kind, selection.id);
   if (boarding) url.searchParams.set("view", "platform");
   return url;
@@ -37,8 +37,15 @@ export function mapEntry(search:string) {
   else if(capital.line) selection={kind:"operating",id:capital.line};
   else if(params.get("district")) selection={kind:"district",id:params.get("district")!};
   else if(params.get("rail")) selection={kind:"rail",id:params.get("rail")!};
+  let camera: MapCamera | undefined;
+  const pair = params.get("center")?.split(",");
+  const zoom = Number(params.get("zoom"));
+  if (!selection && pair?.length === 2 && pair.every(v=>v.trim()!=="") && params.has("zoom") && zoom >= 1 && zoom <= 22) {
+    const [lng,lat] = pair.map(Number);
+    if (Math.abs(lng) <= 180 && Math.abs(lat) < 85) camera={center:[lng,lat],zoom,bearing:0,pitch:0,elevation:0};
+  }
   const boarding=selection?.kind==="station" && params.get("view")==="platform";
-  return {selection,reference:boarding?"boarding":"",closeup:boarding,camera:undefined as MapCamera|undefined};
+  return {selection,reference:boarding?"boarding":"",closeup:boarding,camera};
 }
 
 // 역·노선을 고른 화면에서는 소요시간 패널을 열지 않는다. 공유 링크의 travel/od가 남아 있어도 선택이 우선이다.

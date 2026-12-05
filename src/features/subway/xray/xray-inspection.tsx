@@ -53,6 +53,9 @@ export default function XrayInspection({ request, stationId, theme, close }: Pro
     setLastPosition(position);
     setOverride(null);
   }
+  const [closeFollow,setCloseFollow] = useState(() => new URLSearchParams(location.search).get("close") === "1");
+  const closeRef = useRef(closeFollow);
+  closeRef.current = closeFollow;
   const state = resolveXray(position, override);
   const current = useRef(state.active);
   const finish = useRef(close);
@@ -74,13 +77,14 @@ export default function XrayInspection({ request, stationId, theme, close }: Pro
     const cancel = () => finish.current();
     const escape = (e: KeyboardEvent) => { if (e.key === "Escape") cancel(); };
     const gesture = (e: { originalEvent?: unknown }) => { if (e.originalEvent) cancel(); };
-    function tick(now: number) {
+    function tick() {
+      const now = performance.now();
       // 차량 레이어와 같은 24fps에서 추적하고, 정차한 좌표에는 카메라 이벤트를 보내지 않는다.
-      if (now - previousFrame < 1000 / 24) { raf = requestAnimationFrame(tick); return; }
+      if (now - previousFrame + .5 < 1000 / 24) { raf = requestAnimationFrame(tick); return; }
       previousFrame = now;
-      const pose = train && trainFrame(train, clock.now(), map.getCanvas().clientWidth);
+      const pose = train && trainFrame(train, clock.now(), map.getCanvas().clientWidth, closeRef.current);
       if (train && !pose) { cancel(); return; }
-      const transitioning = camera.update(pose || target, current.current, now, Boolean(train));
+      const transitioning = camera.update(pose || target, current.current, now, Boolean(train), closeRef.current ? "close" : undefined);
       if (!train && session.manual && !current.current && !transitioning) { cancel(); return; }
       if (train || transitioning) raf = requestAnimationFrame(tick);
     }
@@ -117,6 +121,12 @@ export default function XrayInspection({ request, stationId, theme, close }: Pro
       {state.active && (info || (station && /^[1-8]$/.test(station.line))) && <small>터널 단면 · 앱 추정</small>}
       {display?.station && <p>{display.dwelling ? "정차" : "다음 역"} · {display.station}</p>}
       {!train && !session.manual && <p>이 시각에 추적할 운행 열차가 없습니다.</p>}
+      {train && <button type="button" className="xray-close-follow" aria-pressed={closeFollow} onClick={() => {
+        const url = new URL(location.href);
+        if (closeFollow) url.searchParams.delete("close"); else url.searchParams.set("close","1");
+        history.replaceState(history.state,"",url);
+        setCloseFollow(!closeFollow);
+      }}>근접 추적 {closeFollow ? "켜짐" : "꺼짐"}</button>}
       <footer><small>{train ? "추적 중 · " + (state.reason === "auto" ? "자동 전환" : trackPositionLabel[position ?? "unknown"]) : "수동 보기"}</small>
         <button type="button" aria-label="엑스레이" aria-pressed={state.active} onClick={() => setOverride(!state.active)}>엑스레이 {state.active ? "켜짐" : "꺼짐"}</button></footer>
     </aside>

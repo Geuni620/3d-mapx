@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { Layer, Marker, Source, useMap } from "react-map-gl/maplibre";
 import type { MapTheme } from "../../app/seoul-daylight";
 import { BUILDING_LAYER_ID } from "../../app/map-style";
@@ -12,6 +12,9 @@ import { ACCESS_COLORS } from "./travel-mode-display";
 import { TravelModeIcon } from "./travel-mode-icon";
 import { describeOpening, isLineOpen, type TravelYear } from "./travel-years";
 
+import { openingLines, type Reveal } from "./year-timeline";
+import { OpeningLines } from "./opening-lines";
+
 const FLOW_LAYER_ID = "travel-route-flow";
 // 진행 방향으로 흐르는 점선. 대시 배열을 순서대로 바꾸는 방식이라 줌과 무관하게 일정한 속도로 보인다.
 const FLOW_STEPS: number[][] = [
@@ -19,7 +22,7 @@ const FLOW_STEPS: number[][] = [
   [0, 0.5, 3, 3.5], [0, 1, 3, 3], [0, 1.5, 3, 2.5], [0, 2, 3, 2], [0, 2.5, 3, 1.5], [0, 3, 3, 1], [0, 3.5, 3, 0.5],
 ];
 
-function lineFeatures(lines: FutureLine[], year: TravelYear, showReference: boolean) {
+function lineFeatures(lines: FutureLine[], year: TravelYear, showReference: boolean, opening: FutureLine[]) {
   return {
     type: "FeatureCollection" as const,
     features: lines
@@ -29,7 +32,7 @@ function lineFeatures(lines: FutureLine[], year: TravelYear, showReference: bool
         properties: {
           id: line.id,
           color: line.color,
-          state: !line.included ? "reference" : isLineOpen(line, year) ? "open" : "planned",
+          state: !line.included ? "reference" : opening.includes(line) ? "opening" : isLineOpen(line, year) ? "open" : "planned",
         },
         geometry: { type: "LineString" as const, coordinates },
       }))),
@@ -134,8 +137,10 @@ function busStopFeatures(route: TravelRoute | null, theme: MapTheme) {
   };
 }
 
-export function TravelTimeLayers({ lines, year, showReference, route, network, theme, origin, destination }: {
+export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference, route, network, theme, origin, destination }: {
   lines: FutureLine[];
+  reveal?: Reveal | null;
+  endReveal?: () => void;
   year: TravelYear;
   showReference: boolean;
   route: TravelRoute | null;
@@ -145,19 +150,24 @@ export function TravelTimeLayers({ lines, year, showReference, route, network, t
   destination: TravelEndpoint | null;
 }) {
   const { current: mapRef } = useMap();
+  const opening = useMemo(() => reveal ? openingLines(lines, reveal.from, year) : [], [lines, reveal, year]);
   const dark = theme === "dark";
   const hasRide = route?.legs.some(leg => leg.kind === "ride");
 
   useEffect(() => {
     const map = mapRef?.getMap();
     if (!map || !hasRide || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let step = 0;
-    const timer = window.setInterval(() => {
-      if (!map.getLayer(FLOW_LAYER_ID)) return;
-      step = (step + 1) % FLOW_STEPS.length;
-      map.setPaintProperty(FLOW_LAYER_ID, "line-dasharray", FLOW_STEPS[step]);
-    }, 60);
-    return () => window.clearInterval(timer);
+    let previous = -1, frame = 0;
+    const draw = () => {
+      const step = Math.floor(performance.now() / 60) % FLOW_STEPS.length;
+      if (step !== previous && map.getLayer(FLOW_LAYER_ID)) {
+        map.setPaintProperty(FLOW_LAYER_ID, "line-dasharray", FLOW_STEPS[step]);
+        previous = step;
+      }
+      frame = requestAnimationFrame(draw);
+    };
+    frame = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(frame);
   }, [mapRef, hasRide]);
 
   const originCoordinate = endpointCoordinate(origin, network);
@@ -172,7 +182,7 @@ export function TravelTimeLayers({ lines, year, showReference, route, network, t
   }
 
   return <>
-    <Source id="travel-future-lines" type="geojson" data={lineFeatures(lines, year, showReference)}>
+    <Source id="travel-future-lines" type="geojson" data={lineFeatures(lines, year, showReference, opening)}>
       <Layer id="travel-future-reference" type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "state"], "reference"]}
         layout={{ "line-cap": "round" }}
         paint={{ "line-color": ["get", "color"], "line-width": 1.25, "line-opacity": 0.45, "line-dasharray": [0.6, 1.8] }} />
@@ -243,6 +253,7 @@ export function TravelTimeLayers({ lines, year, showReference, route, network, t
         }}
         paint={{ "text-color": dark ? "#f5faf7" : "#162b23", "text-halo-color": dark ? "#13221c" : "#ffffff", "text-halo-width": 2 }} />
     </Source>
+    {reveal && opening.length > 0 && <OpeningLines key={reveal.start} lines={opening} start={reveal.start} onFinish={endReveal}/>}
     {Array.from(docks, ([key, coordinate]) => (
       <Marker key={key} longitude={coordinate[0]} latitude={coordinate[1]} anchor="center">
         <span className="travel-facility" style={{ color: ACCESS_COLORS.ddareungi[theme] }}

@@ -5,12 +5,13 @@ import type { TrackPosition } from "../track-position";
 
 export interface XrayState { active: boolean; reason: "auto" | "manual" | null }
 export type InspectableTrain = ScheduledTrain | TimetableTrip;
-export type InspectionRequest = { train: InspectableTrain } | { mode: "manual" | "nearby" };
+export type InspectionRequest = { train: InspectableTrain } | { mode: "manual" | "nearby" } | { mode: "overview"; stationId?: string };
 
 export const XrayContext = createContext<XrayState>({ active: false, reason: null });
 export const useXrayState = () => useContext(XrayContext);
 
 export function xrayEntry(search: URLSearchParams): InspectionRequest | null {
+  if (search.get("xray") === "overview") return { mode: "overview" };
   if (search.get("follow") === "1") return { mode: "nearby" };
   return search.get("xray") === "1" ? { mode: "manual" } : null;
 }

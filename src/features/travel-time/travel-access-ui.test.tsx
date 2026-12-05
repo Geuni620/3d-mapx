@@ -9,6 +9,7 @@ import { busFile, busShapeFile, loadTestBuses } from "./bus-test-fixture";
 import * as busLoader from "./load-bus-network";
 import { BusNetwork } from "./bus-network";
 import { BUILDING_LAYER_ID } from "../../app/map-style";
+import { createTrainClock, TrainClock } from "../night-pulse/train-clock";
 import TravelTimeMode from "./travel-time-mode";
 import type { Coordinate } from "./travel-time-data";
 
@@ -36,7 +37,8 @@ function openTrip(od: string, mode?: string) {
   const params = new URLSearchParams({ travel: "1", od, year: "2026" });
   if (mode) params.set("access", mode);
   history.replaceState(null, "", "?" + params);
-  return render(<TravelTimeMode theme="light" settingsOpen={false} onClose={() => {}} />);
+  const clock = createTrainClock({readWall:()=>Date.UTC(2026,11,4,0),reduced:true,replaceTime:()=>{}});
+  return render(<TrainClock.Provider value={clock}><TravelTimeMode theme="light" settingsOpen={false} onClose={() => {}} /></TrainClock.Provider>);
 }
 const choices = () => within(screen.getByRole("region", { name: "수단별 총시간" }));
 const button = (name: string) => choices().getByRole("button", { name });
@@ -198,6 +200,21 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
     expect(screen.getByText(/경로 없음 · 선택한 역/)).toBeTruthy();
     expect(choices().getAllByRole("button").every(item => item.hasAttribute("disabled"))).toBe(true);
     expect(features).toEqual([]);
+  });
+
+  it("동작 줄이기에서는 재생을 누르면 중간 애니메이션 없이 실제 2040 결과를 선택한다", () => {
+    openTrip("별내,상봉");
+    fireEvent.click(screen.getByRole("button", {name:"연도 흐름 재생"}));
+    expect(screen.getByRole("radio", {name:/2040/}).getAttribute("aria-checked")).toBe("true");
+    expect(screen.getByRole("button", {name:"연도 흐름 재생"}).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByText(/개통 반영 ·/)).toBeNull();
+  });
+
+  it("상계–삼성 타임라인 눈금은 같은 시간대·수단의 세 경로 결과를 사용한다", () => {
+    openTrip("상계,삼성");
+    expect(screen.getByRole("radio",{name:/2026.*54분/})).toBeTruthy();
+    expect(screen.getByRole("radio",{name:/2030.*51분/})).toBeTruthy();
+    expect(screen.getByRole("radio",{name:/2040.*30분/})).toBeTruthy();
   });
 
   it("역과 역을 지정하면 철도가 기본이며 자동 최적의 명시적인 선택은 URL에 보존한다", () => {
