@@ -4,7 +4,7 @@ import { readMapCamera } from "../../atlas/map-navigation";
 import { TRANSITION_MS } from "./xray-surface";
 import type { trainFrame } from "./inspection-train";
 
-export type Target = Pick<NonNullable<ReturnType<typeof trainFrame>>, "center" | "elevation" | "bearing"> & { zoom?: number };
+export type Target = Pick<NonNullable<ReturnType<typeof trainFrame>>, "center" | "elevation" | "bearing"> & { zoom?: number; length?: number };
 const angleDelta = (from: number, to: number) => ((to - from + 540) % 360) - 180;
 
 export function inspectionCamera(map: MapLibreMap) {
@@ -39,17 +39,19 @@ export function inspectionCamera(map: MapLibreMap) {
   map.setMaxPitch(Math.max(limit, 94));
   map.transformCameraUpdate = override;
   return {
-    update(target: Target, active: boolean, now: number, train: boolean) {
+    update(target: Target, active: boolean, now: number, train: boolean, framing?: "overview" | "close") {
       if (active !== lastActive) { origin = readMapCamera(map)!; start = now; lastActive = active; }
       const t = reduced.matches ? 1 : Math.min(1, (now - start) / TRANSITION_MS);
       const { clientWidth, clientHeight } = map.getCanvas();
-      const zoom = 18.9 + Math.min(0, Math.log2(Math.max(.4, clientWidth / Math.max(1, clientHeight)) / 1.45));
+      const meter = MercatorCoordinate.fromLngLat(target.center).meterInMercatorCoordinateUnits();
+      const closeZoom = Math.log2(clientWidth * .4 / (map.transform.tileSize * meter * (target.length ?? 1)));
+      const zoom = framing === "close" ? closeZoom : 18.9 + Math.min(0, Math.log2(Math.max(.4, clientWidth / Math.max(1, clientHeight)) / 1.45));
       const elevation = target.elevation + 1.8;
       // 화면 비율이 달라도 얕은 선로에서는 눈높이가 지표 아래에 오도록 시선 각도를 정한다.
-      const meter = MercatorCoordinate.fromLngLat(target.center).meterInMercatorCoordinateUnits();
       const distance = map.transform.cameraToCenterDistance / (map.transform.tileSize * 2 ** zoom * meter);
       const pitch = Math.min(94, Math.max(87, Math.acos(Math.max(-1, Math.min(1, (-1 - elevation) / distance))) * 180 / Math.PI));
-      const to: MapCamera = active ? { ...target, bearing: target.bearing + (train ? 18 : 0), elevation, pitch, zoom } :
+      const to: MapCamera = framing === "overview" ? {...target,zoom:target.zoom!,pitch:57} :
+        framing === "close" && train ? {...target, zoom:closeZoom, pitch:active ? pitch : 56, bearing:target.bearing-16} : active ? { ...target, bearing: target.bearing + (train ? 18 : 0), elevation, pitch, zoom } :
         train ? { ...target, pitch: 52, zoom: target.zoom ?? 17.8 } : original;
       draw(to, t);
       return t < 1;

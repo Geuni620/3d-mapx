@@ -3,6 +3,7 @@ import { getSubwayServiceMidnight, type ScheduledTrain } from "../line-2-timetab
 import { getActiveSubwayTrips, getSubwayServiceSecond, getSubwayTripJourney, sampleSubwayTrip } from "../subway-timetable";
 import { getTripRouteStops } from "../train-route-stops";
 import { line2Headsign } from "../line-2-presentation";
+import { SUBWAY_TRAIN_CAR_LENGTH_METERS } from "../subway-train-dimensions";
 import { LINE_2_MAIN_CAR_COUNT } from "../subway-train-model";
 import { SUBWAY_LINES } from "../subway-constants";
 import { getSubwayTrainFraming } from "../subway-train-camera";
@@ -20,7 +21,7 @@ export function trainFrame(train: InspectableTrain, time: number, width = 1024) 
   const pose = trainPose(train, time);
   if (!pose) return;
   const { sampler, frontDistanceMeters, carCount } = pose;
-  return { ...getSubwayTrainFraming(width, carCount, pose),
+  return { length: carCount * SUBWAY_TRAIN_CAR_LENGTH_METERS, ...getSubwayTrainFraming(width, carCount, pose),
     position: sampler.trackPositionAt?.(frontDistanceMeters) ?? "unknown" };
 }
 

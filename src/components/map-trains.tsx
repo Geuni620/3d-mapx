@@ -9,6 +9,7 @@ import SubwayFleetOverview from "./subway-fleet-overview";
 
 import type { MapTheme } from "../app/seoul-daylight";
 import type { InspectableTrain, InspectionRequest } from "../features/subway/xray/xray-state";
+const Overview = lazy(() => import("../features/subway/xray/xray-overview"));
 const Inspection = lazy(() => import("../features/subway/xray/xray-inspection"));
 const noop=()=>{};
 export default function MapTrains({zoom,lines,inspection,inspect,stationId,theme,interactive=true}:{
@@ -19,13 +20,15 @@ export default function MapTrains({zoom,lines,inspection,inspect,stationId,theme
   const handlers=useRef<CinemaTrainInput>({});
   const [trains]=useState<RenderedTrains>(()=>new Set());
   const choose = useCallback((train: InspectableTrain) => inspect({train}), [inspect]);
+  const overview = inspection.request && inspection.request !== "url" && "mode" in inspection.request && inspection.request.mode === "overview";
   const showLine2=lines.includes(2);
   return <Line2RealtimeProvider enabled={showLine2} showStatus={false}>
-    {zoom >= 13 && <SubwayFleetOverview interactive={interactive} inspectTrain={interactive ? choose : undefined} selectedTrip={null} onSelectTrip={noop} cinemaInput={handlers} selectedLines={lines}
-      onLine2Focus={noop} pulse={false} renderedTrains={trains} showOverview={zoom < DETAIL_START}/>}
+    {(zoom >= 13 || inspection.request) && <SubwayFleetOverview interactive={interactive && !overview} inspectTrain={interactive ? choose : undefined} selectedTrip={null} onSelectTrip={noop} cinemaInput={handlers} selectedLines={lines}
+      onLine2Focus={noop} pulse={false} renderedTrains={trains} showOverview={!overview && zoom < DETAIL_START}/>}
     {zoom >= 13 && showLine2 && <Line2Service zoom={zoom} requestedTrain={null} pulse={false} renderedTrains={trains} boardOpen={false}
       onInspect={noop} initialTrainView="keep" selectedId={null} select={noop} controlsHost={null} mapOnly/>}
-    {inspection.request && <Suspense fallback={null}><Inspection key={inspection.key} request={inspection.request}
+    {overview && <Suspense fallback={null}><Overview stationId={stationId} theme={theme} choose={id=>inspect({mode:"overview",stationId:id})} close={()=>inspect(null)}/></Suspense>}
+    {!overview && inspection.request && <Suspense fallback={null}><Inspection key={inspection.key} request={inspection.request}
       theme={theme} stationId={stationId} close={()=>inspect(null)} /></Suspense>}
   </Line2RealtimeProvider>;
 }

@@ -77,7 +77,7 @@ export function createSubwayTrainCustomLayer({
     east = 0;
   let surface: HTMLCanvasElement | undefined;
   let surfaceLost = false;
-  let repaintTimer: ReturnType<typeof setTimeout> | undefined;
+  let repaintFrame: number | undefined;
   let repaintDelay = 0;
   let unsubscribe: (() => void) | undefined;
   let wasPlaying = clock.getSnapshot().playing;
@@ -164,21 +164,23 @@ export function createSubwayTrainCustomLayer({
   }
 
   function cancelRepaint() {
-    clearTimeout(repaintTimer);
-    repaintTimer = undefined;
+    if (repaintFrame !== undefined) cancelAnimationFrame(repaintFrame);
+    repaintFrame = undefined;
   }
 
   function scheduleRepaint(visible: boolean) {
     if (!clock.getSnapshot().playing || document.hidden) return;
     const delay = visible ? 1000 / 24 : 1000;
-    if (repaintTimer !== undefined && delay === repaintDelay) return;
+    if (repaintFrame !== undefined && delay === repaintDelay) return;
     cancelRepaint();
     repaintDelay = delay;
-    // 움직이는 지도는 이미 다시 그린다. 빈 화면에서는 새로 들어오는 편성만 가끔 확인한다.
-    repaintTimer = setTimeout(() => {
-      repaintTimer = undefined;
+    const start = Number(document.timeline?.currentTime ?? performance.now());
+    const repaint = (now: number) => {
+      if (now - start + .5 < delay) { repaintFrame = requestAnimationFrame(repaint); return; }
+      repaintFrame = undefined;
       if (!document.hidden && clock.getSnapshot().playing && !map?.isMoving()) map?.triggerRepaint();
-    }, delay);
+    };
+    repaintFrame = requestAnimationFrame(repaint);
   }
 
   function visibilityChanged() {

@@ -16,6 +16,16 @@ vi.mock("three", async original => ({
 
 function setup({ pulse = false, playing = false, sources }: {pulse?:boolean;playing?:boolean;sources?:Map<Scene,Matrix4>} = {}) {
   vi.useFakeTimers();
+  const pending = new Map<number, FrameRequestCallback>();
+  let nextFrame = 0;
+  vi.stubGlobal("requestAnimationFrame", (cb:FrameRequestCallback) => {pending.set(++nextFrame,cb); return nextFrame;});
+  vi.stubGlobal("cancelAnimationFrame", (id:number) => pending.delete(id));
+  const advanceFrame = (ms:number) => {
+    vi.advanceTimersByTime(ms);
+    const callbacks = [...pending.values()];
+    pending.clear();
+    callbacks.forEach(cb=>cb(performance.now()));
+  };
   const surface = Object.assign(new EventTarget(), { dataset: {}, style: {}, setAttribute: vi.fn(), remove: vi.fn() });
   const doc = Object.assign(new EventTarget(), { hidden: false, createElement: vi.fn(() => surface) });
   vi.stubGlobal("document", doc);
@@ -46,7 +56,7 @@ function setup({ pulse = false, playing = false, sources }: {pulse?:boolean;play
   const prepare = () => layer.prerender?.(context, input);
   const draw = () => layer.render(context, input);
   const remove = () => layer.onRemove!(map as unknown as MapLibreMap, context);
-  return { add, prepare, draw, remove, clock, map, canvas, surface, doc, renderer, content, context, input };
+  return { pending, advanceFrame, add, prepare, draw, remove, clock, map, canvas, surface, doc, renderer, content, context, input };
 }
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
@@ -114,26 +124,26 @@ it("재생 타이머는 지도 프레임만 요청하고 빈 화면·일시정�
   f.content.update.mockReturnValue(false);
   f.draw();
   expect(f.renderer.render).not.toHaveBeenCalled();
-  vi.advanceTimersByTime(999);
+  f.advanceFrame(999);
   expect(f.map.triggerRepaint).not.toHaveBeenCalled();
-  vi.advanceTimersByTime(1);
+  f.advanceFrame(1);
   expect(f.map.triggerRepaint).toHaveBeenCalledOnce();
   f.content.update.mockReturnValue(true);
   f.draw();
-  vi.advanceTimersByTime(35);
+  f.advanceFrame(35);
   expect(f.map.triggerRepaint).toHaveBeenCalledOnce();
-  vi.advanceTimersByTime(8);
+  f.advanceFrame(8);
   expect(f.map.triggerRepaint).toHaveBeenCalledTimes(2);
   expect(f.renderer.render).toHaveBeenCalledOnce();
   f.clock.togglePlaying();
   f.draw();
-  expect(vi.getTimerCount()).toBe(0);
+  expect(f.pending.size).toBe(0);
   f.clock.togglePlaying();
   f.draw();
-  expect(vi.getTimerCount()).toBe(1);
+  expect(f.pending.size).toBe(1);
   f.doc.hidden = true;
   f.doc.dispatchEvent(new Event("visibilitychange"));
-  expect(vi.getTimerCount()).toBe(0);
+  expect(f.pending.size).toBe(0);
   f.remove();
 });
 

@@ -14,3 +14,13 @@
 .xray-card footer small { color: var(--map-control-muted); }
 .xray-card footer button { background: var(--map-control-surface); border-radius: 8px; padding: 7px 9px; }
 .xray-card footer button[aria-pressed=true] { color: var(--map-control-accent); background: var(--map-control-selected); }
+.xray-card select,.xray-close-follow {margin-top:8px;border-radius:6px;padding:6px 8px;background:var(--map-control-surface);color:var(--map-control-ink);}
+.xray-close-follow[aria-pressed=true] {background:var(--map-control-selected);}
+.xray-line-key {display:flex;gap:9px;margin-top:9px;}
+.xray-line-key span {display:flex;align-items:center;gap:4px;font-size:11px;}
+.xray-line-key i {width:8px;height:8px;border-radius:50%;}
+.xray-tube-labels {position:absolute;inset:0;z-index:2;overflow:hidden;pointer-events:none;}
+.xray-tube-labels div {position:absolute;top:0;left:0;}
+.xray-tube-labels span {display:block;border-left:4px solid;margin-left:4px;padding:3px 7px;border-radius:4px;color:var(--map-control-ink);background:var(--map-control-bg);font:650 12px/1.3 system-ui;}
+.xray-platform-depth {margin:12px 0;}
+.xray-platform-depth .xray-depth {margin:2px 0;}

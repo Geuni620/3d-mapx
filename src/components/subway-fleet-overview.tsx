@@ -68,10 +68,12 @@ export default function SubwayFleetOverview({ selectedTrip, onSelectTrip, cinema
         console.error("Three.js 열차 레이어를 초기화하지 못했습니다.", error);
       }
     };
+    map.on("render", attach);
     map.on("zoom", attach);
     map.on("styledata", attach);
     attach();
     return () => {
+      map.off("render", attach);
       map.off("zoom", attach);
       map.off("styledata", attach);
       if (map.getLayer(SUBWAY_TRAIN_LAYER_ID)) map.removeLayer(SUBWAY_TRAIN_LAYER_ID);

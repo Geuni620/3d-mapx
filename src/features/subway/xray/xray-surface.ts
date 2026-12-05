@@ -9,15 +9,25 @@ const opacity: Record<string, number> = {
   "station-map-solids": .12,
 };
 
-export function xraySurface(map: MapLibreMap, theme: MapTheme) {
+export function xraySurface(map: MapLibreMap, theme: MapTheme, overview = false) {
   const container = map.getContainer();
   const background = container.style.background;
   const duration = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : TRANSITION_MS;
   let active = false;
-  let restoreTimer: ReturnType<typeof setTimeout>;
+  let restoreFrame = 0;
+  const hidden = new Map<string, "visible" | "none" | undefined>();
   const saved = new Map<string, { key: string; value: unknown; transition: unknown }>();
   function apply() {
     if (!active || !map.getLayer("background")) return;
+    if (overview) for (const id of map.getLayersOrder()) {
+      const layer = map.getLayer(id);
+      if (!layer || hidden.has(id) || layer.type === "custom" || layer.type === "background") continue;
+      if (layer.type === "fill-extrusion" || layer.type === "symbol" || layer.type === "circle" ||
+          id.startsWith("atlas-") || id.startsWith("station-") || id.startsWith("seoul-subway") || id.startsWith("capital-")) {
+        hidden.set(id,map.getLayoutProperty(id,"visibility") as "visible" | "none" | undefined);
+        map.setLayoutProperty(id,"visibility","none");
+      }
+    }
     for (const [id, value] of Object.entries(opacity)) {
       const layer = map.getLayer(id);
       if (!layer || saved.has(id)) continue;
@@ -26,13 +36,15 @@ export function xraySurface(map: MapLibreMap, theme: MapTheme) {
       map.setPaintProperty(id, key + "-transition", { duration });
       map.setPaintProperty(id, key, value);
     }
-    if (!map.getLayer(outline) && map.getLayer("building")) {
+    if (!overview && !map.getLayer(outline) && map.getLayer("building")) {
       map.addLayer({ id: outline, type: "line", source: "openmaptiles", "source-layer": "building", minzoom: 14,
         paint: { "line-width": .85, "line-color": theme === "light" ? "#788e91" : "#8da9ad", "line-opacity": .48 },
       }, "building");
     }
   }
   function restorePaint() {
+    for (const [id,visibility] of hidden) if (map.getLayer(id)) map.setLayoutProperty(id,"visibility",visibility ?? "visible");
+    hidden.clear();
     if (map.getLayer(outline)) map.removeLayer(outline);
     for (const [id, old] of saved) {
       if (map.getLayer(id)) map.setPaintProperty(id, old.key, old.value ?? null);
@@ -49,7 +61,7 @@ export function xraySurface(map: MapLibreMap, theme: MapTheme) {
   return {
     set(enabled: boolean) {
       if (active === enabled) return;
-      clearTimeout(restoreTimer);
+      cancelAnimationFrame(restoreFrame);
       active = enabled;
       if (active) {
         // 반투명 지면 아래의 색을 깐다. 지표로 복귀하는 1.5초 동안에도 그대로 유지한다.
@@ -62,11 +74,13 @@ export function xraySurface(map: MapLibreMap, theme: MapTheme) {
         apply();
       } else {
         restorePaint();
-        restoreTimer = setTimeout(finish, duration);
+        const end = performance.now() + duration;
+        const restore = (now: number) => { if (now >= end) finish(); else restoreFrame = requestAnimationFrame(restore); };
+        restoreFrame = requestAnimationFrame(restore);
       }
     },
     dispose() {
-      clearTimeout(restoreTimer);
+      cancelAnimationFrame(restoreFrame);
       map.off("styledata", apply);
       restorePaint();
       finish();
