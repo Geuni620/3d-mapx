@@ -37,7 +37,7 @@ export default function RegionalTrains({ lines }: { lines: readonly SubwayLineNu
       ctx.strokeStyle = "#f9fffb"; ctx.lineWidth = 1.15;
       const seconds = getSubwayServiceSecond(time);
       for (const trip of trips) {
-        const pose = sampleSubwayTrip(trip, seconds);
+        const pose = sampleSubwayTrip(trip, seconds, true);
         if (pose) mark(pose.front, trip[0]);
       }
       if (lines.includes(2)) for (const train of getScheduledFleet(time)) {

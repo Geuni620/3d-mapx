@@ -17,7 +17,7 @@ export function prepareBusPaths(network: BusNetwork, rides?: readonly BusRide[])
   const vertices = new Float32Array(width * height * 4);
   const roads: number[] = [];
   let offset = 0;
-  const routes = paths.flatMap(({ coordinates, start, end, days, regional, speed, ...type }) => {
+  const routes = paths.flatMap(({ coordinates, animate, origin, start, end, days, regional, speed, ...type }) => {
     let distance = 0;
     let previous: Coordinate | undefined;
     let lastRoad = -1;
@@ -37,8 +37,10 @@ export function prepareBusPaths(network: BusNetwork, rides?: readonly BusRide[])
       offset++;
       previous = point;
     }
+    const originMeters = vertices[(first + origin) * 4 + 2];
+    if (originMeters) for (let i = first; i < offset; i++) vertices[i * 4 + 2] -= originMeters;
     const from = vertices[(first + start) * 4 + 2], to = vertices[(first + end) * 4 + 2];
-    if (!(to > from)) return [];
+    if (!animate || !(to > from)) return [];
     return [{ first, last: offset - 1, from, to, days, regional, speed: speed / 3.6, color: busColor(type) }];
   });
   return { vertices, width, height, routes, roads: Float32Array.from(roads) };

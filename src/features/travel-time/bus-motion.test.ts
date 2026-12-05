@@ -22,7 +22,9 @@ describe("배차 기반 버스", () => {
     expect(departures(route,"SAT")).toMatchObject({end:90000,interval:14.4*60});
     expect(departures(route,"END")).toBeUndefined();
   });
-  it("도로 미매칭 패턴은 광역 표시에서 제외한다", () => {
-    expect(prepareBusPaths(new BusNetwork(fixture)).routes).toHaveLength(0);
+  it("도로 미매칭 패턴도 배경 노선망에 포함하되 광역 차량은 도로 자료에만 올린다", () => {
+    const paths = prepareBusPaths(new BusNetwork(fixture));
+    expect(paths.roads.length).toBeGreaterThan(0);
+    expect(paths.routes).toHaveLength(0);
   });
 });

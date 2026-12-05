@@ -122,7 +122,7 @@ export function createBusRenderer(canvas: HTMLCanvasElement, map: MapLibreMap, d
     },
     dispose() {
       texture.dispose(); buses.geometry.dispose(); material.dispose();
-      roadGeometry.dispose(); roadInk.dispose(); renderer.dispose();
+      roadGeometry.dispose(); roadInk.dispose(); renderer.dispose(); renderer.forceContextLoss();
     },
   };
 }

@@ -81,7 +81,7 @@ export function SeoulSubwayExplorer() {
       setLightingSearch(new URLSearchParams(location.search));
       setVehicles(new URLSearchParams(location.search).get("vehicles")==="1");
       const restored=mapEntry(location.search);
-      setEntry({...restored, camera:e.state?.mapCamera, reference:e.state?.mapReference ?? restored.reference,
+      setEntry({...restored, camera:e.state?.mapCamera ?? restored.camera, reference:e.state?.mapReference ?? restored.reference,
         closeup:e.state?.mapCloseup ?? restored.closeup});
       setTravel(travelEntry(location.search));
     };

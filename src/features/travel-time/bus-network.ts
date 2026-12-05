@@ -131,11 +131,10 @@ export class BusNetwork {
     for (const { pattern, ride } of selections) {
       const [region, , , routeType, days, calls] = pattern.data;
       const shape = ride?.shape === "stops" ? undefined : pattern.shape;
-      if (!shape && !ride) continue;
       const coordinates = shape?.coordinates ?? Int32Array.from(calls.flatMap(call =>
         this.stops[call >> 2].coordinate.map(value => Math.round(value * 1e5))));
       const anchor = (i: number) => shape ? shape.anchors[i] : i;
-      yield { coordinates, start: anchor(ride?.boardIndex ?? 0), end: anchor(ride?.alightIndex ?? calls.length - 1),
+      yield { coordinates, animate: Boolean(shape || ride), origin: anchor(0), start: anchor(ride?.boardIndex ?? 0), end: anchor(ride?.alightIndex ?? calls.length - 1),
         days, routeType, region: region ? "gyeonggi" as const : "seoul" as const,
         speed: pattern.speed, regional: pattern.regional };
     }

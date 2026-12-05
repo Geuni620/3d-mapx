@@ -72,7 +72,10 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,vehic
   },[entry,mapRef,selection,travel,overview]);
   return <MapView ref={mapRef} initialViewState={{...INITIAL_VIEW_STATE,zoom:9,pitch:0}} mapStyle={initialStyle}
     transformRequest={transformJayangTile} centerClampedToGround={false} maxPitch={75} maxZoom={24} style={{width:"100%",height:"100%"}}
-    onLoad={e=>{if(!selection && !travel && !inspection.request)e.target.fitBounds(capitalBounds,{duration:0,padding:38});}}
+    onLoad={e=>{if(!selection && !travel && !inspection.request) {
+      if (entry.camera) e.target.jumpTo(entry.camera);
+      else e.target.fitBounds(capitalBounds,{duration:0,padding:38});
+    }}}
     onZoom={e=>{
       const z=e.viewState.zoom;
       const band=(v:number)=>[10.75,12.4,13,14.3,14.5,15.9,16.65,17].filter(t=>v>=t).length;

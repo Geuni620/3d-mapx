@@ -3,7 +3,7 @@ import { getLine2ServiceDay, getSubwayServiceMidnight } from "./line-2-timetable
 import { createScheduledLeg } from "./line-2-train-simulation";
 import type { SubwayCoordinate } from "./osm-subway-network";
 import type { SubwayLineNumber } from "./subway-constants";
-import { calculateCoordinateDistanceMeters, type SubwayRouteSampler } from "./subway-route-sampler";
+import { calculateCoordinateDistanceMeters, createSubwayRouteSampler, type SubwayRouteSampler } from "./subway-route-sampler";
 import { createElevatedSubwayRoute } from "./subway-elevation";
 import { trackRanges } from "./track-position";
 import { getPlatformBerth, getTimetablePathJoin, getTimetablePredecessor, type PlatformBerth } from "./platform-berths";
@@ -173,9 +173,30 @@ export function getSubwayLegEnd(line: SubwayLineNumber, leg: number) {
   return getPathSampler(line, path)?.sample(end).coordinate;
 }
 
+// 광역 점은 시간표의 원래 역간 거리를 쓴다. 픽셀보다 작은 승강장 끝·차체 정렬은 확대할 때 계산한다.
+const regionalPatterns = new Map<number, MotionLeg[]>();
+const regionalSamplers = new Map<number, SubwayRouteSampler>();
+function regionalMotionLegs(pattern: number) {
+  let prepared = regionalPatterns.get(pattern);
+  if (!prepared) {
+    prepared = timetable.patterns[pattern].map(([leg,travel]) => {
+      const [path,from,to] = timetable.legs[leg];
+      let sampler = regionalSamplers.get(path);
+      if (!sampler) {
+        sampler = createSubwayRouteSampler(timetable.paths[path],{closed:false});
+        if (sampler) regionalSamplers.set(path,sampler);
+      }
+      return {sampler,from,to,average:(to-from)/travel};
+    });
+    regionalPatterns.set(pattern,prepared);
+  }
+  return prepared;
+}
+
 export function sampleSubwayTrip(
   [line, start, end, pattern, carCount]: TimetableTrip,
   seconds: number,
+  regional = false,
 ) {
   if (seconds < start || seconds > end) return undefined;
   let elapsed = seconds - start;
@@ -184,7 +205,7 @@ export function sampleSubwayTrip(
     const [leg, travel, dwell] = legs[index];
     if (elapsed < travel + dwell || (seconds === end && index === legs.length - 1)) {
       const [path] = timetable.legs[leg];
-      const prepared = motionLegs(pattern, line, carCount);
+      const prepared = regional ? regionalMotionLegs(pattern) : motionLegs(pattern, line, carCount);
       const sampler = prepared[index].sampler;
       if (!sampler) return undefined;
       const motion = sampleLegMotion(legs, prepared, index, elapsed);
