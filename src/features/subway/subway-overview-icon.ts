@@ -6,7 +6,7 @@ import { trackContrast, type TrackPosition } from "./track-position";
 
 export type Pixel = { x: number; y: number };
 export type Viewport = { width: number; height: number };
-export type Project = (coordinate: SubwayCoordinate, altitude?: number) => Pixel;
+export type Project = (coordinate: SubwayCoordinate, altitude?: number) => Pixel & { clipped?: boolean };
 export type CarSegment = { front: Pixel; rear: Pixel; position?: TrackPosition };
 
 const CAR_PIXELS = 2;
@@ -87,7 +87,7 @@ export function sampleOverviewTrainIcon(
   const position = sampler.trackPositionAt?.(frontDistanceMeters) ?? "unknown";
   const front = project(coordinate, frontAltitude);
   const margin = zoom > SIZE_BLEND_START ? MAX_LENGTH + 450 * 2 ** (zoom - 16) : MAX_LENGTH;
-  if (front.x < -margin || front.y < -margin ||
+  if (front.clipped || front.x < -margin || front.y < -margin ||
       front.x > viewport.width + margin || front.y > viewport.height + margin) {
     return undefined;
   }

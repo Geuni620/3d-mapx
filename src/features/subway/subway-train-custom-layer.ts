@@ -82,35 +82,27 @@ export function createSubwayTrainCustomLayer({
   let unsubscribe: (() => void) | undefined;
   let wasPlaying = clock.getSnapshot().playing;
   let lastWidth = 0, lastHeight = 0;
-  let planes: { near: number; far: number } | undefined;
+  const tunnelFloor = MIN_SUBWAY_RAIL_ALTITUDE - 2;
+  let previousFloor: number | undefined;
 
-  function syncClipPlanes() {
-    if (!map || pulse) return;
+  function includeTunnelDepth() {
+    if (!map || map.getZoom() < DETAIL_START || map.getTerrain()) return;
     const transform = map.transform;
-    // 소유하지 않은 클리핑 설정은 지도에 맡긴다.
-    if (!transform.autoCalculateNearFarZ && (!planes || transform.nearZ !== planes.near || transform.farZ !== planes.far)) {
-      planes = undefined;
-      return;
-    }
-    if (map.getZoom() < DETAIL_START || map.getTerrain()) {
-      restoreClipPlanes();
-      return;
-    }
-    // 수직 시점에서도 지하 차량이 원거리 평면 안에 들도록 지도 전체의 투영을 같이 확장한다.
-    const underground = transform.clone();
-    underground.setMinElevationForCurrentTile(MIN_SUBWAY_RAIL_ALTITUDE - 2);
-    underground.clearNearFarZOverride();
-    if (transform.nearZ === underground.nearZ && transform.farZ === underground.farZ) return;
-    planes = { near: underground.nearZ, far: underground.farZ };
-    transform.overrideNearFarZ(planes.near, planes.far);
+    if (!transform.autoCalculateNearFarZ || transform.minElevationForCurrentTile <= tunnelFloor) return;
+    // 그리기 직전에 자동 투영의 하한만 낮춘다. 고정한 원거리 평면은 다음 카메라 동작에 복사될 수 있다.
+    previousFloor = transform.minElevationForCurrentTile;
+    transform.setMinElevationForCurrentTile(tunnelFloor);
+    transform.clearNearFarZOverride();
   }
 
-  function restoreClipPlanes() {
-    const transform = map?.transform;
-    if (transform && planes && transform.nearZ === planes.near && transform.farZ === planes.far) {
-      transform.clearNearFarZOverride();
+  function restoreFloor() {
+    if (previousFloor === undefined || !map) return;
+    const transform = map.transform;
+    if (transform.minElevationForCurrentTile === tunnelFloor) {
+      transform.setMinElevationForCurrentTile(previousFloor);
+      if (transform.autoCalculateNearFarZ) transform.clearNearFarZOverride();
     }
-    planes = undefined;
+    previousFloor = undefined;
   }
 
   function releaseLine2() {
@@ -228,10 +220,9 @@ export function createSubwayTrainCustomLayer({
     unsubscribe?.();
     unsubscribe = undefined;
     document.removeEventListener("visibilitychange", visibilityChanged);
-    map?.off("move", syncClipPlanes);
-    map?.off("resize", syncClipPlanes);
+    map?.off("render", restoreFloor);
     map?.off("webglcontextlost", dispose);
-    restoreClipPlanes();
+    restoreFloor();
     renderedTrains.clear();
     content?.dispose();
     content = undefined;
@@ -253,6 +244,7 @@ export function createSubwayTrainCustomLayer({
     id: SUBWAY_TRAIN_LAYER_ID,
     type: "custom",
     renderingMode: "3d",
+    prerender: pulse ? undefined : includeTunnelDepth,
     onAdd(nextMap, gl) {
       map = nextMap;
       if (pulse) {
@@ -272,9 +264,7 @@ export function createSubwayTrainCustomLayer({
           renderer = new WebGLRenderer({ canvas: nextMap.getCanvas(), context: gl as WebGL2RenderingContext });
           renderer.autoClear = false;
         }
-        syncClipPlanes();
-        nextMap.on("move", syncClipPlanes);
-        nextMap.on("resize", syncClipPlanes);
+        nextMap.on("render", restoreFloor);
       }
       anchor = MercatorCoordinate.fromLngLat(nextMap.getCenter());
       localToMercator.makeScale(1, -1, 1).setPosition(anchor.x, anchor.y, anchor.z);
