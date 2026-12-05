@@ -9,7 +9,7 @@ import {
 import { SUBWAY_STATION_LABEL_LAYER_ID } from "./subway-layer-ids";
 import type { SubwayStationMapPoint } from "./subway-geojson";
 import type { SubwayLayerVisibility } from "./subway-layer-visibility";
-import { SUBWAY_LINE_COLORS, type SubwayLineNumber } from "./subway-constants";
+import { SUBWAY_LINE_COLORS, SUBWAY_LINES, type SubwayLineNumber } from "./subway-constants";
 import { createElevatedSubwayPath, getSubwayStationAltitude, type ElevatedSubwayCoordinate } from "./subway-elevation";
 
 interface SubwayRoutePath {
@@ -157,7 +157,9 @@ export function createSubwayDeckLayers(
 export function createSubwayDisplayStations(
   stations: SubwayStationMapPoint[],
 ): SubwayStationMapPoint[] {
-  const routePathsByLineNumber = createSubwayRoutePathsByLineNumber(stations);
+  // 역사 마커의 평면 투영에는 구간 분할 전 OSM 선형만 필요하다.
+  const routePathsByLineNumber = new Map(SEOUL_SUBWAY_OSM_NETWORK.routes.map(route =>
+    [route.lineNumber, route.pathSegments] as const));
 
   return stations.map((station) => {
     const displayCoordinate = createSubwayStationDisplayCoordinate(
@@ -292,7 +294,12 @@ export function createSubwayStationCircles(stations: SubwayStationMapPoint[]): S
   }));
 }
 
-const elevatedPaths = new WeakMap<SubwayCoordinate[], ReturnType<typeof createElevatedSubwayPath>>();
+let mapPaths: SubwayRoutePath[] | undefined;
+
+export function getSubwayMapPaths() {
+  // 지도와 터널이 같은 구간 경계와 레일 고도 배열을 참조한다.
+  return mapPaths ??= createSubwayRoutePaths(SUBWAY_LINES);
+}
 
 export function createSubwayRoutePaths(
   selectedLineNumbers: readonly SubwayLineNumber[],
@@ -305,11 +312,7 @@ export function createSubwayRoutePaths(
 
     return osmRoutes.flatMap((route) =>
       route.pathSegments.flatMap((pathSegment, index) => {
-        let elevatedPath = elevatedPaths.get(pathSegment);
-        if (!elevatedPath) {
-          elevatedPath = createElevatedSubwayPath(lineNumber, pathSegment);
-          elevatedPaths.set(pathSegment, elevatedPath);
-        }
+        const elevatedPath = createElevatedSubwayPath(lineNumber, pathSegment);
         const parts = lineNumber === 1 && splitSections ? splitLine1Path(pathSegment, index) : [{ path: pathSegment }];
         const ranges = splitSections ? trackRanges.network[lineNumber][index] : undefined;
         const spans = ranges?.at(-1)?.[0] === pathSegment.length - 1 ? ranges : undefined;
@@ -343,31 +346,9 @@ export function createSubwayRoutePaths(
   });
 }
 
-function createSubwayRoutePathsByLineNumber(
-  stations: SubwayStationMapPoint[],
-): Map<SubwayLineNumber, SubwayRoutePath[]> {
-  const routePathsByLineNumber = new Map<
-    SubwayLineNumber,
-    SubwayRoutePath[]
-  >();
-
-  stations.forEach((station) => {
-    if (routePathsByLineNumber.has(station.lineNumber)) {
-      return;
-    }
-
-    routePathsByLineNumber.set(
-      station.lineNumber,
-      createSubwayRoutePaths([station.lineNumber], false),
-    );
-  });
-
-  return routePathsByLineNumber;
-}
-
 function createSubwayStationDisplayCoordinate(
   station: SubwayStationMapPoint,
-  routePaths: SubwayRoutePath[],
+  routePaths: SubwayCoordinate[][],
 ): SubwayCoordinate | undefined {
   const projectedTrackPoints = findNearbyProjectedTrackPoints(
     station,
@@ -394,10 +375,10 @@ function createSubwayStationDisplayCoordinate(
 
 function findNearbyProjectedTrackPoints(
   station: SubwayStationMapPoint,
-  routePaths: SubwayRoutePath[],
+  routePaths: SubwayCoordinate[][],
 ): ProjectedSubwayTrackPoint[] {
   const projectedTrackPoints = routePaths
-    .map((routePath) => findClosestProjectedTrackPoint(station, routePath.path))
+    .map(path => findClosestProjectedTrackPoint(station, path))
     .filter(
       (
         projectedTrackPoint,

@@ -20,6 +20,8 @@ await build({
       visit(entry);
       const feature = chunks.filter(chunk => Object.keys(chunk.modules).some(id => id.includes("/subway/xray/")));
       assert.ok(feature.some(chunk => chunk.isDynamicEntry), "엑스레이 동적 진입점 누락");
+      const tube = feature.find(chunk => Object.keys(chunk.modules).some(id => id.endsWith("/tunnel-tube-layer.ts")));
+      assert.ok(tube?.isDynamicEntry, "엑스레이 활성 시 로드할 터널 청크 누락");
       for (const chunk of feature) assert.ok(!initial.has(chunk), "초기 청크에 엑스레이 구현이 포함됨: " + chunk.fileName);
       const styles = new Set([...initial].flatMap(chunk => [...chunk.viteMetadata.importedCss]));
       for (const chunk of feature) {

@@ -1,16 +1,16 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useMap } from "react-map-gl/maplibre";
 import type { MapTheme } from "../../../app/seoul-daylight";
 import { useTrainClockStore, useTrainTime } from "../../night-pulse/train-clock";
 import { stationById } from "../capital-network";
 import { useLine2Fleet } from "../line-2-fleet-context";
-import { SUBWAY_LINE_COLORS } from "../subway-constants";
+import { SUBWAY_LINE_COLORS, type SubwayLineNumber } from "../subway-constants";
 import { trackPositionLabel } from "../track-position";
 import { DepthReading } from "./depth-reading";
 import { nearestTrain, trainFrame, trainInfo } from "./inspection-train";
 import { stationDepth, trainDepth } from "./station-depth";
 import { inspectionCamera, type Target } from "./xray-camera";
-import { resolveXray, XrayContext, xrayEntry, type InspectionRequest } from "./xray-state";
+import { resolveXray, useXrayState, XrayContext, xrayEntry, type InspectionRequest } from "./xray-state";
 import { xraySurface } from "./xray-surface";
 
 interface Props {
@@ -18,6 +18,13 @@ interface Props {
   stationId?: string;
   theme: MapTheme;
   close: () => void;
+}
+
+const TunnelTubes = lazy(() => import("./tunnel-tubes"));
+
+function InspectionTubes({ theme, line }: { theme: MapTheme; line?: SubwayLineNumber }) {
+  const { active } = useXrayState();
+  return active ? <Suspense fallback={null}><TunnelTubes theme={theme} line={line}/></Suspense> : null;
 }
 
 export default function XrayInspection({ request, stationId, theme, close }: Props) {
@@ -101,11 +108,13 @@ export default function XrayInspection({ request, stationId, theme, close }: Pro
     Array.isArray(train) ? time : train.serviceClock?.toSchedule(time) ?? time, frame.position, info.depthAt);
   const depth = display ? display.depth : station ? stationDepth(station.id) : null;
   return <XrayContext.Provider value={state}>
+    <InspectionTubes theme={theme} line={info?.line}/>
     <aside className="xray-card" data-xray={state.active} data-reason={state.reason ?? undefined} aria-label="지하 엑스레이">
       <header><b>{info && <i style={{ backgroundColor: SUBWAY_LINE_COLORS[info.line] }} />}
         {info ? info.line + "호선 · " + info.title : station ? station.lineLabel + " · " + station.name : "지하 엑스레이"}</b>
         <button type="button" aria-label="엑스레이 보기 닫기" onClick={close}>×</button></header>
       <DepthReading depth={depth} />
+      {state.active && (info || (station && /^[1-8]$/.test(station.line))) && <small>터널 단면 · 앱 추정</small>}
       {display?.station && <p>{display.dwelling ? "정차" : "다음 역"} · {display.station}</p>}
       {!train && !session.manual && <p>이 시각에 추적할 운행 열차가 없습니다.</p>}
       <footer><small>{train ? "추적 중 · " + (state.reason === "auto" ? "자동 전환" : trackPositionLabel[position ?? "unknown"]) : "수동 보기"}</small>
