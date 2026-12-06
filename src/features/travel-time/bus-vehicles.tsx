@@ -1,17 +1,30 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useMap } from "react-map-gl/maplibre";
-import type { JumpToOptions, MapMouseEvent } from "maplibre-gl";
+import { LngLatBounds, type Map as MapLibreMap, type JumpToOptions, type MapMouseEvent } from "maplibre-gl";
 import type { MapTheme } from "../../app/seoul-daylight";
 import { useTrainClockStore } from "../night-pulse/train-clock";
 import { getLine2ServiceDay, getSubwayServiceMidnight } from "../subway/subway-service-day";
 import { loadBusNetwork, loadBusShapes } from "./load-bus-network";
-import type { BusRide } from "./bus-network";
+import type { BusDirection, BusRide } from "./bus-network";
 import { prepareBusPaths, type BusPaths } from "./bus-motion";
 import { BUS_LAYER, createBusLayer } from "./bus-motion-layer";
-import { fitBusDirection, SelectedBusRoute, type BusSelection } from "./selected-bus-route";
+import { SelectedBusRoute, type BusSelection } from "./selected-bus-route";
+import { travelFitPadding } from "./travel-time-format";
 import type { TimeBand } from "./travel-bands";
 
 let fullNetwork: BusPaths | undefined;
+
+function fitBusDirection(map:MapLibreMap, direction:BusDirection) {
+  const bounds=new LngLatBounds();
+  for (const point of direction.path) bounds.extend(point);
+  for (const stop of direction.stops) bounds.extend(stop.coordinate);
+  const container=map.getContainer(), panel=container.querySelector<HTMLElement>(".travel-panel");
+  const padding=travelFitPadding(container.clientWidth,panel?.getClientRects().length ? {width:panel.offsetWidth,height:panel.offsetHeight} : null);
+  padding.bottom=Math.min(padding.bottom,Math.max(16,container.clientHeight-padding.top-48));
+  if (map.getCenterElevation()) map.jumpTo({elevation:0});
+  map.fitBounds(bounds,{padding,maxZoom:16,pitch:0,bearing:0,
+    duration:matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450});
+}
 
 export default function BusVehicles({ theme, rides, band }: { theme: MapTheme; rides?: BusRide[]; band?: TimeBand }) {
   const {current}=useMap();

@@ -1,25 +1,11 @@
 import { useMemo } from "react";
 import { Layer, Source, useMap } from "react-map-gl/maplibre";
-import { LngLatBounds, type Map as MapLibreMap } from "maplibre-gl";
 import { BUILDING_LAYER_ID } from "../../app/map-style";
 import type { MapTheme } from "../../app/seoul-daylight";
 import type { BusDirection } from "./bus-network";
 import { BUS_LAYER, type BusPick } from "./bus-motion-layer";
-import { travelFitPadding } from "./travel-time-format";
 
 export type BusSelection = BusPick & {direction:BusDirection};
-
-export function fitBusDirection(map:MapLibreMap, direction:BusDirection) {
-  const bounds=new LngLatBounds();
-  for (const point of direction.path) bounds.extend(point);
-  for (const stop of direction.stops) bounds.extend(stop.coordinate);
-  const container=map.getContainer(), panel=container.querySelector<HTMLElement>(".travel-panel");
-  const padding=travelFitPadding(container.clientWidth,panel?.getClientRects().length ? {width:panel.offsetWidth,height:panel.offsetHeight} : null);
-  padding.bottom=Math.min(padding.bottom,Math.max(16,container.clientHeight-padding.top-48));
-  if (map.getCenterElevation()) map.jumpTo({elevation:0});
-  map.fitBounds(bounds,{padding,maxZoom:16,pitch:0,bearing:0,
-    duration:matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450});
-}
 
 export function SelectedBusRoute({ selection, theme }: {selection:BusSelection; theme:MapTheme}) {
   const {direction,route}=selection;
