@@ -3,6 +3,7 @@ import { BUS_HEADWAYS, TRAVEL_PARAMETERS as P } from "./travel-time-parameters";
 import { earthRadius, haversineMeters, radians, walkSeconds } from "./travel-distance";
 
 export interface BusStop { id: string; name: string; arsId?: string; coordinate: Coordinate }
+export interface BusDirection { path: Coordinate[]; stops: BusStop[]; approximate: boolean }
 export interface BusRide {
   patternIndex?: number; boardIndex?: number; alightIndex?: number;
   routeId: string; routeName: string; routeType: string; region: "seoul" | "gyeonggi";
@@ -129,15 +130,28 @@ export class BusNetwork {
       return pattern ? [{ pattern, ride }] : [];
     }) : this.patterns.map(pattern => ({ pattern, ride: undefined }));
     for (const { pattern, ride } of selections) {
-      const [region, , , routeType, days, calls] = pattern.data;
+      const [region, , routeName, routeType, days, calls] = pattern.data;
       const shape = ride?.shape === "stops" ? undefined : pattern.shape;
       const coordinates = shape?.coordinates ?? Int32Array.from(calls.flatMap(call =>
         this.stops[call >> 2].coordinate.map(value => Math.round(value * 1e5))));
       const anchor = (i: number) => shape ? shape.anchors[i] : i;
+      // 선택 여정의 하차 정류장과 이 방향 차량의 마지막 여객 정류장은 다를 수 있다.
+      const lastCall = calls.findLast(call => (call & 2) !== 0) ?? calls.findLast(call => (call & 3) !== 0);
+      const destination = lastCall === undefined ? null : this.stops[lastCall >> 2].name;
       yield { coordinates, animate: Boolean(shape || ride), origin: anchor(0), start: anchor(ride?.boardIndex ?? 0), end: anchor(ride?.alightIndex ?? calls.length - 1),
-        days, routeType, region: region ? "gyeonggi" as const : "seoul" as const,
+        days, patternIndex:pattern.index, routeName, destination, routeType, region: region ? "gyeonggi" as const : "seoul" as const,
         speed: pattern.speed, regional: pattern.regional };
     }
+  }
+
+  /** 승객의 탑승 구간과 관계없이 이 차량이 따르는 방향의 전체 운행 순서를 반환한다. */
+  direction(patternIndex: number): BusDirection | null {
+    const pattern=this.patterns[patternIndex];
+    if (!pattern) return null;
+    const calls=pattern.data[5];
+    const stops=calls.filter(call=>call & 3).map(call=>this.stops[call >> 2]);
+    const road=pattern.shape && roadSegment(pattern.shape,0,calls.length-1);
+    return {path:road ?? calls.map(call=>this.stops[call >> 2].coordinate),stops,approximate:!road};
   }
 
   private nearby(point: Coordinate) {

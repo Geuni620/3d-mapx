@@ -1,28 +1,34 @@
-import { BufferAttribute, BufferGeometry, Camera, Color, DataTexture, FloatType, LineBasicMaterial,
-  LineSegments, Matrix4, Points, RGBAFormat, Scene, ShaderMaterial, WebGLRenderer } from "three";
-import type { Map as MapLibreMap } from "maplibre-gl";
+import {
+  BufferAttribute, BufferGeometry, Camera, Color, DataTexture, DirectionalLight, FloatType, Frustum, HemisphereLight,
+  LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, Points, RGBAFormat, RingGeometry,
+  Scene, ShaderMaterial, Sphere, Vector3, WebGLRenderer,
+} from "three";
+import { MercatorCoordinate, type CustomLayerInterface, type Map as MapLibreMap, type PointLike } from "maplibre-gl";
 import type { MapTheme } from "../../app/seoul-daylight";
-import { departures, motionMeter, motionOrigin, type BusPaths } from "./bus-motion";
+import { createBusFleet } from "./bus-model";
+import { busDimensions } from "./bus-body-types";
+import { departures, motionMeter, motionOrigin, scheduledRoutesInBounds, visitActiveBuses, visitScheduledBuses, type BusPaths, type BusPose, type MotionRoute } from "./bus-motion";
 import type { ServiceDay } from "./travel-time-data";
 
+export const BUS_LAYER = "scheduled-road-buses";
+const DETAIL_ZOOM = 15;
 const vertexShader = `
 uniform sampler2D paths;
 uniform int rowWidth;
 uniform float seconds, zoom, ratio;
-uniform vec2 viewport;
+uniform float activePattern, activeTrip;
 attribute vec4 service;
 attribute vec3 limits;
 attribute vec3 tint;
 varying vec3 ink;
-varying vec2 heading;
-varying float detail;
-vec3 vertexAt(int index) { return texelFetch(paths, ivec2(index % rowWidth, index / rowWidth), 0).xyz; }
+varying float emphasis;
+vec3 vertexAt(int i) { return texelFetch(paths, ivec2(i % rowWidth, i / rowWidth), 0).xyz; }
 void main() {
-  float speed = limits.x, from = limits.y, to = limits.z;
-  float elapsed = seconds - service.x - from / speed;
+  float elapsed = seconds - service.x - limits.y / limits.x;
   float trip = floor(elapsed / service.z) - position.z;
-  float distance = from + (elapsed - trip * service.z) * speed;
-  if (trip < 0. || service.x + trip * service.z > service.y || distance > to) {
+  float distance = limits.y + (elapsed - trip * service.z) * limits.x;
+  emphasis = activePattern < 0. ? 0. : (service.w == activePattern ? (trip == activeTrip ? 2. : 1.) : -1.);
+  if (trip < 0. || service.x + trip * service.z > service.y || distance > limits.z) {
     gl_Position = vec4(2., 2., 2., 1.); gl_PointSize = 1.; return;
   }
   int low = int(position.x), high = int(position.y);
@@ -32,97 +38,184 @@ void main() {
   }
   vec3 a = vertexAt(low), b = vertexAt(high);
   vec2 p = mix(a.xy, b.xy, clamp((distance - a.z) / max(.001, b.z - a.z), 0., 1.));
-  gl_Position = projectionMatrix * vec4(p, 0., 1.);
-  vec4 ahead = projectionMatrix * vec4(p + normalize(b.xy - a.xy + vec2(0.000001)), 0., 1.);
-  vec2 direction = (ahead.xy / ahead.w - gl_Position.xy / gl_Position.w) * viewport;
-  heading = normalize(vec2(direction.x, -direction.y) + vec2(.000001));
-  detail = smoothstep(13.5, 15., zoom);
-  gl_PointSize = ratio * mix(clamp(2. + (zoom - 10.) * .6, 1.7, 5.), clamp(15. + (zoom - 15.) * 4., 15., 29.), detail);
+  gl_Position = projectionMatrix * vec4(p.x, -p.y, 1., 1.);
+  gl_PointSize = ratio * clamp(2. + (zoom - 10.) * .7, 1.7, 5.);
+  if (emphasis > 1.5) gl_PointSize = ratio * 12.;
   ink = tint;
 }`;
 const fragmentShader = `
 varying vec3 ink;
-varying vec2 heading;
-varying float detail;
+varying float emphasis;
 void main() {
-  vec2 p = gl_PointCoord - .5;
-  vec2 uv = vec2(dot(p, heading), dot(p, vec2(-heading.y, heading.x)));
-  if (detail < .5) {
-    if (dot(p,p) > .24) discard;
-    gl_FragColor = vec4(ink, .78); return;
-  }
-  vec2 edge = abs(uv) - vec2(.37,.14);
-  if (length(max(edge,0.)) > .086) discard;
-  vec3 body = mix(ink, vec3(1.), .24);
-  if (uv.y > .10) body = ink * .55;
-  if (uv.x > .20 && uv.x < .32 && abs(uv.y) < .13) body = vec3(.09,.17,.22);
-  if (uv.y < -.12) body = mix(body, vec3(1.), .72);
-  gl_FragColor = vec4(body,1.);
+  float r = length(gl_PointCoord - .5);
+  if (r > .49) discard;
+  gl_FragColor = vec4(emphasis > 1.5 && r > .29 ? vec3(1.) : ink, emphasis < 0. ? .25 : .95);
 }`;
 
-export function createBusRenderer(canvas: HTMLCanvasElement, map: MapLibreMap, data: BusPaths, theme: MapTheme) {
-  const renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: "low-power" });
-  renderer.setClearColor(0, 0);
-  const camera = new Camera(), scene = new Scene();
-  const transform = new Matrix4().makeScale(motionMeter, motionMeter, motionMeter)
-    .setPosition(motionOrigin.x, motionOrigin.y, 0);
-  const texture = new DataTexture(data.vertices, data.width, data.height, RGBAFormat, FloatType);
-  texture.needsUpdate = true;
-  const uniforms = { paths: {value: texture}, rowWidth: {value: data.width}, seconds: {value: 0}, zoom: {value: 0},
-    viewport: {value: [1, 1]}, ratio: {value: 1} };
-  // Three.js의 기본 GLSL3 변환이 gl_FragColor 출력을 선언한다.
-  const material = new ShaderMaterial({ vertexShader, fragmentShader, uniforms, transparent: true, depthTest: false });
-  const roadGeometry = new BufferGeometry();
-  roadGeometry.setAttribute("position", new BufferAttribute(data.roads, 3));
-  const roadInk = new LineBasicMaterial({ color: theme === "dark" ? "#78aaa6" : "#386c70", transparent: true, opacity: .10, depthTest: false });
-  const roads = new LineSegments(roadGeometry, roadInk);
-  roads.frustumCulled = false;
-  scene.add(roads);
-  const buses = new Points(new BufferGeometry(), material);
-  buses.frustumCulled = false;
-  buses.renderOrder = 1;
-  scene.add(buses);
-  let serviceDay: ServiceDay | undefined;
-  function setDay(day: ServiceDay) {
-    const path: number[] = [], schedule: number[] = [], limits: number[] = [], colors: number[] = [];
-    for (const route of data.routes) {
-      const runs = departures(route, day);
-      if (!runs) continue;
-      const color = new Color(route.color[theme]).convertLinearToSRGB();
-      for (let slot = 0; slot < runs.slots; slot++) {
-        path.push(route.first, route.last, slot);
-        schedule.push(runs.start, runs.end, runs.interval, 0);
-        limits.push(route.speed, route.from, route.to);
-        colors.push(color.r, color.g, color.b);
-      }
+function localBounds(map: MapLibreMap, click?: {x:number;y:number}) {
+  const view = map.getBounds();
+  const corners = click ? [[-10,-10],[10,-10],[-10,10],[10,10]].map(([x,y])=>
+    map.unproject([click.x+x,click.y+y] as PointLike)) : [view.getNorthWest(),view.getSouthEast()];
+  const source = corners.map(c=>MercatorCoordinate.fromLngLat(c));
+  const x = source.map(p=>(p.x-motionOrigin.x)/motionMeter);
+  const y = source.map(p=>(p.y-motionOrigin.y)/motionMeter);
+  return {west:Math.min(...x)-20,east:Math.max(...x)+20,north:Math.min(...y)-20,south:Math.max(...y)+20};
+}
+
+function pointGeometry(data:BusPaths, day:ServiceDay, theme:MapTheme) {
+  const slots:number[]=[], schedule:number[]=[], limits:number[]=[], colors:number[]=[];
+  for (const route of data.routes) {
+    const runs=departures(route,day);
+    if (!runs) continue;
+    const color=new Color(route.color[theme]).convertLinearToSRGB();
+    for (let slot=0;slot<runs.slots;slot++) {
+      slots.push(route.first,route.last,slot);
+      schedule.push(runs.start,runs.end,runs.interval,route.patternIndex);
+      limits.push(route.speed,route.from,route.to);
+      colors.push(color.r,color.g,color.b);
     }
-    const geometry = new BufferGeometry();
-    for (const [key, values, size] of [["position",path,3],["service",schedule,4],["limits",limits,3],["tint",colors,3]] as const)
-      geometry.setAttribute(key, new BufferAttribute(Float32Array.from(values), size));
-    buses.geometry.dispose();
-    buses.geometry = geometry;
-    serviceDay = day;
   }
-  return {
-    draw(seconds: number, day: ServiceDay) {
-      if (day !== serviceDay) setDay(day);
-      const { clientWidth: w, clientHeight: h } = map.getCanvas();
-      const ratio = Math.min(devicePixelRatio, 2);
-      if (canvas.width !== Math.floor(w * ratio) || canvas.height !== Math.floor(h * ratio)) {
-        renderer.setPixelRatio(ratio);
-        renderer.setSize(w, h, false);
-      }
-      uniforms.viewport.value = [w,h];
-      uniforms.ratio.value = ratio;
-      uniforms.seconds.value = seconds;
-      uniforms.zoom.value = map.getZoom();
-      roads.visible = map.getZoom() <= 13 && data.roads.length > 0;
-      camera.projectionMatrix.fromArray(map.transform.getProjectionDataForCustomLayer(false).mainMatrix).multiply(transform);
-      renderer.render(scene, camera);
+  const geometry=new BufferGeometry();
+  for (const [key,values,size] of [["position",slots,3],["service",schedule,4],["limits",limits,3],["tint",colors,3]] as const)
+    geometry.setAttribute(key,new BufferAttribute(Float32Array.from(values),size));
+  return geometry;
+}
+
+type Vehicle = {route:MotionRoute;pose:BusPose;color:string;trip:number};
+type FrameTime = {seconds:number;day:ServiceDay};
+export type BusPick = {route:MotionRoute;trip:number};
+export function createBusLayer(map:MapLibreMap, data:BusPaths, theme:MapTheme, time:()=>FrameTime, playing:()=>boolean) {
+  const scene=new Scene(), camera=new Camera();
+  const world=new Matrix4().makeScale(motionMeter,-motionMeter,motionMeter).setPosition(motionOrigin.x,motionOrigin.y,0);
+  const texture=new DataTexture(data.vertices,data.width,data.height,RGBAFormat,FloatType);
+  texture.needsUpdate=true;
+  const uniforms={paths:{value:texture},rowWidth:{value:data.width},seconds:{value:0},zoom:{value:0},ratio:{value:1},
+    activePattern:{value:-1},activeTrip:{value:-1}};
+  const pointsInk=new ShaderMaterial({vertexShader,fragmentShader,uniforms,transparent:true,depthWrite:false});
+  const dots=new Points(new BufferGeometry(),pointsInk);
+  dots.frustumCulled=false;
+  const roadsGeometry=new BufferGeometry();
+  roadsGeometry.setAttribute("position",new BufferAttribute(data.roads,3));
+  const roadsInk=new LineBasicMaterial({color:theme==="dark"?"#78aaa6":"#386c70",transparent:true,opacity:.10,depthWrite:false});
+  const roads=new LineSegments(roadsGeometry,roadsInk);
+  roads.scale.y=-1;
+  roads.frustumCulled=false;
+  const night=theme==="dark";
+  const sky=new HemisphereLight(night ? 0xe1edf6 : 0xffffff,0x8d959a,night ? 1.45 : 1.7);
+  sky.position.set(0,0,1);
+  const sun=new DirectionalLight(night ? 0xffe7c8 : 0xfff5d9,night ? 1.35 : 1.65);
+  sun.position.set(-4,-7,10);
+  scene.add(roads,dots,sky,sun);
+  const halo=new Mesh(new RingGeometry(.79,1,40),new MeshBasicMaterial({color:night ? "#ffde83" : "#613f08",depthWrite:false}));
+  halo.frustumCulled=false;
+  halo.visible=false;
+  scene.add(halo);
+  const fleet=createBusFleet(scene,night);
+  const frustum=new Frustum(), vehicleBounds=new Sphere();
+  const localCamera=new Camera(), translation=new Matrix4();
+  let renderer:WebGLRenderer|undefined, last:FrameTime|undefined, dotDay:ServiceDay|undefined;
+  const visible:Vehicle[]=[];
+  let scale=1, detailed=false;
+  let view: {bounds:MotionRoute["bounds"]; day:ServiceDay; schedules:ReturnType<typeof scheduledRoutesInBounds>; x:number; y:number} | undefined;
+  const invalidateView=()=>{view=undefined;};
+  const layer:CustomLayerInterface={
+    id:BUS_LAYER,type:"custom",renderingMode:"3d",
+    onAdd(_map,gl) {
+      renderer=new WebGLRenderer({canvas:map.getCanvas(),context:gl as WebGL2RenderingContext});
+      renderer.autoClear=false;
+      map.on("move",invalidateView);
+      map.on("resize",invalidateView);
     },
-    dispose() {
-      texture.dispose(); buses.geometry.dispose(); material.dispose();
-      roadGeometry.dispose(); roadInk.dispose(); renderer.dispose(); renderer.forceContextLoss();
+    render(gl,input) {
+      if (!renderer || document.hidden) return;
+      last=time();
+      const zoom=map.getZoom();
+      detailed=zoom>=DETAIL_ZOOM;
+      scale=Math.max(1,2**(16.5-zoom));
+      visible.length=0;
+      halo.visible=false;
+      dots.visible=!detailed;
+      roads.visible=zoom<=13 && data.roads.length>0;
+      camera.projectionMatrix.fromArray(input.defaultProjectionData.mainMatrix).multiply(world);
+      if (detailed) {
+        if (!view || view.day!==last.day) {
+          const bounds=localBounds(map), center=MercatorCoordinate.fromLngLat(map.getCenter());
+          view={bounds,day:last.day,schedules:scheduledRoutesInBounds(data,last.day,bounds),
+            x:(center.x-motionOrigin.x)/motionMeter, y:(center.y-motionOrigin.y)/motionMeter};
+        }
+        const {x,y,bounds,schedules}=view;
+        // 세부 모형과 표지판은 카메라 주변 좌표로 올려 Float32 정점의 밀리미터 단위 손실을 줄인다.
+        localCamera.projectionMatrix.copy(camera.projectionMatrix).multiply(translation.makeTranslation(x,-y,0));
+        frustum.setFromProjectionMatrix(camera.projectionMatrix);
+        visitScheduledBuses(data,last.seconds,bounds,schedules,(route,pose,trip)=>{
+          const {length,width,roof}=busDimensions[route.body];
+          vehicleBounds.center.set(pose.x,-pose.y,roof*scale/2);
+          vehicleBounds.radius=(length+width+roof)*scale/2;
+          if (!frustum.intersectsSphere(vehicleBounds)) return;
+          const active=route.patternIndex===uniforms.activePattern.value;
+          visible.push({route,pose,trip,color:uniforms.activePattern.value<0 || active ? route.color.light : "#87938f"});
+          if (active && trip===uniforms.activeTrip.value) {
+            halo.visible=true;
+            halo.position.set(pose.x-x,y-pose.y,.08);
+            halo.rotation.z=Math.atan2(-pose.dy,pose.dx);
+            halo.scale.set((length/2+1)*scale,(width/2+1)*scale,1);
+          }
+        });
+      } else if (dotDay!==last.day) {
+        dots.geometry.dispose();
+        dots.geometry=pointGeometry(data,last.day,theme);
+        dotDay=last.day;
+      }
+      fleet.update(visible,scale,view?.x,view?.y);
+      uniforms.seconds.value=last.seconds;
+      uniforms.zoom.value=zoom;
+      uniforms.ratio.value=gl.drawingBufferWidth / Math.max(1,map.getCanvas().clientWidth);
+      renderer.resetState();
+      try {
+        renderer.setViewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
+        renderer.render(scene,detailed ? localCamera : camera);
+      } finally { renderer.resetState(); }
+      if (playing()) map.triggerRepaint();
+    },
+    onRemove() {
+      map.off("move",invalidateView); map.off("resize",invalidateView);
+      halo.geometry.dispose(); halo.material.dispose();
+      fleet.dispose(); texture.dispose(); dots.geometry.dispose(); pointsInk.dispose();
+      roadsGeometry.dispose(); roadsInk.dispose(); renderer?.dispose();
+      renderer=undefined; last=undefined; visible.length=0;
     },
   };
+  function pick(point:{x:number;y:number}):BusPick|null {
+    if (!last) return null;
+    const {clientWidth:w,clientHeight:h}=map.getCanvas();
+    const vector=new Vector3();
+    const project=(x:number,y:number,z:number)=>{
+      vector.set(x,-y,z).applyMatrix4(camera.projectionMatrix);
+      return {x:(vector.x+1)*w/2,y:(1-vector.y)*h/2,depth:vector.z};
+    };
+    let best:BusPick|null=null, score=Infinity;
+    function consider(route:MotionRoute,pose:BusPose,trip:number) {
+      const length=Math.hypot(pose.dx,pose.dy) || 1;
+      const dimensions=busDimensions[route.body];
+      const half=detailed ? scale*dimensions.length*.5 : 0, z=detailed ? dimensions.roof*.5*scale : 1;
+      const dx=half*pose.dx/length, dy=half*pose.dy/length;
+      const a=project(pose.x-dx,pose.y-dy,z), b=project(pose.x+dx,pose.y+dy,z);
+      if (a.depth < -1 || a.depth > 1) return;
+      const vx=b.x-a.x, vy=b.y-a.y;
+      const t=Math.max(0,Math.min(1,((point.x-a.x)*vx+(point.y-a.y)*vy)/(vx*vx+vy*vy || 1)));
+      const distance=Math.hypot(a.x+t*vx-point.x,a.y+t*vy-point.y);
+      const roof=project(pose.x,pose.y,(dimensions.roof+.3)*scale);
+      const flank=project(pose.x-scale*dimensions.width*.5*pose.dy/length,pose.y+scale*dimensions.width*.5*pose.dx/length,z);
+      const radius=detailed ? Math.max(7,3+Math.hypot(roof.x-flank.x,roof.y-flank.y)) : 7;
+      if (distance<=radius && distance<score) {score=distance;best={route,trip};}
+    }
+    if (detailed) { for (const vehicle of visible) consider(vehicle.route,vehicle.pose,vehicle.trip); }
+    else visitActiveBuses(data,last.seconds,last.day,localBounds(map,point),consider);
+    return best;
+  }
+  return {layer,pick,select(vehicle:BusPick|null) {
+    uniforms.activePattern.value=vehicle?.route.patternIndex ?? -1;
+    uniforms.activeTrip.value=vehicle?.trip ?? -1;
+    map.triggerRepaint();
+  }};
 }
