@@ -9,10 +9,25 @@ import { BUILDING_LAYER_ID, SEOUL_TRANSIT_STYLES } from "../../app/map-style";
 import { CapitalRailLayers, REGIONAL_LABEL, REGIONAL_STOP } from "../../components/capital-rail-layers";
 import { regionalPaths } from "./capital-network";
 import { SUBWAY_STATION_LABEL_LAYER_ID } from "./subway-layer-ids";
+import { orderStationLabels } from "./station-labels";
 import { createInitialSubwayLayerVisibility } from "./subway-layer-visibility";
 import { createSubwayDeckLayers, createSubwayDeckView, createSubwayRoutePaths, createSubwayStationCircles, createSubwayVisualLevel } from "./subway-paths";
 
 const native: (LayerSpecification & { beforeId?: string })[] = [];
+it("늦게 붙은 승강장·차량 위에 역명을 표시하고 길찾기 강조선 순서를 보존한다", () => {
+  const primary=SUBWAY_STATION_LABEL_LAYER_ID;
+  const order=["building",REGIONAL_LABEL,primary,"station-map-solids","scheduled-road-buses","travel-route-context"];
+  const types:Record<string,string>={"building":"fill-extrusion","station-map-solids":"fill-extrusion","scheduled-road-buses":"custom"};
+  const moveLayer=vi.fn((id:string,before?:string)=>{
+    order.splice(order.indexOf(id),1);
+    order.splice(before ? order.indexOf(before) : order.length,0,id);
+  });
+  const map={getLayersOrder:()=>[...order],getLayer:(id:string)=>({type:types[id] ?? "symbol"}),moveLayer};
+  orderStationLabels(map);
+  expect(order.slice(-4)).toEqual(["scheduled-road-buses",REGIONAL_LABEL,primary,"travel-route-context"]);
+  orderStationLabels(map);
+  expect(moveLayer).toHaveBeenCalledTimes(2);
+});
 vi.mock("react-map-gl/maplibre", () => ({
   Source: ({ children }: { children: ReactNode }) => children,
   Layer: (props: typeof native[number]) => { native.push(props); return null; },

@@ -3,6 +3,7 @@ import type { ExpressionSpecification } from "maplibre-gl";
 import { BUILDING_LAYER_ID } from "../app/map-style";
 import type { MapTheme } from "../app/seoul-daylight";
 import { regionalPaths, regionalStops } from "../features/subway/capital-network";
+import { stationLabelPlacement } from "../features/subway/station-labels";
 
 export const REGIONAL_STOP = "capital-regional-stop";
 export const REGIONAL_LABEL = "capital-regional-label";
@@ -58,10 +59,10 @@ export function CapitalRailLayers({ theme, routes, stations, focusedLineId }: Ca
         }} />
       <Layer id={REGIONAL_LABEL} type="symbol" minzoom={12.5}
         layout={{ visibility: stationVisibility, "text-field": ["get", "name"], "text-size": 11,
-          "text-anchor": "left", "text-offset": [0.6, -0.65], "text-font": ["Noto Sans Regular"],
+          ...stationLabelPlacement, "text-font": ["Noto Sans Regular"],
           "symbol-sort-key": emphasis(0, 0, 1) }}
         paint={{ "text-color": dark ? "#dfede4" : "#21382b", "text-halo-color": dark ? "#101912" : "#fffff4",
-          "text-halo-width": 1.3, "text-opacity": emphasis(1, 1, 0.24) }} />
+          "text-halo-width": 1.8, "text-opacity": emphasis(1, 1, 0.24) }} />
     </Source>
   </>;
 }

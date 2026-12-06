@@ -8,6 +8,7 @@ import { INITIAL_VIEW_STATE } from "../app/map-config";
 import { SEOUL_SUBWAY_OSM_NETWORK } from "../features/subway/osm-subway-network";
 import { createSubwayVisualLevel, createSubwayDeckLayers, createSubwayDeckView, createSubwayDisplayStations, getSubwayMapPaths, createSubwayStationCircles } from "../features/subway/subway-paths";
 import { SUBWAY_STATION_LABEL_LAYER_ID } from "../features/subway/subway-layer-ids";
+import { orderStationLabels } from "../features/subway/station-labels";
 import { transformJayangTile } from "../features/subway/jayang-tile-protocol";
 import { SeoulSubwayLayers } from "./seoul-subway-layers";
 import { MapSky } from "./map-sky";
@@ -192,12 +193,12 @@ function DeckRouteOverlay({ layers }: DeckRouteOverlayProps) {
 
     let applied = false;
     const updateRouteLayers = () => {
-      if (applied || map.getLayer(SUBWAY_STATION_LABEL_LAYER_ID) === undefined) {
-        return;
+      if (!map.getLayer(SUBWAY_STATION_LABEL_LAYER_ID)) return;
+      if (!applied) {
+        applied = true;
+        overlay.setProps({ layers });
       }
-
-      applied = true;
-      overlay.setProps({ layers });
+      orderStationLabels(map);
     };
 
     updateRouteLayers();
