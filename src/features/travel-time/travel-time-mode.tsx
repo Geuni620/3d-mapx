@@ -131,10 +131,14 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
       const endpoint: TravelEndpoint = picked
         ? { kind: "station", complex: picked }
         : { kind: "point", coordinate: [event.lngLat.lng, event.lngLat.lat] };
-      setMode(null);
-      setOd(previous => previous.origin && !previous.destination
-        ? { origin: previous.origin, destination: endpoint }
-        : { origin: endpoint, destination: null });
+      // 선택 경로 위 차량의 클릭이 소비되면 출발·도착은 그대로 둔다.
+      queueMicrotask(() => {
+        if (event.defaultPrevented) return;
+        setMode(null);
+        setOd(previous => previous.origin && !previous.destination
+          ? { origin: previous.origin, destination: endpoint }
+          : { origin: endpoint, destination: null });
+      });
     };
     map.on("click", onClick);
     return () => {

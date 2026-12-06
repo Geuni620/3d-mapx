@@ -1,4 +1,5 @@
-import { lazy, Suspense, useMemo, useState, useEffect, type RefObject } from "react";
+import { lazy, Suspense, useCallback, useMemo, useRef, useState, useEffect, type RefObject } from "react";
+import type { Map as LibreMap } from "maplibre-gl";
 import MapView, { useMap, useControl, type MapRef } from "react-map-gl/maplibre";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import type { LayersList } from "@deck.gl/core";
@@ -36,6 +37,15 @@ const TravelRoute=lazy(()=>import("../features/travel-time/travel-time-mode"));
 const stations=createSubwayDisplayStations(SEOUL_SUBWAY_OSM_NETWORK.stations);
 const paths=getSubwayMapPaths();
 const circles=createSubwayStationCircles(stations);
+type RailBounds = {west:number; east:number; south:number; north:number};
+const pathBounds=paths.map(path=>{
+  const b={west:Infinity,east:-Infinity,south:Infinity,north:-Infinity};
+  for (const [x,y] of path.elevatedPath) {
+    b.west=Math.min(b.west,x); b.east=Math.max(b.east,x);
+    b.south=Math.min(b.south,y); b.north=Math.max(b.north,y);
+  }
+  return b;
+});
 const visibility={isRouteLayerVisible:true,isStationCircleLayerVisible:true,isTrainLayerVisible:true};
 const blank:LayersList=[];
 type FacilityModule=typeof import("../features/subway/station-facilities");
@@ -56,13 +66,41 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,vehic
   const trainLines=useMemo(()=>mapTrainLines(overview ? undefined : focusedLineId),[focusedLineId,overview]);
   const [zoom,setZoom]=useState(INITIAL_VIEW_STATE.zoom);
   const [phase,setPhase]=useState("");
+  const [railBounds,setRailBounds]=useState<RailBounds|null>(null);
+  const boundsRef=useRef<RailBounds|null>(null);
+  const filterTracks=Boolean((vehicles || travel) && !inspection.request && !closeup);
+  const syncRailBounds=useCallback((map:LibreMap)=>{
+    const previous=boundsRef.current;
+    if (!filterTracks || map.getZoom()<15) {
+      if (previous) { boundsRef.current=null; setRailBounds(null); }
+      return;
+    }
+    const b=map.getBounds(), west=b.getWest(),east=b.getEast(),south=b.getSouth(),north=b.getNorth();
+    if (previous && west>=previous.west+.005 && east<=previous.east-.005 &&
+        south>=previous.south+.005 && north<=previous.north-.005) return;
+    // 지하 선로의 기울인 투영과 빠른 드래그를 위해 화면 바깥에 여유 구간을 둔다.
+    const dx=Math.max(.015,(east-west)*.5),dy=Math.max(.015,(north-south)*.5);
+    const next={west:west-dx,east:east+dx,south:south-dy,north:north+dy};
+    boundsRef.current=next; setRailBounds(next);
+  },[filterTracks]);
+  useEffect(()=>{
+    const map=mapRef.current?.getMap();
+    if (map) syncRailBounds(map);
+  },[mapRef,syncRailBounds]);
   const level=createSubwayVisualLevel(zoom);
   const [nearby,setNearby]=useState<VisibleFacilities|null>(null);
   const [facilityModule,setFacilityModule]=useState<FacilityModule>();
   useEffect(()=>{
     if(nearby && !facilityModule) void import("../features/subway/station-facilities").then(setFacilityModule);
   },[nearby,facilityModule]);
-  const transit=useMemo(()=>closeup ? blank : createSubwayDeckLayers(paths,circles,visibility,level,focusedLineId),[level,closeup,focusedLineId]);
+  const transit=useMemo(()=>{
+    if (closeup) return blank;
+    if (!railBounds || !filterTracks) return createSubwayDeckLayers(paths,circles,visibility,level,focusedLineId);
+    const {west,east,south,north}=railBounds;
+    const visiblePaths=paths.filter((_,i)=>{const b=pathBounds[i];return b.east>=west && b.west<=east && b.north>=south && b.south<=north;});
+    const visibleCircles=circles.filter(c=>c.longitude>=west && c.longitude<=east && c.latitude>=south && c.latitude<=north);
+    return createSubwayDeckLayers(visiblePaths,visibleCircles,visibility,level,focusedLineId);
+  },[level,closeup,focusedLineId,railBounds,filterTracks]);
   const decks=useMemo(()=>[...(nearby && facilityModule ? facilityModule.platformLayers(nearby.features,theme,true,true) : blank),...transit],[nearby,facilityModule,transit,theme]);
   const selectedStation=selection?.kind==="station" ? selection.id : undefined;
   useEffect(()=>{
@@ -73,7 +111,8 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,vehic
   },[entry,mapRef,selection,travel,overview]);
   return <MapView ref={mapRef} initialViewState={{...INITIAL_VIEW_STATE,zoom:9,pitch:0}} mapStyle={initialStyle}
     transformRequest={transformJayangTile} centerClampedToGround={false} maxPitch={75} maxZoom={24} style={{width:"100%",height:"100%"}}
-    onLoad={e=>{if(!selection && !travel && !inspection.request) {
+    onMove={e=>syncRailBounds(e.target)} onResize={e=>syncRailBounds(e.target)}
+    onLoad={e=>{syncRailBounds(e.target);if(!selection && !travel && !inspection.request) {
       if (entry.camera) e.target.jumpTo(entry.camera);
       else e.target.fitBounds(capitalBounds,{duration:0,padding:38});
     }}}

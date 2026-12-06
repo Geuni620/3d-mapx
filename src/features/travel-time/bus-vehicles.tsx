@@ -1,58 +1,124 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { useMap } from "react-map-gl/maplibre";
+import type { JumpToOptions, MapMouseEvent } from "maplibre-gl";
 import type { MapTheme } from "../../app/seoul-daylight";
 import { useTrainClockStore } from "../night-pulse/train-clock";
 import { getLine2ServiceDay, getSubwayServiceMidnight } from "../subway/subway-service-day";
-import { startSubwayOverlayFrames } from "../subway/subway-overlay-frames";
 import { loadBusNetwork, loadBusShapes } from "./load-bus-network";
 import type { BusRide } from "./bus-network";
 import { prepareBusPaths, type BusPaths } from "./bus-motion";
-import { createBusRenderer } from "./bus-motion-layer";
+import { BUS_LAYER, createBusLayer } from "./bus-motion-layer";
+import { fitBusDirection, SelectedBusRoute, type BusSelection } from "./selected-bus-route";
 import type { TimeBand } from "./travel-bands";
 
 let fullNetwork: BusPaths | undefined;
 
 export default function BusVehicles({ theme, rides, band }: { theme: MapTheme; rides?: BusRide[]; band?: TimeBand }) {
-  const { current } = useMap();
-  const clock = useTrainClockStore();
-  const host = useRef<HTMLDivElement>(null);
-  const [status, setStatus] = useState("준비 중");
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    const map = current?.getMap(), container = host.current;
-    if (!map || !container) return;
-    let active = true;
-    let release: (() => void) | undefined;
+  const {current}=useMap();
+  const clock=useTrainClockStore();
+  const [status,setStatus]=useState("준비 중");
+  const [attempt,setAttempt]=useState(0);
+  const [selected,select]=useState<BusSelection|null>(null);
+  const activeVehicle=useRef<BusSelection|null>(null);
+  const previousCamera=useRef<JumpToOptions|null>(null);
+  const renderer=useRef<ReturnType<typeof createBusLayer>|undefined>(undefined);
+  const closeSelection=useCallback(()=>{
+    activeVehicle.current=null;
+    renderer.current?.select(null);
+    select(null);
+    if (previousCamera.current) current?.getMap().jumpTo(previousCamera.current);
+    previousCamera.current=null;
+  },[current]);
+  useEffect(()=>{
+    const map=current?.getMap();
+    if (!map) return;
+    let active=true;
+    let release: (()=>void) | undefined;
     setStatus("준비 중");
     async function attach() {
-      const network = await loadBusNetwork();
-      const shaped = await loadBusShapes();
-      if (!active) return;
+      const network=await loadBusNetwork(), shaped=await loadBusShapes();
+      if (!active || !map) return;
       if (!rides && !shaped) throw new Error("도로 형상 없음");
-      const data = rides ? prepareBusPaths(network, rides) : fullNetwork ??= prepareBusPaths(network);
-      const element = document.createElement("canvas");
-      element.className = "bus-motion-canvas";
-      const renderer = createBusRenderer(element, map!, data, theme);
-      container!.append(element);
-      const startSecond = (clock.initialTime - getSubwayServiceMidnight(clock.initialTime)) / 1000;
-      let lastTime = -1;
-      const stop = startSubwayOverlayFrames(map!, changed => {
-        const time = clock.now();
-        if (!changed && lastTime === time) return;
-        lastTime = time;
-        const serviceSecond = (time - getSubwayServiceMidnight(time)) / 1000;
-        const second = band ? band.hour * 3600 + startSecond % 3600 + (time - clock.initialTime) / 1000 : serviceSecond;
-        renderer.draw(second, band?.day ?? getLine2ServiceDay(time));
-      });
-      release = () => { stop(); renderer.dispose(); element.remove(); };
-      setStatus(rides?.some(ride => ride.shape === "stops") ? "정류장 연결 근사" : "");
+      const data=rides ? prepareBusPaths(network,rides) : fullNetwork ??= prepareBusPaths(network);
+      const startSecond=(clock.initialTime-getSubwayServiceMidnight(clock.initialTime))/1000;
+      const time=()=>{
+        const now=clock.now();
+        const seconds=band ? band.hour*3600+startSecond%3600+(now-clock.initialTime)/1000 :
+          (now-getSubwayServiceMidnight(now))/1000;
+        return {seconds,day:band?.day ?? getLine2ServiceDay(now)};
+      };
+      if (activeVehicle.current && !data.routes.some(route=>route.patternIndex===activeVehicle.current!.route.patternIndex)) {
+        activeVehicle.current=null; previousCamera.current=null; select(null);
+      }
+      const install=()=>{
+        if (!active || map.getLayer(BUS_LAYER) || !map.getLayer("background")) return;
+        const buses=createBusLayer(map,data,theme,time,()=>clock.getSnapshot().playing);
+        renderer.current=buses;
+        map.addLayer(buses.layer);
+        buses.select(activeVehicle.current);
+        setStatus(rides?.some(ride=>ride.shape==="stops") ? "정류장 연결 근사" : "");
+      };
+      const click=(event:MapMouseEvent)=>{
+        if (event.defaultPrevented || event.originalEvent.target!==map.getCanvas()) return;
+        const picked=renderer.current?.pick(event.point);
+        if (!picked) {
+          if (activeVehicle.current) {
+            event.preventDefault();
+            const layers=["selected-bus-line","selected-bus-stop-dots","selected-bus-stop-names","selected-bus-terminals"].filter(id=>map.getLayer(id));
+            if (!layers.length || !map.queryRenderedFeatures(event.point,{layers}).length) closeSelection();
+          }
+          return;
+        }
+        event.preventDefault();
+        const direction=network.direction(picked.route.patternIndex);
+        if (!direction || direction.path.length<2) return;
+        const next={...picked,direction};
+        previousCamera.current ??= {center:map.getCenter(),zoom:map.getZoom(),pitch:map.getPitch(),
+          bearing:map.getBearing(),elevation:map.getCenterElevation(),padding:map.getPadding()};
+        activeVehicle.current=next;
+        renderer.current?.select(next);
+        select(next);
+        fitBusDirection(map,direction);
+      };
+      const escape=(event:KeyboardEvent)=>{if(event.key==="Escape" && activeVehicle.current) closeSelection();};
+      const invalidate=()=>{if (!document.hidden) map.triggerRepaint();};
+      // 재생 중에는 custom layer가 다음 지도 프레임을 예약하고, 정지·탐색 시에는 시계가 깨운다.
+      const unsubscribe=clock.subscribe(invalidate);
+      map.on("click",click);
+      map.on("style.load",install);
+      document.addEventListener("keydown",escape);
+      document.addEventListener("visibilitychange",invalidate);
+      release=()=>{
+        unsubscribe();
+        map.off("click",click); map.off("style.load",install);
+        document.removeEventListener("keydown",escape);
+        document.removeEventListener("visibilitychange",invalidate);
+        if (renderer.current && map.getLayer(BUS_LAYER)) map.removeLayer(BUS_LAYER);
+        renderer.current=undefined;
+      };
+      install();
+      invalidate();
     }
-    void attach().catch(() => { if (active) setStatus("표시 실패"); });
-    return () => { active = false; release?.(); };
-  }, [current, clock, theme, rides, band, attempt]);
+    void attach().catch(()=>{if(active) { release?.(); release=undefined; setStatus("표시 실패"); }});
+    return ()=>{active=false;release?.();};
+  },[current,clock,theme,rides,band,attempt,closeSelection]);
+
   return <>
-    <div ref={host} role="img" aria-label="배차 기반 버스 위치"/>
-    <small className="bus-motion-key" title={rides ? undefined : "버스 노선망 일부는 정류장 연결 근사 · 차량은 도로 형상 위에 표시"}><i/>버스 · 앱 추정 · 배차 기반 운행{status && " · " + status}
-      {status === "표시 실패" && <button type="button" onClick={() => setAttempt(n => n+1)}>다시 시도</button>}</small>
+    {selected && <SelectedBusRoute selection={selected} theme={theme}/>}
+    <small className="bus-motion-key" title={rides ? undefined : "도로 형상이 확인된 노선의 배차 기반 운행"}>
+      <i/>버스 · 앱 추정 · 배차 기반 운행{status && " · "+status}
+      {status==="표시 실패" && <button type="button" onClick={()=>setAttempt(n=>n+1)}>다시 시도</button>}
+    </small>
+    {selected && <aside className="bus-selection" aria-label="선택한 버스" aria-live="polite"
+      style={{"--bus-ink":selected.route.color[theme]} as CSSProperties}>
+      <div><strong>{selected.route.routeName}</strong><small>{selected.route.region==="seoul" ? "서울" : "경기"} {selected.route.routeType}버스</small>
+        <button type="button" onClick={closeSelection} aria-label="버스 선택 해제">×</button></div>
+      <p>{selected.direction.stops[0]?.name} → {selected.route.destination ?? "행선지 확인 불가"}</p>
+      <button className="bus-selection-fit" type="button" onClick={()=>{const map=current?.getMap();if(map)fitBusDirection(map,selected.direction);}}>노선 전체 보기</button>
+      <details key={selected.route.patternIndex}><summary>정류장 {selected.direction.stops.length}곳
+        {selected.direction.approximate && " · 정류장 연결 근사"}</summary>
+        <ol>{selected.direction.stops.map((stop,i)=><li key={i}>{stop.name}</li>)}</ol>
+      </details>
+    </aside>}
   </>;
 }
