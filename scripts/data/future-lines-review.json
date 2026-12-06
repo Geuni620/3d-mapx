@@ -1,5 +1,5 @@
 {
-  "reviewed": "2026-12-04 KST",
+  "reviewed": "2026-12-05 KST",
   "plansSha256": "45df733d3ba61a3b632358fad6a9635d5b8d16e965544fc61c5a72f9077e4fcb",
   "lines": {
     "GTXA_LINK": {
@@ -35,6 +35,7 @@
       "sources": [
         {"org": "국가철도공단", "title": "국정감사 서면답변 · 월곶~판교 2029년 12월 개통 예정", "date": "2024-10", "url": "https://www.kr.or.kr/boardCnts/fileDown.do?fileSeq=4b9f8158489036d8a8e2862fdf714b0a", "tier": "1차"},
         {"org": "국가철도공단", "title": "사업실명제 2026-13 · 월곶~판교 복선전철", "date": "2026", "url": "https://www.kr.or.kr/boardCnts/fileDown.do?fileSeq=6c21384a74664c3728d29fd21973d786", "tier": "1차"},
+        {"org": "시흥시", "title": "월곶~판교 복선전철 건설사업 · 사업구간과 정차역", "date": "게시일 확인 불가", "url": "https://www.siheung.go.kr/portal/contents.do?mId=0517020300", "tier": "1차"},
         {"org": "국가철도공단", "title": "주요사업현황 · 일반철도 사업기간", "date": "게시일 확인 불가", "url": "https://www.kr.or.kr/sub/info.do?m=05010302", "tier": "1차"}
       ]
     },

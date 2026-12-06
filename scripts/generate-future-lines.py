@@ -55,6 +55,7 @@ THROUGH_SERVICE = {
 }
 
 # plans.json 정차역 목록에 없지만 근거가 있는 정차역. 기존 역 좌표를 쓰고 그 역과 환승으로 잇는다.
+WOLPAN_STATION_SOURCE = "https://www.siheung.go.kr/portal/contents.do?mId=0517020300"
 EXTRA_STOPS = {
     "L9EXT": [
         {"id": "L9EXT:941", "name": "고덕(941)", "at": "5:고덕",
@@ -63,6 +64,10 @@ EXTRA_STOPS = {
     ],
     "WOLPAN": [
         {"name": "월곶", "at": "SB:월곶", "basis": "노선명의 기점(월곶∼판교 복선전철)"},
+        {"name": "시흥시청", "at": "SH:시흥시청", "basis": "시흥시 사업구간의 시흥시청 정차", "url": WOLPAN_STATION_SOURCE},
+        {"name": "광명", "at": "1:광명", "basis": "시흥시 사업구간의 광명KTX 정차", "url": WOLPAN_STATION_SOURCE},
+        {"name": "안양", "at": "1:안양", "basis": "시흥시 사업구간의 안양 정차", "url": WOLPAN_STATION_SOURCE},
+        {"name": "인덕원", "at": "4:인덕원", "basis": "시흥시 사업구간의 인덕원 정차", "url": WOLPAN_STATION_SOURCE},
         {"name": "판교", "at": "SBD:판교", "basis": "노선명의 종점(월곶∼판교 복선전철)"},
     ],
     "INDONG": [

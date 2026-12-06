@@ -118,6 +118,35 @@ describe("실데이터 연도별 경로", () => {
   const paju: TravelEndpoint = { kind: "point", coordinate: [126.70, 37.75] };
   const nearSeoul: TravelEndpoint = { kind: "point", coordinate: [126.9727, 37.557] };
 
+  it("월곶판교선의 공식 정차 순서와 기존 네 역의 양방향 환승을 보존한다", () => {
+    const routing = FUTURE_LINES.lines.find(line => line.id === "WOLPAN")!.routing;
+    if (!routing.enabled) throw new Error("월곶판교선 계산망이 비활성 상태입니다.");
+    const stops = ["월곶", "장곡", "시흥시청", "매화", "학온", "광명", "만안", "안양", "안양운동장", "인덕원", "청계", "서판교", "판교"];
+    expect(routing.order).toEqual(stops.map(name => "WOLPAN:" + name));
+
+    for (const network of networks.filter(item => item.year >= 2030)) {
+      for (const base of ["SH:시흥시청", "1:광명", "1:안양", "4:인덕원"]) {
+        const future = "WOLPAN:" + base.split(":")[1];
+        expect(network.transfers.get(base)?.map(link => link.to)).toContain(future);
+        expect(network.transfers.get(future)?.map(link => link.to)).toContain(base);
+      }
+    }
+  });
+
+  it.each(networks.map(network => [network.year, network] as const))("%i년 성남→안양은 개통 시나리오에 맞는 경로를 고른다", (year, network) => {
+    const route = findTravelRoute(network, station("성남"), station("안양"))!;
+    if (year === 2026) {
+      expect(network.services.has("WOLPAN")).toBe(false);
+      expect(route.legs.some(leg => leg.kind === "ride" && leg.service === "WOLPAN")).toBe(false);
+      return;
+    }
+    expect(route.legs).toMatchObject([
+      { kind: "ride", service: "GG", fromPlatform: "GG:성남", toPlatform: "GG:판교" },
+      { kind: "transfer", at: "판교", fromPlatform: "GG:판교", toPlatform: "WOLPAN:판교" },
+      { kind: "ride", service: "WOLPAN", fromPlatform: "WOLPAN:판교", toPlatform: "WOLPAN:안양" },
+    ]);
+  });
+
   it.each(networks.map(network => [network.year, network] as const))("%i년 외곽 출발점에서 자전거·버스·환승주차와 단독 주행을 비교한다", (_year, network) => {
     expect(nearbyComplexes(network, paju.coordinate)).toHaveLength(0);
     const rows = compareAccessModes(network, paju, nearSeoul);
