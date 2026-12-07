@@ -3,7 +3,7 @@ import {
   BoxGeometry, Color, DynamicDrawUsage, Euler, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial,
   MeshStandardMaterial, Vector3, type Scene,
 } from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { createGltfLoader } from "../../app/gltf-loader";
 import { SUBWAY_LINE_COLORS, type SubwayLineNumber } from "./subway-constants";
 import { getActiveSubwayTrips, getSubwayServiceSecond, sampleSubwayTrip } from "./subway-timetable";
 import { sampleSubwayRouteChordPose } from "./subway-route-sampler";
@@ -42,7 +42,7 @@ export function createSubwayRollingStock(
 ): TrainLayerContent {
   const models = new Map<SubwayLineNumber, Record<CarPart, CarAsset>>();
   const nextLoadAt = new Map<SubwayLineNumber, number>();
-  const loader = new GLTFLoader();
+  const loader = createGltfLoader();
   const matrix = new Matrix4();
   const rotation = new Euler(0, 0, 0, "ZXY");
   const attachment = new Matrix4();

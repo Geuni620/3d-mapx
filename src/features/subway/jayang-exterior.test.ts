@@ -17,10 +17,14 @@ describe("자양역 외관 시범", () => {
     expect(bytes.readUInt32LE(4)).toBe(2);
     expect(bytes.readUInt32LE(8)).toBe(bytes.length);
     const gltf = JSON.parse(bytes.toString("utf8",20,20+bytes.readUInt32LE(12)));
+    expect(gltf.extensionsUsed).toContain("EXT_meshopt_compression");
+    expect(gltf.extensionsRequired).toContain("EXT_meshopt_compression");
+    expect(gltf.extensionsUsed).toContain("EXT_texture_webp");
     for (const name of ["signed-east-wall","plain-panel","exit-two-sign"]) {
       const mat = gltf.materials.find((m: { name: string }) => m.name === name);
-      const image = gltf.images[gltf.textures[mat.pbrMetallicRoughness.baseColorTexture.index].source];
-      expect(image.mimeType).toBe("image/jpeg");
+      const texture = gltf.textures[mat.pbrMetallicRoughness.baseColorTexture.index];
+      const image = gltf.images[texture.extensions?.EXT_texture_webp?.source ?? texture.source];
+      expect(image.mimeType).toBe("image/webp");
       expect(gltf.bufferViews[image.bufferView].byteLength).toBeGreaterThan(1000);
     }
     expect(jayangCamera(true,false).zoom).toBeGreaterThan(jayangCamera(false,false).zoom);

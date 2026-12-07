@@ -16,8 +16,8 @@ export function loadStationExterior(file = "jayang-exterior.glb") {
 }
 
 export async function loadSceneAsset(url:string) {
-  const {GLTFLoader}=await import("three/examples/jsm/loaders/GLTFLoader.js");
-  const { scene } = await new GLTFLoader().loadAsync(url);
+  const { createGltfLoader } = await import("../../app/gltf-loader");
+  const { scene } = await createGltfLoader().loadAsync(url);
   const materials = new Set<Material>(), textures = new Set<Texture>();
   scene.traverse(object => {
     if (!(object instanceof Mesh)) return;
