@@ -129,4 +129,4 @@ node scripts/generate-osm-subway-network.mjs --refresh
 python3 scripts/generate-subway-timetable.py timetable.csv osm-output-data --edition 2026-09-01
 ```
 
-결과에는 시간표 원본 해시와 호선별 매칭 결과가 들어 있다. 2호선 본선은 전용 시간표를 사용하고 이 파일에는 지선만 포함한다. 역 순서와 선로를 맞출 수 없는 운행은 제외한다.
+결과에는 시간표 원본 해시와 호선별 매칭 결과가 들어 있다. 2호선 본선은 전용 시간표를 사용하고 이 파일에는 지선만 포함한다. 역 순서와 선로를 맞출 수 없는 운행은 제외한다. 제외된 운행의 원인과 OSM 수정안은 [시간표 지도에서 제외되는 운행](timetable-coverage-gaps.md)에 정리했고, `scripts/diagnose-subway-timetable.py`로 다시 판정할 수 있다.
