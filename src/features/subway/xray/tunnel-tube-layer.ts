@@ -9,42 +9,23 @@ import { SUBWAY_LINE_COLORS, type SubwayLineNumber } from "../subway-constants";
 import { SUBWAY_TRAIN_LAYER_ID } from "../subway-layer-ids";
 import { getSubwayMapPaths } from "../subway-paths";
 import { createTunnelGeometry, indexTunnelBatches, PORTAL_FADE_METERS, tunnelToMercator, type TunnelBatch } from "./tunnel-tube-geometry";
+import tunnelTubeFragmentSource from "./tunnel-tube.frag.glsl?raw";
+import tunnelTubeVertexShader from "./tunnel-tube.vert.glsl?raw";
 
 let network: TunnelBatch[] | undefined;
 // 거의 수평인 지하 카메라에서 수 km 밖의 터널이 지평선에 밝은 선으로 겹치지 않게 한다.
 const FAR_METERS = 1250;
+const tunnelTubeFragmentShader = tunnelTubeFragmentSource
+  .replaceAll("__PORTAL_FADE_METERS__", PORTAL_FADE_METERS.toFixed(1))
+  .replaceAll("__FAR_METERS__", FAR_METERS.toFixed(1));
 
 function glass(line: SubwayLineNumber, theme: MapTheme, opacity: number, eye: Vector3) {
   const light = theme === "light";
   const tint = new Color(SUBWAY_LINE_COLORS[line]).lerp(new Color(light ? "#57a7ad" : "#89cddd"), 0.45).convertLinearToSRGB();
   const material = new ShaderMaterial({
     uniforms: { tint: { value: tint }, opacity: { value: opacity }, eye: { value: eye } },
-    vertexShader: `
-      attribute vec3 trackDistance;
-      varying vec3 distances;
-      varying vec3 n, sight;
-      uniform vec3 eye;
-      void main() {
-        n = normal;
-        sight = eye - position;
-        distances = trackDistance;
-        gl_Position = projectionMatrix * vec4(position, 1.);
-      }`,
-    fragmentShader: `
-      varying vec3 distances;
-      varying vec3 n, sight;
-      uniform vec3 tint;
-      uniform float opacity;
-      void main() {
-        float rim = pow(1. - min(1., abs(dot(normalize(n), normalize(sight)))), 2.);
-        float mouth = smoothstep(0., ${PORTAL_FADE_METERS.toFixed(1)}, min(distances.x, distances.y));
-        float nearView = 1. - smoothstep(600., ${FAR_METERS.toFixed(1)}, length(sight));
-        float seamDistance = abs(fract(distances.z / 12. + .5) - .5) * 12.;
-        float pixel = max(.025, fwidth(distances.z));
-        float seam = (1. - smoothstep(.08, .08 + pixel, seamDistance)) * min(1., .16 / pixel);
-        float a = opacity * (.12 + .73 * rim + .18 * seam) * mix(.12, 1., mouth) * nearView;
-        gl_FragColor = vec4(tint * a, a);
-      }`,
+    vertexShader: tunnelTubeVertexShader,
+    fragmentShader: tunnelTubeFragmentShader,
     // 투명 캔버스 아래의 지하 배경에도 유리가 보이도록 피복률을 누적한다.
     // RGB는 스크린 합성, 알파는 피복률의 합집합이므로 겹치는 면의 순서에 독립적이다.
     side: DoubleSide, transparent: true, depthTest: true, depthWrite: false,

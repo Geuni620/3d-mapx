@@ -9,48 +9,11 @@ import { createBusFleet } from "./bus-model";
 import { busDimensions } from "./bus-body-types";
 import { departures, motionMeter, motionOrigin, scheduledRoutesInBounds, visitActiveBuses, visitScheduledBuses, type BusPaths, type BusPose, type MotionRoute } from "./bus-motion";
 import type { ServiceDay } from "./travel-time-data";
+import fragmentShader from "./bus-dots.frag.glsl?raw";
+import vertexShader from "./bus-dots.vert.glsl?raw";
 
 export const BUS_LAYER = "scheduled-road-buses";
 const DETAIL_ZOOM = 15;
-const vertexShader = `
-uniform sampler2D paths;
-uniform int rowWidth;
-uniform float seconds, zoom, ratio;
-uniform float activePattern, activeTrip;
-attribute vec4 service;
-attribute vec3 limits;
-attribute vec3 tint;
-varying vec3 ink;
-varying float emphasis;
-vec3 vertexAt(int i) { return texelFetch(paths, ivec2(i % rowWidth, i / rowWidth), 0).xyz; }
-void main() {
-  float elapsed = seconds - service.x - limits.y / limits.x;
-  float trip = floor(elapsed / service.z) - position.z;
-  float distance = limits.y + (elapsed - trip * service.z) * limits.x;
-  emphasis = activePattern < 0. ? 0. : (service.w == activePattern ? (trip == activeTrip ? 2. : 1.) : -1.);
-  if (trip < 0. || service.x + trip * service.z > service.y || distance > limits.z) {
-    gl_Position = vec4(2., 2., 2., 1.); gl_PointSize = 1.; return;
-  }
-  int low = int(position.x), high = int(position.y);
-  while (high - low > 1) {
-    int mid = (low + high) / 2;
-    if (vertexAt(mid).z <= distance) low = mid; else high = mid;
-  }
-  vec3 a = vertexAt(low), b = vertexAt(high);
-  vec2 p = mix(a.xy, b.xy, clamp((distance - a.z) / max(.001, b.z - a.z), 0., 1.));
-  gl_Position = projectionMatrix * vec4(p.x, -p.y, 1., 1.);
-  gl_PointSize = ratio * clamp(2. + (zoom - 10.) * .7, 1.7, 5.);
-  if (emphasis > 1.5) gl_PointSize = ratio * 12.;
-  ink = tint;
-}`;
-const fragmentShader = `
-varying vec3 ink;
-varying float emphasis;
-void main() {
-  float r = length(gl_PointCoord - .5);
-  if (r > .49) discard;
-  gl_FragColor = vec4(emphasis > 1.5 && r > .29 ? vec3(1.) : ink, emphasis < 0. ? .25 : .95);
-}`;
 
 function localBounds(map: MapLibreMap, click?: {x:number;y:number}) {
   const view = map.getBounds();
