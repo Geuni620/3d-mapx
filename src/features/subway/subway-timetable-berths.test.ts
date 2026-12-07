@@ -170,7 +170,10 @@ describe("시간표 GLB 편성의 종방향 정차 위치", () => {
 
   it("서울역 시발 10량의 실제 GLB 앞끝·후미가 같은 선로를 통과하는 t32 편성과 일치한다", async () => {
     const table: { paths: SubwayCoordinate[][]; legs: [number, number, number][] } = JSON.parse(timetableRaw);
-    const original = trips.find(t => table.legs[getSubwayTripLegs(t)[0][0]][0] === 59)!;
+    const berths = JSON.parse(readFileSync("src/features/subway/data/platform-berths.json", "utf8"));
+    // 시간표를 다시 생성하면 경로 번호가 바뀌므로 서울역 시발 경로를 선행 경로 기록에서 찾는다.
+    const originPath = Number(Object.keys(berths.predecessors)[0]);
+    const original = trips.find(t => table.legs[getSubwayTripLegs(t)[0][0]][0] === originPath)!;
     const regular = trips.find(t => t[0] === 1 && getSubwayTripLegs(t).some(([leg, , dwell]) =>
       table.legs[leg][0] === 32 && table.legs[leg][2] === 38678.66 && dwell > 0))!;
     let arrival = regular[1];
@@ -183,9 +186,9 @@ describe("시간표 GLB 편성의 종방향 정차 위치", () => {
     expect(origin.platformBerth).toMatchObject({ source: "way/1300439434", start: -279.5, end: 6.44, fits: true });
     expect(through.platformBerth?.source).toBe(origin.platformBerth!.source);
     expect(origin.frontDistanceMeters).toBeLessThan(0);
-    const raw = createElevatedSubwayRoute(1, table.paths[59], false, trackRanges.timetable[59], 650)!;
+    const raw = createElevatedSubwayRoute(1, table.paths[originPath], false, trackRanges.timetable[originPath], 650)!;
     for (const d of [0, 5, 100, raw.totalDistanceMeters]) expect(origin.sampler.sample(d)).toEqual(raw.sample(d));
-    expect(calculateCoordinateDistanceMeters(origin.sampler.sample(-.001).coordinate, table.paths[59][0])).toBeLessThan(.002);
+    expect(calculateCoordinateDistanceMeters(origin.sampler.sample(-.001).coordinate, table.paths[originPath][0])).toBeLessThan(.002);
     expect(calculateCoordinateDistanceMeters(origin.sampler.sample(-180).coordinate, raw.sample(-180).coordinate)).toBeGreaterThan(10);
 
     const scene = new Scene(), drawn: RenderedTrains = new Set(), output = new Set<1>();
@@ -214,7 +217,7 @@ describe("시간표 GLB 편성의 종방향 정차 위치", () => {
       const parts = scene.children.filter((part): part is InstancedMesh => part instanceof InstancedMesh && /^(cab|trailer)-/.test(part.name));
       expect(parts.some(part => part.name.startsWith("cab-"))).toBe(true);
       expect(parts.some(part => part.name.startsWith("trailer-"))).toBe(true);
-      const [, , , , end] = JSON.parse(readFileSync("src/features/subway/data/platform-berths.json", "utf8")).paths.t59["0.00"];
+      const [, , , , end] = berths.paths[`t${originPath}`]["0.00"];
       const cap = MercatorCoordinate.fromLngLat([end[0], end[1]]);
       let maxFront = 0, maxOther = 0, forwardEnd = -Infinity;
       parts.forEach((part, j) => {

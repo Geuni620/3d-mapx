@@ -26,6 +26,7 @@ def load_generator():
 
 def diagnose(gen, source, osm_folder):
     routes = {line: gen.read_routes(osm_folder, line) for line in range(1, 9)}
+    connector_routes = {line: gen.read_connector_routes(osm_folder, line, routes[line]) for line in routes}
     coverage = {line: Counter() for line in routes}
     dropped = []
     matches = {}
@@ -47,11 +48,12 @@ def diagnose(gen, source, osm_folder):
         }
         key = line, stations
         if key not in matches:
-            matches[key] = gen.make_legs(routes[line], stations)
+            matches[key] = gen.make_legs(routes[line], stations, connector_routes[line])
         legs = matches[key]
         if not legs:
             coverage[line]["missing path"] += 1
-            failed = [pair for pair in zip(stations, stations[1:]) if gen.choose_route(routes[line], pair) is None]
+            candidates = routes[line] + connector_routes[line]
+            failed = [pair for pair in zip(stations, stations[1:]) if gen.choose_route(candidates, pair) is None]
             dropped.append({**trip, "reason": "missing path", "failedPairs": failed})
             continue
         previous_departure = stops[0][2]

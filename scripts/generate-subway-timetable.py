@@ -10,6 +10,8 @@ from pathlib import Path
 
 SOURCE = "https://www.data.go.kr/data/15098251/fileData.do"
 OUTPUT = Path(__file__).resolve().parents[1] / "src/features/subway/data/subway-timetable.json"
+# 연결 선로의 끝점이 운행 경로 위에 있다고 볼 거리. OSM에서는 같은 노드를 공유해 보통 0m다.
+CONNECTOR_SNAP_METERS = 20
 
 
 def seconds(clock):
@@ -33,6 +35,89 @@ def read_trips(source):
             if 1 <= line <= 8 and row["방향"] in ("UP", "DOWN"):
                 trips[line, row["주중주말"], row["방향"], row["열차코드"]].append(row)
     return trips
+
+
+def read_connector_routes(folder, line, routes):
+    """여객 relation에 없는 연결 선로를 지나는 경로를 만든다. 일반 매칭이 실패한 운행에만 쓴다."""
+    connectors = json.loads((folder / f"osm-subway-line-{line}.json").read_text()).get("connectorWays", [])
+    joined = []
+    for connector in connectors:
+        way = [tuple(point) for point in connector["path"]]
+        for way_path in [way] if connector["oneway"] else [way, way[::-1]]:
+            for before, _ in routes:
+                entry = project(way_path[0], before["path"])
+                if entry[0] > CONNECTOR_SNAP_METERS:
+                    continue
+                for after, _ in routes:
+                    exit_ = project(way_path[-1], after["path"])
+                    if after is before or exit_[0] > CONNECTOR_SNAP_METERS:
+                        continue
+                    route = join_through_connector(before, after, connector, way_path, entry, exit_)
+                    if route:
+                        joined.append((route, tuple(station_name(stop["name"]) for stop in route["stops"])))
+    return joined
+
+
+def join_through_connector(before, after, connector, way_path, entry, exit_):
+    head = cut_path(before["path"], 0, entry[1])
+    tail = cut_path(after["path"], exit_[1], math.inf)
+    path = head + way_path[1:-1] + tail
+    joined_tail = path_length(path) - path_length(tail)
+    stops = [stop for stop in before["stops"] if stop["distanceMeters"] <= entry[1]]
+    stops += [{**stop, "distanceMeters": round(stop["distanceMeters"] - exit_[1] + joined_tail, 2)}
+              for stop in after["stops"] if stop["distanceMeters"] >= exit_[1]]
+    if len(stops) < 2:
+        return None
+    return {
+        "osmRelationId": f"{before['osmRelationId']}+way{connector['osmWayId']}+{after['osmRelationId']}",
+        "connectorWayId": connector["osmWayId"],
+        "name": f"{before.get('name')} → {connector['name']} → {after.get('name')}",
+        "path": [list(point) for point in path],
+        "stops": stops,
+    }
+
+
+def haversine(a, b):
+    dlon, dlat = (math.radians(y - x) for x, y in zip(a, b))
+    lat1, lat2 = math.radians(a[1]), math.radians(b[1])
+    h = math.sin(dlat / 2) ** 2 + math.cos(lat1) * math.cos(lat2) * math.sin(dlon / 2) ** 2
+    return 2 * 6_371_008.8 * math.asin(math.sqrt(h))
+
+
+def path_length(path):
+    return sum(haversine(a, b) for a, b in zip(path, path[1:]))
+
+
+def project(point, path):
+    """경로 위 가장 가까운 지점까지의 거리와 경로 시작점부터의 누적 거리를 돌려준다."""
+    best, traveled = (math.inf, 0.0), 0.0
+    for start, end in zip(path, path[1:]):
+        dx, dy = (end[0] - start[0]) * 88_000, (end[1] - start[1]) * 111_000
+        px, py = (point[0] - start[0]) * 88_000, (point[1] - start[1]) * 111_000
+        ratio = max(0.0, min(1.0, (px * dx + py * dy) / (dx * dx + dy * dy))) if dx or dy else 0.0
+        nearest = (start[0] + (end[0] - start[0]) * ratio, start[1] + (end[1] - start[1]) * ratio)
+        length = haversine(start, end)
+        best = min(best, (haversine(point, nearest), traveled + length * ratio))
+        traveled += length
+    return best
+
+
+def cut_path(path, begin, finish):
+    """누적 거리 begin~finish 구간의 좌표열을 잘라낸다. 끝점은 선분 위 보간점이다."""
+    result, traveled = [], 0.0
+    for start, end in zip(path, path[1:]):
+        length = haversine(start, end)
+        if length and traveled + length >= begin and traveled <= finish:
+            for distance in (max(begin, traveled), min(finish, traveled + length)):
+                ratio = (distance - traveled) / length
+                # OSM 노드와 겹치는 끝점은 원래 좌표를 써야 선로 구조 태그와 다시 맞출 수 있다.
+                point = start if ratio <= 0 else end if ratio >= 1 else (
+                    start[0] + (end[0] - start[0]) * ratio, start[1] + (end[1] - start[1]) * ratio)
+                point = tuple(round(value, 7) for value in point)
+                if not result or point != result[-1]:
+                    result.append(point)
+        traveled += length
+    return result
 
 
 def read_routes(folder, line):
@@ -90,27 +175,73 @@ def choose_route(routes, stations, previous_endpoint=None):
             and distance_meters(previous_endpoint, pair[0]["stops"][pair[1][0]]["coordinate"]) > 100,
             pair[1][-1] - pair[1][0],
             len(pair[0]["stops"]) - len(pair[1]),
-            pair[0]["osmRelationId"],
+            relation_order(pair[0]),
         ),
         default=None,
     )
 
 
-def make_legs(routes, stations):
+def relation_order(route):
+    # 연결 선로 경로의 문자열 ID는 OSM relation 숫자 ID 뒤에 정렬한다.
+    return isinstance(route["osmRelationId"], str), route["osmRelationId"]
+
+
+def make_legs(routes, stations, connector_routes=()):
+    legs = match_legs(routes, stations)
+    if legs and continuous(legs) or not connector_routes:
+        return legs
+    alternative = match_legs(routes + list(connector_routes), stations)
+    return alternative if alternative and (continuous(alternative) or not legs) else legs
+
+
+def match_legs(routes, stations):
     matched = choose_route(routes, stations)
     if matched:
         route, indexes = matched
         return [(route, start, end) for start, end in zip(indexes, indexes[1:])]
-    legs = []
-    previous_endpoint = None
+    return continuous_legs(routes, stations)
+
+
+def continuous(legs):
+    return all(distance_meters(a[0]["stops"][a[2]]["coordinate"], b[0]["stops"][b[1]]["coordinate"]) <= 100
+               for a, b in zip(legs, legs[1:]))
+
+
+def continuous_legs(routes, stations):
+    """역 쌍마다 relation을 고르되, 끊김과 relation 전환이 가장 적은 조합을 찾는다.
+
+    한 relation이 정차 노드를 빠뜨리면 정차 순서 전체가 맞지 않는다. 역 쌍마다 따로 고르면
+    같은 이름의 다른 승강장(예: 영등포 셔틀 승강장)으로 빠져 경로가 끊기므로 앞뒤 구간을 함께 본다.
+    """
+    columns = []
     for pair in zip(stations, stations[1:]):
-        matched = choose_route(routes, pair, previous_endpoint)
-        if not matched:
+        candidates = [(route, indexes[0], indexes[1]) for route, indexes in find_route(routes, pair)]
+        if not candidates:
             return None
-        route, (start, end) = matched
-        legs.append((route, start, end))
-        previous_endpoint = route["stops"][end]["coordinate"]
-    return legs
+        columns.append(candidates)
+    for column in columns:
+        column.sort(key=lambda candidate: relation_order(candidate[0]))
+    # 비용: (끊긴 연결 수, relation 전환 수, 전환 지점의 어긋난 거리, 건너뛴 정차 수, 경로의 남는 정차 수).
+    # 동률은 relation 순서로 정한다.
+    history = [[((0, 0, 0, end - start, len(route["stops"]) - 2), None) for route, start, end in columns[0]]]
+    for previous_column, column in zip(columns, columns[1:]):
+        current = []
+        for route, start, end in column:
+            options = []
+            for index, (cost, _) in enumerate(history[-1]):
+                before, _, before_end = previous_column[index]
+                offset = distance_meters(before["stops"][before_end]["coordinate"], route["stops"][start]["coordinate"])
+                switch = before["osmRelationId"] != route["osmRelationId"]
+                options.append(((cost[0] + (offset > 100), cost[1] + switch, cost[2] + round(offset),
+                                 cost[3] + end - start, cost[4] + len(route["stops"]) - 2), index))
+            current.append(min(options))
+        history.append(current)
+    index = min(range(len(history[-1])), key=lambda i: (history[-1][i][0], i))
+    legs = []
+    for column, states in zip(reversed(columns), reversed(history)):
+        legs.append(column[index])
+        index = states[index][1]
+    return legs[::-1]
 
 
 def distance_meters(a, b):
@@ -127,6 +258,8 @@ def car_count(line, stations):
 
 def generate(source, osm_folder, edition):
     routes = {line: read_routes(osm_folder, line) for line in range(1, 9)}
+    connector_routes = {line: read_connector_routes(osm_folder, line, routes[line]) for line in routes}
+    connector_ways = set()
     route_matches = {}
     paths, legs, patterns = {}, {}, {}
     journeys = {}
@@ -144,7 +277,7 @@ def generate(source, osm_folder, edition):
         stations = tuple(name for name, _, _ in stops)
         key = line, stations
         if key not in route_matches:
-            route_matches[key] = make_legs(routes[line], stations)
+            route_matches[key] = make_legs(routes[line], stations, connector_routes[line])
         matched = route_matches[key]
         if not matched:
             coverage[line]["missing path"] += 1
@@ -180,12 +313,14 @@ def generate(source, osm_folder, edition):
             journey_id = journeys.setdefault((origin, destination), len(journeys))
             days[day].append([line, start_time, previous_departure, pattern_id, car_count(line, stations), journey_id])
             coverage[line]["included"] += 1
+            connector_ways.update(route["connectorWayId"] for route, _, _ in matched if "connectorWayId" in route)
 
     result = {
         "edition": edition,
         "source": SOURCE,
         "sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
         "coverage": coverage,
+        "connectorWays": sorted(connector_ways),
         "paths": [entry[1] for entry in paths.values()],
         "legs": list(legs),
         "patterns": list(patterns),
