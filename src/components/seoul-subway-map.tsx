@@ -25,6 +25,7 @@ import { nightBuildingColor } from "../features/night-pulse/night-building-color
 import type { InspectionRequest } from "../features/subway/xray/xray-state";
 
 const CinematicLayer = lazy(() => import("../features/cinematic/cinematic-layer"));
+const PerfOverlay = lazy(() => import("../features/debug/perf-overlay"));
 
 const Volumes=lazy(()=>import("../features/subway/station-map-volumes"));
 const Focus=lazy(()=>import("../features/atlas/station-map-focus"));
@@ -57,6 +58,8 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,vehic
 }) {
   // 스타일을 통째로 바꾸면 React로 붙인 소스·레이어가 지워지므로 첫 스타일만 쓰고 색은 MapThemeColors가 바꾼다.
   const [initialStyle]=useState(()=>SEOUL_TRANSIT_STYLES[theme]);
+  // 프로덕션 배포본에서도 실측할 수 있도록 DEV 제한 없이 ?debug=1일 때만 오버레이를 동적 로드한다.
+  const [debugPerf]=useState(()=>typeof location!=="undefined" && new URLSearchParams(location.search).get("debug")==="1");
   const cinematic = Boolean(lighting);
   const sources = useMemo<ModelSources | undefined>(() => cinematic ? new Map() : undefined, [cinematic]);
   const {selection,reference,closeup}=entry;
@@ -159,6 +162,7 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,vehic
     {travel && <Suspense fallback={null}><TravelRoute theme={theme} settingsOpen={menuOpen} onClose={closeTravel}/></Suspense>}
     {!selection && !travel && !inspection.request && zoom>=14.3 && <small className="station-map-key">역사 입체 · 지하층은 지표에 펼친 단면</small>}
     {lighting && sources && zoom >= 15.9 && <Suspense fallback={null}><CinematicLayer time={lighting} sources={sources}/></Suspense>}
+    {debugPerf && <Suspense fallback={null}><PerfOverlay /></Suspense>}
     </CinematicSources.Provider>
   </MapView>;
 }
