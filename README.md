@@ -10,6 +10,10 @@ This started as a small side project to explore the buses and trains of the Seou
 | --- | --- |
 | ![Trains and tunnels on Lines 2, 4 and 5, with Line 2 at a recorded depth of 15.1 metres](docs/transit-motion/overview-night.webp) | ![The map estimates 30 minutes from Sanggye to Samseong via Line 4 and GTX-C in the 2040 scenario](docs/transit-motion/timeline-2040.webp) |
 
+### Signature Scene: Underground Interchange X-Ray
+
+Open **탐색 → 지하 전체 보기** and select **동대문역사문화공원** (Dongdaemun History & Culture Park) to watch the surface street map fade into a subterranean cross-section. **Lines 2 (B2, 15.1 m rail depth), 4 (B3, 22.36 m), and 5 (B5, 30.39 m)** stack at their recorded rail elevations inside translucent 3D tunnel tubes, while timetable-driven and live-corrected 3D trains run through all three levels simultaneously in the same WebGL2 depth buffer.
+
 ## Demo
 
 See the map in motion, from buses and trains above ground to the tunnels below a transfer station.
@@ -32,6 +36,73 @@ The map controls are in Korean. These labels will help you find each view.
 | Follow a bus | Open **탐색** (Explore), turn on **버스·열차 운행**, zoom in and select a bus. Its route and stops appear for the selected direction. |
 | Look inside an interchange | Open **탐색 → 지하 전체 보기** and choose **동대문역사문화공원** (Dongdaemun History & Culture Park) to see the tunnels for Lines 2, 4 and 5. Close the view to return to the surface. |
 | Compare a commute | Open **소요시간**, select your origin and destination, then switch between 2026, 2030, 2035 and 2040. **계산 근거** explains the estimate for your route. |
+
+## How a Frame Is Made
+
+3d-mapx renders vector basemaps, 3D transit corridors, translucent tunnels, moving vehicles, and optional cinematic lighting in a **single shared WebGL2 context and depth buffer**, backed by a separate low-resolution sky canvas when the horizon is visible.
+
+### 1. Single-Context Layer Composition
+
+```text
+[Background Canvas]  Three.js WebGPU + TSL procedural sky & clouds (horizon band only)
+                     src/components/map-sky.tsx · src/app/cloud-sky.ts
+         │
+         ▼  Shared WebGL2 Context & Depth Buffer (MapLibre GL Canvas)
+┌──────────────────────────────────────────────────────────────────────────────┐
+│ 1. MapLibre GL Base   Terrain-free surface tiles, roads, 3D building         │
+│    & X-Ray Surface    extrusions; faded over 1.5 s in X-ray mode             │
+│                       src/components/seoul-subway-map.tsx                    │
+│                       src/features/subway/xray/xray-surface.ts                 │
+├──────────────────────────────────────────────────────────────────────────────┤
+│ 2. Interleaved        MapboxOverlay({ interleaved: true }) renders 1–8 rail  │
+│    deck.gl Layers     paths, station circles & platforms with depthTest on,  │
+│                       depthWrite off, and underground far-plane clamping     │
+│                       src/features/subway/subway-paths.ts                    │
+├──────────────────────────────────────────────────────────────────────────────┤
+│ 3. Three.js Custom    Shared WebGLRenderer (autoClear: false, resetState):   │
+│    3D Layers          • X-ray tunnel tubes (before trains, depthWrite: off)  │
+│                         src/features/subway/xray/tunnel-tube-layer.ts        │
+│                       • 3D subway trains (prerender lowers tunnel floor)     │
+│                         src/features/subway/subway-train-custom-layer.ts     │
+│                       • Scheduled buses (GPU points < z15, 3D fleet ≥ z15)   │
+│                         src/features/travel-time/bus-motion-layer.ts         │
+│                       • Optional cinematic pass (PBR, PCF shadows, haze, AO) │
+│                         src/features/cinematic/cinematic-layer.tsx           │
+├──────────────────────────────────────────────────────────────────────────────┤
+│ 4. MapLibre Labels    Station & line symbols re-ordered above all custom and │
+│                       fill-extrusion layers for pitched-camera readability   │
+│                       src/features/subway/station-labels.ts                  │
+└──────────────────────────────────────────────────────────────────────────────┘
+```
+
+During underground rendering, [`createSubwayTrainCustomLayer`](src/features/subway/subway-train-custom-layer.ts) temporarily lowers MapLibre's `minElevationForCurrentTile` to `MIN_SUBWAY_RAIL_ALTITUDE - 2` in `prerender` (restoring it on `render`) so MapLibre's automatic near/far plane calculation includes deep tunnels without clipping. [`attachTunnelTubeLayer`](src/features/subway/xray/tunnel-tube-layer.ts) places translucent tunnels directly before the train layer with `depthWrite: false` so trains remain crisp inside the tubes.
+
+### 2. Map-Scale Precision (Mercator RTC)
+
+Web Mercator world coordinates sit in `[0, 1]`, where 32-bit floats on the GPU lose centimeter precision at street-level zoom (`z16+`). Every custom 3D layer applies **Relative-to-Center (RTC)** subtraction in Float64 before uploading to the GPU:
+
+- **Subway trains** ([`subway-train-custom-layer.ts`](src/features/subway/subway-train-custom-layer.ts)): anchors a Mercator `origin` in `localToMercator` and stores each car at `(coord.x - origin.x, origin.y - coord.y, coord.z - origin.z)`.
+- **Tunnel tubes** ([`tunnel-tube-geometry.ts`](src/features/subway/xray/tunnel-tube-geometry.ts)): builds 16-sided tube vertices in meters relative to `SEOUL_CENTER` and folds `tunnelToMercator` into the projection matrix on the CPU.
+- **Bus fleet** ([`bus-motion.ts`](src/features/travel-time/bus-motion.ts), [`bus-motion-layer.ts`](src/features/travel-time/bus-motion-layer.ts)): stores road polylines in meters around `[127, 37.5]`, then applies a second per-viewport camera-center RTC shift at `zoom >= 15` (`localCamera`) to keep detailed bus bodies and destination boards jitter-free.
+- **Cinematic lighting** ([`cinematic-layer.tsx`](src/features/cinematic/cinematic-layer.tsx)): re-bases registered Three.js scenes into MapLibre's meter-scale local frame (`getMatrixForModel(center, 0)`) and remaps MapLibre's narrowed `DEPTH_RANGE` into the projection matrix so Three.js shadow maps and AO depth buffers run in standard `[0, 1]` depth.
+
+### 3. Custom GLSL Shaders & Post-Processing
+
+| Effect | Technique | Source |
+| --- | --- | --- |
+| **X-ray translucent tunnels** | Fresnel rim (`pow(1 - abs(dot(N, V)), 2)`), screen-space derivative `fwidth` anti-aliased 12 m ring seams, 8 m portal fade, 600–1250 m distance fade, and order-independent `CustomBlending` (RGB screen + alpha union coverage) without per-frame triangle sorting. | [`tunnel-tube-layer.ts`](src/features/subway/xray/tunnel-tube-layer.ts) |
+| **Contact shadows (SSAO)** | Half-resolution `DepthTexture` pass of solid models (`MeshDepthMaterial`), view-space normal reconstruction via `cross(dFdx(p), dFdy(p))`, 12 golden-angle spiral taps (`1.65 m` radius), composited with `gl_FragDepth = z` onto the shared depth buffer. | [`contact-shadows.ts`](src/features/cinematic/contact-shadows.ts) |
+| **Height-based ground haze** | Single `InstancedMesh` drawing 9 exponential depth slices (`85 m × 1.5^k`), attenuating mist by world altitude (`exp(-y / 85)`) and Beer–Lambert optical depth against the shared MapLibre + Three.js depth buffer. | [`ground-haze.ts`](src/features/cinematic/ground-haze.ts) |
+| **Selective bloom & cinema post** | Used in the Dangsan Railway Bridge window view: `HalfFloatType` MSAA beauty + depth target, `0.38×` glow-only mask pass (`userData.glow`) into `UnrealBloomPass`, combined with edge-directed AA, 8-tap depth AO, vignette, and ACES tone mapping. | [`cinema-post.ts`](src/features/dangsan/cinema-post.ts) |
+| **GPU bus point interpolation** | Packs all bus road vertices `(x, y, cumulativeMeters)` into a `FloatType` `DataTexture`; at `zoom < 15`, a single `Points` vertex shader runs a `texelFetch` binary search per scheduled departure slot with zero per-frame CPU vertex uploads. | [`bus-motion-layer.ts`](src/features/travel-time/bus-motion-layer.ts) |
+| **Procedural sky & clouds** | Separate `WebGPURenderer` + Three.js TSL `SkyMesh` with `mx_fractal_noise_float` drifting clouds, synced via `camera.setViewOffset` to only the visible horizon band (`scale ≤ 0.75`) and paused when the horizon is off-screen. | [`cloud-sky.ts`](src/app/cloud-sky.ts) |
+
+### 4. Performance, Assets & Data Rigor
+
+- **Zoom-band lazy loading**: [`seoul-subway-map.tsx`](src/components/seoul-subway-map.tsx) quantizes React zoom updates to discrete visual thresholds (`10.75, 12.4, 13, 14.3, 14.5, 15.9, 16.65, 17`) and code-splits heavy subsystems (`Volumes`, `BusVehicles`, `MapTrains`, `TravelRoute`, `CinematicLayer`, `XrayOverview`, `TunnelTubes`, `cloud-sky`) via `React.lazy`. 3D rolling stock and tunnels activate only at `zoom >= 15.9` (`DETAIL_START`), 3D buses at `zoom >= 15`, and station volumes at `zoom >= 14.3`.
+- **Frustum, bounds & distance culling**: tunnel geometry is indexed into 480 m batches, lazily meshed on first view, and culled each frame by `Frustum.intersectsBox` and `1250 m` eye distance; trains use padded viewport bounds with 24 fps active / 1 fps idle repaint scheduling; buses cache per-viewport route schedules and cull each vehicle with `Frustum.intersectsSphere`.
+- **GPU instancing & pooling**: Lines 1–8 GLB rolling stock (cabs, trailers, bogies, door indicator lamps) render via dynamic `InstancedMesh` batches ([`subway-rolling-stock.ts`](src/features/subway/subway-rolling-stock.ts)), Line 2 cars reuse a cloned `Group` pool, detailed 3D buses batch per body type via `InstancedMesh` ([`bus-model.ts`](src/features/travel-time/bus-model.ts)), and ground haze draws 9 slices in one instanced call.
+- **Data rigor & provenance**: official rail depths, published timetables, and dated 2026 field photos are strictly separated from visual approximations (such as the 3.4 m tunnel tube cross-section or bus speed estimates) and tracked per dataset with original licenses in [`docs/data-sources.md`](docs/data-sources.md) and [`docs/station-coverage-2026.md`](docs/station-coverage-2026.md).
 
 ## About Data
 
