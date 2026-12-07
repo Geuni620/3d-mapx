@@ -1,5 +1,6 @@
 import type { CustomLayerInterface, Map as MapLibreMap } from "maplibre-gl";
-import { Camera, DoubleSide, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Scene, WebGLRenderer } from "three";
+import { Camera, DoubleSide, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, Scene, type WebGLRenderer } from "three";
+import { acquireMapRenderer, renderWithMapRenderer } from "../../app/shared-map-renderer";
 import type { ModelSources } from "../cinematic/model-sources";
 import { visibleViaductSpans, type ViaductSpan } from "./line-2-viaduct";
 import { createViaductGeometry, viaductOrigin } from "./line-2-viaduct-mesh";
@@ -12,6 +13,7 @@ export function attachLine2Viaduct(map: MapLibreMap, sources?: ModelSources) {
   const meshes = new Map<ViaductSpan, Mesh>();
   const scene = new Scene(), camera = new Camera(), matrix = new Matrix4();
   let renderer: WebGLRenderer | undefined;
+  let releaseRenderer: (() => void) | undefined;
   let material: MeshBasicMaterial | MeshStandardMaterial | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const layer: CustomLayerInterface = {
@@ -23,27 +25,25 @@ export function attachLine2Viaduct(map: MapLibreMap, sources?: ModelSources) {
         material = new MeshStandardMaterial({ vertexColors: true, side: DoubleSide, roughness: 0.94 });
         return;
       }
-      renderer = new WebGLRenderer({ canvas: loadedMap.getCanvas(), context: gl as WebGL2RenderingContext });
-      renderer.autoClear = false;
+      const shared = acquireMapRenderer(loadedMap, gl);
+      renderer = shared.renderer;
+      releaseRenderer = shared.release;
       material = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide });
     },
     render(gl, args) {
       if (!renderer || !meshes.size || map.getZoom() < STATION_DETAIL_ZOOM) return;
       camera.projectionMatrix.fromArray(args.defaultProjectionData.mainMatrix).multiply(matrix);
-      renderer.resetState();
-      try {
-        renderer.setViewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-        renderer.render(scene, camera);
-      } finally {
-        renderer.resetState();
-      }
+      const activeRenderer = renderer;
+      renderWithMapRenderer(activeRenderer, gl, () => {
+        activeRenderer.render(scene, camera);
+      });
     },
     onRemove() {
       sources?.delete(scene);
       for (const mesh of meshes.values()) mesh.geometry.dispose();
       meshes.clear(); scene.clear();
-      material?.dispose(); renderer?.dispose();
-      material = undefined; renderer = undefined;
+      material?.dispose(); releaseRenderer?.();
+      material = undefined; renderer = undefined; releaseRenderer = undefined;
     },
   };
   function update() {

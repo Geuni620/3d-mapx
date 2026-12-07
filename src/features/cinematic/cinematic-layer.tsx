@@ -3,8 +3,9 @@ import { useMap } from "react-map-gl/maplibre";
 import { MercatorCoordinate, type CustomLayerInterface } from "maplibre-gl";
 import {
   ACESFilmicToneMapping, Camera, FogExp2, Group, HemisphereLight, Matrix4, Mesh, Object3D,
-  PCFShadowMap, PlaneGeometry, Scene, ShadowMaterial, Vector3, WebGLRenderer, type Material,
+  PCFShadowMap, PlaneGeometry, Scene, ShadowMaterial, Vector3, type Material,
 } from "three";
+import { acquireMapRenderer, renderWithMapRenderer } from "../../app/shared-map-renderer";
 import { createContactShadows } from "./contact-shadows";
 import { lightingProfiles, sunDirection, type LightingTime } from "./lighting-preset";
 import type { ModelSources } from "./model-sources";
@@ -43,12 +44,17 @@ export default function CinematicLayer({ time, sources }: { time: LightingTime; 
       id, type: "custom", renderingMode: "3d",
       onAdd(instance,gl) {
         const scene = new Scene(), camera = new Camera(), models = new Group();
-        const renderer = new WebGLRenderer({ canvas: instance.getCanvas(), context: gl as WebGL2RenderingContext });
-        renderer.autoClear = false; renderer.toneMapping = ACESFilmicToneMapping;
-        renderer.toneMappingExposure = profile.exposure;
-        renderer.shadowMap.enabled = true; renderer.shadowMap.type = PCFShadowMap;
+        const { renderer, release: releaseRenderer } = acquireMapRenderer(instance, gl);
+        let env: ReturnType<typeof skyEnvironment>;
         renderer.resetState();
-        const env = skyEnvironment(renderer,time);
+        try {
+          env = skyEnvironment(renderer, time);
+        } catch (error) {
+          releaseRenderer();
+          throw error;
+        } finally {
+          renderer.resetState();
+        }
         scene.environment = env.texture; scene.environmentIntensity = time === "night" ? 0.46 : 0.83;
         scene.fog = new FogExp2(profile.horizon,profile.fog);
         const sun = stationSun();
@@ -104,20 +110,31 @@ export default function CinematicLayer({ time, sources }: { time: LightingTime; 
           haze.uniforms.inverseProjection.value.copy(camera.projectionMatrixInverse);
           haze.uniforms.cameraWorld.value.copy(camera.matrixWorld);
           const w = context.drawingBufferWidth, h = context.drawingBufferHeight;
-          renderer.resetState();
-          try {
-            context.depthRange(0,1);
-            renderer.setViewport(0,0,w,h);
-            renderer.render(scene,camera);
-            contact.draw(renderer,scene,camera,w,h);
-          } finally { renderer.resetState(); context.depthRange(nearDepth,farDepth); }
+          renderWithMapRenderer(
+            renderer,
+            context,
+            () => {
+              context.depthRange(0, 1);
+              try {
+                renderer.render(scene, camera);
+                contact.draw(renderer, scene, camera, w, h);
+              } finally {
+                context.depthRange(nearDepth, farDepth);
+              }
+            },
+            {
+              toneMapping: ACESFilmicToneMapping,
+              toneMappingExposure: profile.exposure,
+              shadowMapEnabled: true,
+              shadowMapType: PCFShadowMap,
+            },
+          );
         };
-        renderer.resetState();
         release = () => {
           for (const [root,detach] of residents) { root.removeFromParent(); detach(); }
           residents.clear();
           ground.geometry.dispose(); ground.material.dispose(); shadow.dispose(); env.dispose();
-          haze.dispose(); contact.dispose(); renderer.dispose();
+          haze.dispose(); contact.dispose(); releaseRenderer();
         };
       },
       render() {},

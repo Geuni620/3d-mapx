@@ -1,10 +1,11 @@
 import {
   BufferAttribute, BufferGeometry, Camera, Color, DataTexture, DirectionalLight, FloatType, Frustum, HemisphereLight,
   LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, Points, RGBAFormat, RingGeometry,
-  Scene, ShaderMaterial, Sphere, Vector3, WebGLRenderer,
+  Scene, ShaderMaterial, Sphere, Vector3, type WebGLRenderer,
 } from "three";
 import { MercatorCoordinate, type CustomLayerInterface, type Map as MapLibreMap, type PointLike } from "maplibre-gl";
 import type { MapTheme } from "../../app/seoul-daylight";
+import { acquireMapRenderer, renderWithMapRenderer } from "../../app/shared-map-renderer";
 import { createBusFleet } from "./bus-model";
 import { busDimensions } from "./bus-body-types";
 import { departures, motionMeter, motionOrigin, scheduledRoutesInBounds, visitActiveBuses, visitScheduledBuses, type BusPaths, type BusPose, type MotionRoute } from "./bus-motion";
@@ -113,16 +114,17 @@ export function createBusLayer(map:MapLibreMap, data:BusPaths, theme:MapTheme, t
   const fleet=createBusFleet(scene,night);
   const frustum=new Frustum(), vehicleBounds=new Sphere();
   const localCamera=new Camera(), translation=new Matrix4();
-  let renderer:WebGLRenderer|undefined, last:FrameTime|undefined, dotDay:ServiceDay|undefined;
+  let renderer:WebGLRenderer|undefined, releaseRenderer:(()=>void)|undefined, last:FrameTime|undefined, dotDay:ServiceDay|undefined;
   const visible:Vehicle[]=[];
   let scale=1, detailed=false;
   let view: {bounds:MotionRoute["bounds"]; day:ServiceDay; schedules:ReturnType<typeof scheduledRoutesInBounds>; x:number; y:number} | undefined;
   const invalidateView=()=>{view=undefined;};
   const layer:CustomLayerInterface={
     id:BUS_LAYER,type:"custom",renderingMode:"3d",
-    onAdd(_map,gl) {
-      renderer=new WebGLRenderer({canvas:map.getCanvas(),context:gl as WebGL2RenderingContext});
-      renderer.autoClear=false;
+    onAdd(loadedMap,gl) {
+      const shared=acquireMapRenderer(loadedMap,gl);
+      renderer=shared.renderer;
+      releaseRenderer=shared.release;
       map.on("move",invalidateView);
       map.on("resize",invalidateView);
     },
@@ -170,19 +172,18 @@ export function createBusLayer(map:MapLibreMap, data:BusPaths, theme:MapTheme, t
       uniforms.seconds.value=last.seconds;
       uniforms.zoom.value=zoom;
       uniforms.ratio.value=gl.drawingBufferWidth / Math.max(1,map.getCanvas().clientWidth);
-      renderer.resetState();
-      try {
-        renderer.setViewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
-        renderer.render(scene,detailed ? localCamera : camera);
-      } finally { renderer.resetState(); }
+      const activeRenderer=renderer;
+      renderWithMapRenderer(activeRenderer,gl,()=>{
+        activeRenderer.render(scene,detailed ? localCamera : camera);
+      });
       if (playing()) map.triggerRepaint();
     },
     onRemove() {
       map.off("move",invalidateView); map.off("resize",invalidateView);
       halo.geometry.dispose(); halo.material.dispose();
       fleet.dispose(); texture.dispose(); dots.geometry.dispose(); pointsInk.dispose();
-      roadsGeometry.dispose(); roadsInk.dispose(); renderer?.dispose();
-      renderer=undefined; last=undefined; visible.length=0;
+      roadsGeometry.dispose(); roadsInk.dispose(); releaseRenderer?.();
+      releaseRenderer=undefined; renderer=undefined; last=undefined; visible.length=0;
     },
   };
   function pick(point:{x:number;y:number}):BusPick|null {
