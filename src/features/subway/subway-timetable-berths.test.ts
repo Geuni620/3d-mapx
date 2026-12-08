@@ -3,6 +3,7 @@ import { MercatorCoordinate, type Map as MapLibreMap } from "maplibre-gl";
 import { Box3, InstancedMesh, Matrix4, Scene, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { describe, expect, it, vi } from "vitest";
+import { createGltfLoader } from "../../app/gltf-loader";
 import { createSubwayRollingStock } from "./subway-rolling-stock";
 import { getScheduledSubwayTrips, getSubwayTripJourney, getSubwayTripLegs, sampleSubwayTrip } from "./subway-timetable";
 import { solidsForStation, stationById, stationBearing } from "./station-map-geometry";
@@ -31,7 +32,7 @@ async function readStock(line: number) {
   // 정점·노드·축·문 정보는 배포본 그대로 읽고, Node에서 이미지 디코딩만 생략한다.
   for (const material of header.materials) delete material.pbrMetallicRoughness.baseColorTexture;
   file.write(JSON.stringify(header).padEnd(length, " "), 20);
-  return new GLTFLoader().parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer, "");
+  return createGltfLoader().parseAsync(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer, "");
 }
 
 describe("시간표 GLB 편성의 종방향 정차 위치", () => {

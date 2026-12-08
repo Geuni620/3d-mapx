@@ -6,7 +6,7 @@ import {
   type Material, type Object3D, PerspectiveCamera, Scene, type Texture, Vector3, WebGLRenderer,
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { createGltfLoader } from "../../app/gltf-loader";
 import { SUBWAY_LINE_COLORS } from "./subway-constants";
 
 export default {
@@ -126,7 +126,7 @@ function mountViewer(surface: HTMLDivElement, setStatus: (status: ViewerStatus) 
   const fill = new DirectionalLight("#c2dcff", 1.2);
   fill.position.set(-12, 7, 8);
   scene.add(fill);
-  const loader = new GLTFLoader();
+  const loader = createGltfLoader();
   let active: Object3D | undefined;
   let loadVersion = 0;
   const draw = () => renderer.render(scene, camera);
