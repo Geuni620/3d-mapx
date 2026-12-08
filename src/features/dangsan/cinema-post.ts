@@ -1,4 +1,7 @@
 import { bridgeCenterline } from "./bridge-alignment";
+import cinemaPostFragmentSource from "./cinema-post.frag.glsl?raw";
+import copyDepthFragmentShader from "./copy-depth.frag.glsl?raw";
+import copyDepthVertexShader from "./copy-depth.vert.glsl?raw";
 import {
   AlwaysDepth,
   Color,
@@ -34,9 +37,8 @@ export function createCinemaPost(renderer: WebGLRenderer) {
     depthTest: true,
     depthFunc: AlwaysDepth,
     uniforms: { depthMap: { value: beauty.depthTexture } },
-    vertexShader: "varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}",
-    fragmentShader:
-      "varying vec2 v;uniform sampler2D depthMap;void main(){gl_FragDepth=min(1.,texture2D(depthMap,v).r+.000006);gl_FragColor=vec4(0.);}",
+    vertexShader: copyDepthVertexShader,
+    fragmentShader: copyDepthFragmentShader,
   });
   const depthQuad = new FullScreenQuad(copyDepth);
   const savedClear = new Color();
@@ -57,52 +59,11 @@ export function createCinemaPost(renderer: WebGLRenderer) {
       inverseViewProjection: { value: new Matrix4() },
       cameraWorld: { value: new Matrix4() },
     },
-    vertexShader: "varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}",
-    fragmentShader: `varying vec2 v;uniform sampler2D beauty,depthMap,glow;uniform vec2 texel,nearFar;uniform float bloomGain,ao;
-    uniform float mapMode; uniform mat4 inverseViewProjection,cameraWorld;
-    uniform vec2 bridgeNodes[${bridgeCenterline.length}];
-    float bridgeDistance(vec2 p) {
-      float best=1e15;
-      for(int i=1;i<${bridgeCenterline.length};i++) { vec2 a=bridgeNodes[i-1],v=bridgeNodes[i]-a;
-        best=min(best,length(p-a-v*clamp(dot(p-a,v)/dot(v,v),0.,1.)));}
-      return best;
-    }
-    float zAt(vec2 p){float d=texture2D(depthMap,p).r;return nearFar.x*nearFar.y/(nearFar.y-d*(nearFar.y-nearFar.x));}
-    float luma(vec3 c){return dot(c/(1.+c),vec3(.299,.587,.114));}
-    void main(){
-      vec3 center=texture2D(beauty,v).rgb;
-      vec3 nw=texture2D(beauty,v+texel*vec2(-1.,-1.)).rgb,ne=texture2D(beauty,v+texel*vec2(1.,-1.)).rgb;
-      vec3 sw=texture2D(beauty,v+texel*vec2(-1.,1.)).rgb,se=texture2D(beauty,v+texel*vec2(1.,1.)).rgb;
-      float l0=luma(nw),l1=luma(ne),l2=luma(sw),l3=luma(se),lm=luma(center);
-      vec2 dir=vec2(-(l0+l1-l2-l3),l0+l2-l1-l3);
-      float red=max((l0+l1+l2+l3)*.03125,.0078125);
-      dir=clamp(dir/(min(abs(dir.x),abs(dir.y))+red),vec2(-8.),vec2(8.))*texel;
-      vec3 a=.5*(texture2D(beauty,v+dir*(-1./6.)).rgb+texture2D(beauty,v+dir*(1./6.)).rgb);
-      vec3 b=a*.5+.25*(texture2D(beauty,v-dir*.5).rgb+texture2D(beauty,v+dir*.5).rgb);
-      float lo=min(lm,min(min(l0,l1),min(l2,l3))),hi=max(lm,max(max(l0,l1),max(l2,l3)));
-      vec3 color=(luma(b)<lo||luma(b)>hi)?a:b;
-      float z=zAt(v),occ=0.;
-      if(z<800.){float radius=clamp(.85/(z*texel.y),2.,36.);
-        for(int i=0;i<8;i++){float angle=float(i)*2.39996;vec2 uv2=v+vec2(cos(angle),sin(angle))*texel*radius*(.35+.08*float(i));
-          float dz=z-zAt(uv2);occ+=smoothstep(.05,.9,dz)*(1.-smoothstep(1.8,4.2,dz));}}
-      color*=1.-ao*occ/8.;
-      color+=texture2D(glow,v).rgb*bloomGain;
-      color*=1.-.065*pow(length((v-.5)*1.35),2.);
-      gl_FragColor=vec4(color,1.);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-      if(mapMode>.5){
-        float d=texture2D(depthMap,v).r;
-        vec4 wp=inverseViewProjection*vec4(v*2.-1.,d*2.-1.,1.);
-        vec3 p=wp.xyz/wp.w;
-        float dist=bridgeDistance(p.xz);
-        float structure=(1.-smoothstep(8.,13.,dist))*smoothstep(.15,1.3,p.y);
-        float water=(1.-smoothstep(12.,145.,dist))*(1.-smoothstep(.20,2.4,abs(p.y)));
-        float reflectance=.28+.64*smoothstep(.018,.25,luma(color));
-        float coverage=max(structure,water*reflectance)*(1.-step(.9999999,d));
-        gl_FragColor=vec4(gl_FragColor.rgb*coverage,coverage);
-      }
-    }`,
+    vertexShader: copyDepthVertexShader,
+    fragmentShader: cinemaPostFragmentSource.replaceAll(
+      "__BRIDGE_NODE_COUNT__",
+      String(bridgeCenterline.length),
+    ),
   });
   const quad = new FullScreenQuad(fx);
   let w = 1,

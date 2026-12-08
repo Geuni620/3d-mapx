@@ -2,6 +2,8 @@ import {
   Camera, DepthTexture, DoubleSide, Matrix4, Mesh, MeshDepthMaterial, PlaneGeometry, Scene,
   ShaderMaterial, Vector2, WebGLRenderTarget, type WebGLRenderer,
 } from "three";
+import contactShadowsFragmentShader from "./contact-shadows.frag.glsl?raw";
+import contactShadowsVertexShader from "./contact-shadows.vert.glsl?raw";
 
 // 지도와 깊이 버퍼를 공유하므로 전체 화면 색을 교체하지 않고, 보이는 표면에만 근거리 차폐를 합성한다.
 export function createContactShadows() {
@@ -12,38 +14,8 @@ export function createContactShadows() {
     transparent: true, depthWrite: false, toneMapped: false,
     uniforms: { depths: { value: depth }, inverseProjection: { value: new Matrix4() },
       size: { value: new Vector2() }, focalLength: { value: 1 } },
-    vertexShader: `varying vec2 sampleUv;
-      void main() { sampleUv = uv; gl_Position = vec4(position.xy, 0., 1.); }`,
-    fragmentShader: `uniform sampler2D depths;
-      uniform mat4 inverseProjection;
-      uniform vec2 size;
-      uniform float focalLength;
-      varying vec2 sampleUv;
-      vec3 viewPoint(vec2 uv, float z) {
-        vec4 p = inverseProjection * vec4(uv * 2. - 1., z * 2. - 1., 1.);
-        return p.xyz / p.w;
-      }
-      void main() {
-        float z = texture2D(depths, sampleUv).r;
-        if (z >= 1.) discard;
-        vec3 p = viewPoint(sampleUv, z);
-        vec3 normal = normalize(cross(dFdx(p), dFdy(p)));
-        float radius = 1.65;
-        float screenRadius = clamp(radius * focalLength / max(1.,-p.z), 1., 30.);
-        float occlusion = 0.;
-        for (int i = 0; i < 12; i++) {
-          float angle = float(i) * 2.399963;
-          vec2 uv = sampleUv + vec2(cos(angle),sin(angle)) * (0.22 + 0.065*float(i)) * screenRadius / size;
-          float sampleZ = texture2D(depths,uv).r;
-          vec3 delta = viewPoint(uv,sampleZ) - p;
-          float dist = max(length(delta),0.001);
-          occlusion += max(dot(normal,delta/dist) - 0.10, 0.) * (1.-smoothstep(0.,radius,dist));
-        }
-        float alpha = min(0.42,occlusion * 0.17);
-        if (alpha < 0.005) discard;
-        gl_FragDepth = z;
-        gl_FragColor = vec4(0.04,0.05,0.065,alpha);
-      }`,
+    vertexShader: contactShadowsVertexShader,
+    fragmentShader: contactShadowsFragmentShader,
   });
   const quad = new Mesh(new PlaneGeometry(2,2),material), screen = new Scene(), screenCamera = new Camera();
   quad.frustumCulled = false; screen.add(quad);
