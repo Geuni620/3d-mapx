@@ -1,9 +1,10 @@
 import type { CustomLayerInterface, Map as MapLibreMap } from "maplibre-gl";
 import {
   Camera, Color, CustomBlending, DoubleSide, Frustum, Mesh, OneFactor,
-  OneMinusDstColorFactor, OneMinusSrcAlphaFactor, Scene, ShaderMaterial, Vector3, Vector4, WebGLRenderer,
+  OneMinusDstColorFactor, OneMinusSrcAlphaFactor, Scene, ShaderMaterial, Vector3, Vector4, type WebGLRenderer,
 } from "three";
 import type { MapTheme } from "../../../app/seoul-daylight";
+import { acquireMapRenderer, renderWithMapRenderer } from "../../../app/shared-map-renderer";
 import { DETAIL_START } from "../line-2-main-simulation";
 import { SUBWAY_LINE_COLORS, type SubwayLineNumber } from "../subway-constants";
 import { SUBWAY_TRAIN_LAYER_ID } from "../subway-layer-ids";
@@ -63,13 +64,14 @@ export function createTunnelTubeLayer({ id, theme, opacity, highlightedLine }: T
   const meshes = new Map<TunnelBatch, Mesh>(), materials = new Map<SubwayLineNumber, ShaderMaterial>();
   let map: MapLibreMap | undefined;
   let renderer: WebGLRenderer | undefined;
+  let releaseRenderer: (() => void) | undefined;
   return {
     id, type: "custom", renderingMode: "3d",
     onAdd(loadedMap, gl) {
       map = loadedMap;
-      renderer = new WebGLRenderer({ canvas: map.getCanvas(), context: gl as WebGL2RenderingContext });
-      renderer.autoClear = false;
-      renderer.sortObjects = false;
+      const shared = acquireMapRenderer(loadedMap, gl);
+      renderer = shared.renderer;
+      releaseRenderer = shared.release;
     },
     render(gl, input) {
       if (!map || !renderer) return;
@@ -104,13 +106,15 @@ export function createTunnelTubeLayer({ id, theme, opacity, highlightedLine }: T
         visible ||= inside;
       }
       if (visible) {
-        renderer.resetState();
-        try {
-          renderer.setViewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-          renderer.render(scene, camera);
-        } finally {
-          renderer.resetState();
-        }
+        const activeRenderer = renderer;
+        renderWithMapRenderer(
+          activeRenderer,
+          gl,
+          () => {
+            activeRenderer.render(scene, camera);
+          },
+          { sortObjects: false },
+        );
       }
       if (import.meta.env.DEV) {
         map.getCanvas().dataset.tunnelTriangles = String(visible ? renderer.info.render.triangles : 0);
@@ -122,7 +126,8 @@ export function createTunnelTubeLayer({ id, theme, opacity, highlightedLine }: T
       meshes.clear();
       materials.clear();
       scene.clear();
-      renderer?.dispose();
+      releaseRenderer?.();
+      releaseRenderer = undefined;
       renderer = undefined;
       if (map && import.meta.env.DEV) delete map.getCanvas().dataset.tunnelTriangles;
       map = undefined;

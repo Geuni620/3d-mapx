@@ -1,7 +1,8 @@
 import { useContext, useEffect, useRef } from "react";
 import { useMap } from "react-map-gl/maplibre";
 import type { CustomLayerInterface, FilterSpecification } from "maplibre-gl";
-import { Camera, HemisphereLight, MathUtils, Matrix4, Scene, WebGLRenderer, type Group } from "three";
+import { Camera, HemisphereLight, MathUtils, Matrix4, Scene, type Group, type WebGLRenderer } from "three";
+import { acquireMapRenderer, renderWithMapRenderer } from "../../app/shared-map-renderer";
 import { loadStationExterior } from "./jayang-exterior";
 import type { StationPlacement } from "./station-map-placements";
 import { publicEntrance } from "./station-public-metrics";
@@ -27,7 +28,7 @@ export default function StationMapAssets({items,onLoaded,onPhase}: {items:Statio
     if (!sources) scene.add(stationSun(),new HemisphereLight(0xf3f8fc,0xa2aaa0,1.65));
     const resident=new Map<string,Model>(),pending=new Set<string>(),failed=new Set<string>();
     const origin:[number,number]=[0,0];
-    let active=true, renderer:WebGLRenderer|undefined;
+    let active=true, renderer:WebGLRenderer|undefined, releaseRenderer:(()=>void)|undefined;
     let original:FilterSpecification|null=null,excluded="";
     let previousKeys="";
     let timer:ReturnType<typeof setTimeout>|undefined;
@@ -36,10 +37,11 @@ export default function StationMapAssets({items,onLoaded,onPhase}: {items:Statio
     const reduceMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const layer:CustomLayerInterface={
       id:layerId,type:"custom",renderingMode:"3d",
-      onAdd(_map,gl){
+      onAdd(loadedMap,gl){
         if (sources) {sources.set(scene,frame);return;}
-        renderer=new WebGLRenderer({canvas:map.getCanvas(),context:gl as WebGL2RenderingContext});
-        renderer.autoClear=false;
+        const shared=acquireMapRenderer(loadedMap,gl);
+        renderer=shared.renderer;
+        releaseRenderer=shared.release;
       },
       render(gl,args){
         if(!resident.size) return;
@@ -52,14 +54,16 @@ export default function StationMapAssets({items,onLoaded,onPhase}: {items:Statio
         if (renderer) {
           camera.projectionMatrix.fromArray(args.defaultProjectionData.mainMatrix).multiply(frame);
           camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-          renderer.resetState();renderer.setViewport(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight);
-          renderer.render(scene,camera);renderer.resetState();
+          const activeRenderer=renderer;
+          renderWithMapRenderer(activeRenderer,gl,()=>{
+            activeRenderer.render(scene,camera);
+          });
         }
         if(phase && !reduceMotion && !document.hidden && !timer) {
           timer=setTimeout(()=>{timer=undefined;if(active)map.triggerRepaint();},42);
         }
       },
-      onRemove(){sources?.delete(scene);renderer?.dispose();renderer=undefined;},
+      onRemove(){sources?.delete(scene);releaseRenderer?.();releaseRenderer=undefined;renderer=undefined;},
     };
     function place() {
       const c=map!.getCenter();

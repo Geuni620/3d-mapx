@@ -13,6 +13,7 @@ import {
   Scene,
   WebGLRenderer,
 } from "three";
+import { acquireMapRenderer, renderWithMapRenderer } from "../../app/shared-map-renderer";
 import type { ScheduledTrain } from "./line-2-timetable";
 import type { ModelSources } from "../cinematic/model-sources";
 import type { TimetableTrip } from "./subway-timetable";
@@ -64,6 +65,7 @@ export function createSubwayTrainCustomLayer({
 }: SubwayTrainCustomLayerOptions): CustomLayerInterface {
   let map: MapLibreMap | undefined;
   let renderer: WebGLRenderer | undefined;
+  let releaseRenderer: (() => void) | undefined;
   let prototype: SubwayTrainModel | undefined;
   let content: TrainLayerContent | undefined;
   const scene = new Scene(),
@@ -229,13 +231,16 @@ export function createSubwayTrainCustomLayer({
     content?.dispose();
     content = undefined;
     releaseLine2();
-    renderer?.dispose();
     if (surface) {
+      renderer?.dispose();
       surface.removeEventListener("webglcontextlost", surfaceContextChanged);
       surface.removeEventListener("webglcontextrestored", surfaceContextChanged);
       renderer?.forceContextLoss();
       surface.remove();
       surface = undefined;
+    } else {
+      releaseRenderer?.();
+      releaseRenderer = undefined;
     }
     renderer = undefined;
     scene.clear();
@@ -263,8 +268,9 @@ export function createSubwayTrainCustomLayer({
       } else {
         if (sources) sources.set(scene, localToMercator);
         else {
-          renderer = new WebGLRenderer({ canvas: nextMap.getCanvas(), context: gl as WebGL2RenderingContext });
-          renderer.autoClear = false;
+          const shared = acquireMapRenderer(nextMap, gl);
+          renderer = shared.renderer;
+          releaseRenderer = shared.release;
         }
         nextMap.on("render", restoreFloor);
       }
@@ -310,13 +316,10 @@ export function createSubwayTrainCustomLayer({
           }
           renderer.render(scene, camera);
         } else {
-          renderer.resetState();
-          try {
-            renderer.setViewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-            renderer.render(scene, camera);
-          } finally {
-            renderer.resetState();
-          }
+          const activeRenderer = renderer;
+          renderWithMapRenderer(activeRenderer, gl, () => {
+            activeRenderer.render(scene, camera);
+          });
         }
       }
       scheduleRepaint(visible);
