@@ -7,6 +7,8 @@ const DEFAULT_WINDOW_SIZE = 60;
 const DEFAULT_REPORT_INTERVAL_MS = 250;
 // 백그라운드 탭 전환 등으로 1초 이상 멈춘 프레임 간격은 통계 왜곡을 막기 위해 제외한다.
 const MAX_FRAME_DELTA_MS = 1000;
+// 지도는 필요할 때만 다시 그리므로, 브라우저 FPS와 별도로 최근 1초 동안 실제로 그린 횟수를 센다.
+const RENDER_RATE_WINDOW_MS = 1000;
 const BYTES_PER_MIB = 1024 * 1024;
 
 export interface WebGLDrawContext {
@@ -37,9 +39,14 @@ export interface PerformanceMemoryInfo {
 }
 
 export interface PerfSnapshot {
+  /** 브라우저 프레임(rAF) 기준 FPS. 지도가 다시 그리지 않은 프레임도 포함한다. */
   fps: number;
   avgFrameMs: number;
   p95FrameMs: number;
+  /** 최근 1초 동안 MapLibre가 실제로 지도를 다시 그린 횟수 */
+  mapRendersPerSecond: number;
+  /** 최근 렌더 프레임들의 평균 CPU 시간(ms): 프레임 첫 draw 호출부터 render 이벤트까지 */
+  renderCpuMs: number;
   drawCalls: number;
   triangles: number;
   canvasWidth: number;
@@ -75,6 +82,7 @@ export interface PerfMonitorOptions {
   cancelAnimationFrame?: (id: number) => void;
   getDpr?: () => number;
   getMemory?: () => PerformanceMemoryInfo | undefined;
+  now?: () => number;
 }
 
 export interface PerfMonitor {
@@ -262,6 +270,10 @@ function defaultGetMemory(): PerformanceMemoryInfo | undefined {
   return (performance as PerformanceWithMemory).memory;
 }
 
+function defaultNow(): number {
+  return typeof performance !== "undefined" ? performance.now() : Date.now();
+}
+
 function defaultGetDpr(): number {
   if (typeof window === "undefined") return 1;
   return window.devicePixelRatio || 1;
@@ -285,6 +297,7 @@ export function createPerfMonitor(
     (typeof cancelAnimationFrame === "function" ? cancelAnimationFrame : undefined);
   const getDpr = options.getDpr ?? defaultGetDpr;
   const getMemory = options.getMemory ?? defaultGetMemory;
+  const now = options.now ?? defaultNow;
 
   const gl = options.gl !== undefined ? options.gl : resolveWebGLContext(map);
 
@@ -298,29 +311,60 @@ export function createPerfMonitor(
   let pendingTriangles = 0;
   let lastDrawCalls = 0;
   let lastTriangles = 0;
+  let pendingFrameStart: number | null = null;
+  const renderTimes: number[] = [];
+  const renderCpuSamples: number[] = [];
+  let renderCpuWriteIndex = 0;
 
   let disposed = false;
   const listeners = new Set<(snapshot: PerfSnapshot) => void>();
 
   const restoreGl = gl
     ? patchWebGLDrawCalls(gl, (triangles) => {
+        if (pendingDrawCalls === 0) pendingFrameStart = now();
         pendingDrawCalls += 1;
         pendingTriangles += triangles;
       })
     : undefined;
 
+  function dropOldRenders(timestamp: number) {
+    while (renderTimes.length > 0 && timestamp - renderTimes[0] > RENDER_RATE_WINDOW_MS) {
+      renderTimes.shift();
+    }
+  }
+
   const handleRender = () => {
     // MapLibre render 이벤트는 MapLibre + deck.gl + Three.js 커스텀 레이어 렌더 직후 발생한다.
+    const timestamp = now();
+    renderTimes.push(timestamp);
+    dropOldRenders(timestamp);
+    if (pendingFrameStart !== null) {
+      // MapLibre에는 프레임 시작 이벤트가 없으므로 첫 draw 호출을 시작점으로 삼는다.
+      // 그리기 전 스타일·라벨 배치 시간은 빠지므로 실제 프레임 CPU 시간의 하한값이다.
+      const span = timestamp - pendingFrameStart;
+      if (span >= 0 && span <= MAX_FRAME_DELTA_MS) {
+        if (renderCpuSamples.length < windowSize) {
+          renderCpuSamples.push(span);
+        } else {
+          renderCpuSamples[renderCpuWriteIndex] = span;
+          renderCpuWriteIndex = (renderCpuWriteIndex + 1) % windowSize;
+        }
+      }
+    }
     lastDrawCalls = pendingDrawCalls;
     lastTriangles = pendingTriangles;
     pendingDrawCalls = 0;
     pendingTriangles = 0;
+    pendingFrameStart = null;
   };
 
   map.on("render", handleRender);
 
   function buildSnapshot(): PerfSnapshot {
     const metrics = computeFrameMetrics(frameDeltas);
+    dropOldRenders(now());
+    let renderCpuTotal = 0;
+    for (const sample of renderCpuSamples) renderCpuTotal += sample;
     const canvas = map.getCanvas();
     const memory = getMemory();
     const hasMemory =
@@ -332,6 +376,8 @@ export function createPerfMonitor(
       fps: metrics.fps,
       avgFrameMs: metrics.avgFrameMs,
       p95FrameMs: metrics.p95FrameMs,
+      mapRendersPerSecond: renderTimes.length,
+      renderCpuMs: renderCpuSamples.length > 0 ? renderCpuTotal / renderCpuSamples.length : 0,
       drawCalls: lastDrawCalls,
       triangles: lastTriangles,
       canvasWidth: canvas.width,

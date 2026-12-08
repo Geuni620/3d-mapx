@@ -262,6 +262,52 @@ describe("createPerfMonitor", () => {
     monitor.dispose();
   });
 
+  it("브라우저 FPS와 별도로 초당 실제 지도 렌더 횟수와 렌더 CPU 시간을 집계한다", () => {
+    const gl: WebGLDrawContext = {
+      drawArrays: vi.fn(),
+      drawElements: vi.fn(),
+    };
+    const { map, emitRender } = createMockMap(gl);
+    const raf = createManualRaf();
+    let clock = 0;
+
+    const monitor = createPerfMonitor(map, {
+      requestAnimationFrame: raf.requestAnimationFrame,
+      cancelAnimationFrame: raf.cancelAnimationFrame,
+      getDpr: () => 1,
+      getMemory: () => undefined,
+      now: () => clock,
+    });
+
+    // 브라우저는 60Hz로 프레임을 주지만 지도는 약 4프레임마다 한 번만 다시 그린다.
+    for (let frame = 0; frame < 60; frame++) {
+      clock = frame * (1000 / 60);
+      raf.step(clock);
+      if (frame % 4 === 0) {
+        gl.drawArrays(GL_TRIANGLES, 0, 3);
+        clock += 3;
+        gl.drawElements(GL_TRIANGLES, 6, GL_UNSIGNED_SHORT, 0);
+        clock += 2;
+        emitRender();
+      }
+    }
+
+    const snapshot = monitor.getSnapshot();
+    expect(snapshot.fps).toBeCloseTo(60, 0);
+    expect(snapshot.mapRendersPerSecond).toBe(15);
+    expect(snapshot.renderCpuMs).toBeCloseTo(5, 5);
+
+    // 1초 넘게 다시 그리지 않으면 렌더 횟수는 0으로 떨어진다.
+    clock += 1500;
+    expect(monitor.getSnapshot().mapRendersPerSecond).toBe(0);
+
+    // draw 없이 render만 발생한 프레임은 CPU 시간 표본에 넣지 않는다.
+    emitRender();
+    expect(monitor.getSnapshot().renderCpuMs).toBeCloseTo(5, 5);
+
+    monitor.dispose();
+  });
+
   it("dispose() 시 자체 속성과 프로토타입 상속 WebGL 메서드를 모두 완전히 복원한다", () => {
     // 1) 실제 WebGL2RenderingContext처럼 프로토타입에 메서드가 있는 경우
     const protoDrawArrays = vi.fn();

@@ -67,10 +67,14 @@ export default function PerfOverlay() {
 
       {!collapsed && (
         <dl className="debug-perf-metrics">
-          <dt>FPS</dt>
+          <dt>Browser FPS</dt>
           <dd>{fpsText}</dd>
           <dt>Frame (avg/p95)</dt>
           <dd>{frameText}</dd>
+          <dt>Map renders/s</dt>
+          <dd>{snapshot ? snapshot.mapRendersPerSecond : "—"}</dd>
+          <dt>Render CPU (avg)</dt>
+          <dd>{snapshot && snapshot.renderCpuMs > 0 ? `${snapshot.renderCpuMs.toFixed(1)} ms` : "—"}</dd>
           <dt>Draw calls</dt>
           <dd>{snapshot ? snapshot.drawCalls.toLocaleString("en-US") : "—"}</dd>
           <dt>Triangles</dt>
