@@ -71,10 +71,24 @@ if (files.length === 0) {
 
 let totalBefore = 0;
 let totalAfter = 0;
+let skipped = 0;
 
 for (const file of files) {
   const before = (await stat(file)).size;
   const document = await io.read(file);
+  const rel = relative(process.cwd(), file);
+
+  // 이미 압축한 파일을 다시 돌리면 WebP를 WebP로 재인코딩해 텍스처 손실이 누적되므로 건너뛴다.
+  // 모델을 교체할 때는 압축 전 원본 GLB로 덮어쓴 뒤 다시 실행한다.
+  const compressed = document
+    .getRoot()
+    .listExtensionsUsed()
+    .some((extension) => extension.extensionName === EXTMeshoptCompression.EXTENSION_NAME);
+  if (compressed) {
+    skipped += 1;
+    console.log(`${rel}: 이미 압축됨, 건너뜀`);
+    continue;
+  }
 
   // KHR_mesh_quantization(quantize)은 노드에 scale/translation을 추가해
   // InstancedMesh 배치와 차량 정차 경계(-9.5~9.5)를 깨뜨릴 수 있어 제외한다.
@@ -99,13 +113,16 @@ for (const file of files) {
   totalBefore += before;
   totalAfter += after;
 
-  const rel = relative(process.cwd(), file);
   console.log(
     `${rel}: ${formatBytes(before)} -> ${formatBytes(after)} (-${formatSavings(before, after)})`,
   );
 }
 
+const compressedCount = files.length - skipped;
 console.log(
-  `\n합계 (${files.length}개): ${formatBytes(totalBefore)} -> ${formatBytes(totalAfter)} ` +
-    `(${totalBefore.toLocaleString()} B -> ${totalAfter.toLocaleString()} B, -${formatSavings(totalBefore, totalAfter)})`,
+  `\n압축 ${compressedCount}개, 건너뜀 ${skipped}개` +
+    (compressedCount > 0
+      ? `: ${formatBytes(totalBefore)} -> ${formatBytes(totalAfter)} ` +
+        `(${totalBefore.toLocaleString()} B -> ${totalAfter.toLocaleString()} B, -${formatSavings(totalBefore, totalAfter)})`
+      : ""),
 );
