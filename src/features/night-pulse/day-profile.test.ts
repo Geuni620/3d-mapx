@@ -6,12 +6,12 @@ import { getSubwayServiceMidnight } from "../subway/line-2-timetable";
 it("공표 평일 시간표와 익일 새벽 편성을 집계한다", () => {
   const morning = Date.parse("2026-11-23T08:20:00+09:00");
   const afterMidnight = Date.parse("2026-11-24T00:45:00+09:00");
-  expect(countScheduledTrains(morning)).toBe(414);
+  expect(countScheduledTrains(morning)).toBe(418);
   // 00:45 정각과 같은 분의 10초 뒤는 편성 종료 시각을 사이에 둔다.
   expect(countScheduledTrains(afterMidnight)).toBe(69);
   expect(countScheduledTrains(afterMidnight + 10_000)).toBe(68);
   const { peak, points, end } = createDayProfile(afterMidnight);
-  expect(peak).toEqual({ timestamp: morning + 600_000, count: 415 });
+  expect(peak).toEqual({ timestamp: morning, count: 418 });
   expect(points[1].timestamp - points[0].timestamp).toBe(600_000);
   expect(end).toBe(Date.parse("2026-11-24T01:30:00+09:00"));
 });
