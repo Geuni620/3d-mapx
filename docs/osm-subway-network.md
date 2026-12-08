@@ -101,6 +101,8 @@ node scripts/generate-osm-subway-network.mjs --refresh
 
 새 호선을 추가할 때는 `scripts/generate-osm-subway-network.mjs`의 `ROUTE_MASTERS`에 route master relation ID를 추가한 뒤 스크립트를 다시 실행한다.
 
+여객 운행 relation에는 없지만 공표 시간표의 운행이 실제로 지나는 선로는 `CONNECTOR_WAYS`에 OSM way ID로 등록한다. 생성기는 그 way의 형상과 일방통행 여부를 호선별 JSON의 `connectorWays`로 출력한다.
+
 ## 현재 route master relation ID
 
 ```txt
@@ -129,4 +131,19 @@ node scripts/generate-osm-subway-network.mjs --refresh
 python3 scripts/generate-subway-timetable.py timetable.csv osm-output-data --edition 2026-09-01
 ```
 
-결과에는 시간표 원본 해시와 호선별 매칭 결과가 들어 있다. 2호선 본선은 전용 시간표를 사용하고 이 파일에는 지선만 포함한다. 역 순서와 선로를 맞출 수 없는 운행은 제외한다.
+결과에는 시간표 원본 해시와 호선별 매칭 결과가 들어 있다. 2호선 본선은 전용 시간표를 사용하고 이 파일에는 지선만 포함한다.
+
+매칭은 다음 순서로 진행한다.
+
+1. 정차 순서 전체를 담은 relation 하나를 찾는다.
+2. 없으면 역 쌍마다 후보 relation을 모으고, 100m를 넘는 끊김, relation 전환, 전환 지점의 어긋난 거리가 가장 적은 조합을 고른다.
+3. 그래도 이어지지 않으면 `connectorWays`의 선로를 앞뒤 relation 경로와 이어 붙인 경로로 다시 맞춘다.
+4. 끝까지 이을 수 없는 운행만 제외한다.
+
+연결 선로를 쓴 경우 결과의 `connectorWays`에 way ID를 남기고, `generate-track-positions.py`는 그 way의 터널·교량 태그도 읽는다. 원인과 OSM 수정안은 [시간표 지도에서 제외되는 운행](timetable-coverage-gaps.md)에 정리했고, `scripts/diagnose-subway-timetable.py`로 다시 판정할 수 있다.
+
+시간표를 다시 만든 뒤에는 선로 위치를 갱신한다. `track-positions.json`의 `network`·`service`는 커밋된 노선 JSON 기준이므로, 최신 OSM으로 노선 JSON을 함께 바꾸지 않았다면 `--timetable-only`로 시간표 경로 판정만 바꾼다.
+
+```bash
+python3 scripts/generate-track-positions.py --timetable-only
+```

@@ -19,6 +19,14 @@ const ROUTE_MASTERS = [
   { lineNumber: 8, relationId: 7919019 },
 ];
 
+// 여객 운행 relation에는 없지만 공표 시간표의 운행이 실제로 지나는 연결 선로다.
+// 시간표 생성기는 일반 운행 계통으로 맞출 수 없는 운행에만 이 선로를 경유하는 경로를 쓴다.
+const CONNECTOR_WAYS = [
+  // 길동삼각선: 마천 방면 둔촌동에서 상일동 방면 길동으로 바로 넘어가는 일방향 지하 연결선.
+  // 평일 둔촌동 출발·상일동 도착 운행 16편이 중간 정차 없이 이 선로를 쓴다.
+  { lineNumber: 5, wayId: 609369865 },
+];
+
 async function main() {
   await mkdir(CACHE_DIR, { recursive: true });
   await mkdir(OUTPUT_DIR, { recursive: true });
@@ -64,6 +72,7 @@ async function main() {
       routeMaster,
       mergeOsmData([routeMasterOsm, ...childRouteXmls.map(parseOsmXml)]),
     );
+    lineNetwork.connectorWays = await loadConnectorWays(routeMaster.lineNumber);
 
     lineNetworks.push(lineNetwork);
     console.log(
@@ -99,12 +108,45 @@ function writeLineNetworkData(lineNetwork) {
     route: lineNetwork.route,
     stations: lineNetwork.stations,
     serviceRoutes: lineNetwork.serviceRoutes,
+    ...(lineNetwork.connectorWays.length > 0 ? { connectorWays: lineNetwork.connectorWays } : {}),
   };
 
   return writeFile(outputFile, `${JSON.stringify(data, null, 2)}\n`);
 }
 
-async function loadRelationXml({ lineNumber, relationId, filePrefix }) {
+async function loadConnectorWays(lineNumber) {
+  const connectorWays = [];
+
+  for (const { wayId } of CONNECTOR_WAYS.filter((connector) => connector.lineNumber === lineNumber)) {
+    const osm = parseOsmXml(
+      await loadRelationXml({ lineNumber, relationId: wayId, filePrefix: "connector-way", elementType: "way" }),
+    );
+    const way = osm.ways.get(wayId);
+
+    if (way === undefined) {
+      throw new Error(`Missing OSM connector way: ${wayId}`);
+    }
+
+    connectorWays.push({
+      osmWayId: wayId,
+      name: way.tags["name:ko"] ?? way.tags.name ?? `way ${wayId}`,
+      oneway: way.tags.oneway === "yes",
+      path: way.nodeRefs.map((nodeRef) => {
+        const node = osm.nodes.get(nodeRef);
+
+        if (node === undefined) {
+          throw new Error(`Missing node ${nodeRef} in OSM connector way ${wayId}`);
+        }
+
+        return [node.lon, node.lat];
+      }),
+    });
+  }
+
+  return connectorWays;
+}
+
+async function loadRelationXml({ lineNumber, relationId, filePrefix, elementType = "relation" }) {
   const cacheFilePath = path.join(
     CACHE_DIR,
     `line-${lineNumber}-${filePrefix}-${relationId}.xml`,
@@ -119,7 +161,7 @@ async function loadRelationXml({ lineNumber, relationId, filePrefix }) {
   }
 
   const response = await fetch(
-    `https://api.openstreetmap.org/api/0.6/relation/${relationId}/full`,
+    `https://api.openstreetmap.org/api/0.6/${elementType}/${relationId}/full`,
     {
       headers: {
         "User-Agent": "3d-mapx-osm-subway-network-generator/1.0",
@@ -128,7 +170,7 @@ async function loadRelationXml({ lineNumber, relationId, filePrefix }) {
   );
 
   if (!response.ok) {
-    throw new Error(`Failed to fetch OSM relation ${relationId}: ${response.status}`);
+    throw new Error(`Failed to fetch OSM ${elementType} ${relationId}: ${response.status}`);
   }
 
   const xml = await response.text();

@@ -47,10 +47,12 @@ def position(tags):
     return "unknown"
 
 
-def read_edges(networks, cache):
+def read_edges(networks, cache, extra_way_ids=()):
     relation_ids = {rid for network in networks for rid in network["route"]["osmRelationIds"]}
     way_ids = {int(m.get("ref")) for relation in fetch_elements("relation", relation_ids, cache)
                for m in relation.findall("member") if m.get("type") == "way"}
+    # 시간표가 여객 relation 밖의 연결 선로를 지나면 그 선로의 구조 태그도 함께 읽는다.
+    way_ids |= set(extra_way_ids)
     ways = []
     for way in fetch_elements("way", way_ids, cache):
         tags = {t.get("k"): t.get("v") for t in way.findall("tag")}
@@ -78,21 +80,28 @@ def ranges(path, edges):
     return spans
 
 
-def generate(cache):
+def generate(cache, timetable_only=False):
     cache.mkdir(parents=True, exist_ok=True)
     networks = [json.loads(file.read_text()) for file in sorted(DATA.glob("osm-subway-line-*.json"))]
-    edges = read_edges(networks, cache)
     timetable = json.loads((DATA / "subway-timetable.json").read_text())
+    edges = read_edges(networks, cache, timetable.get("connectorWays", []))
     result = {
         "network": {str(n["route"]["lineNumber"]): [ranges(p, edges) for p in n["route"]["pathSegments"]]
                     for n in networks},
         "service": {r["id"]: ranges(r["path"], edges) for n in networks for r in n.get("serviceRoutes", [])},
         "timetable": [ranges(p, edges) for p in timetable["paths"]],
     }
+    if timetable_only:
+        # 노선 JSON을 최신 OSM으로 바꾸지 않았다면 노선도 구간은 기존 판정을 유지한다.
+        # 커밋된 선형과 최신 OSM 노드 좌표가 어긋나면 새 판정이 '구간 미확인'으로 바뀌기 때문이다.
+        previous = json.loads((DATA / "track-positions.json").read_text())
+        result.update(network=previous["network"], service=previous["service"])
     (DATA / "track-positions.json").write_text(json.dumps(result, separators=(",", ":")) + "\n")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cache", type=Path, default=Path(tempfile.gettempdir()) / "3d-mapx-track-osm")
-    generate(parser.parse_args().cache)
+    parser.add_argument("--timetable-only", action="store_true", help="시간표 경로 판정만 갱신한다")
+    args = parser.parse_args()
+    generate(args.cache, args.timetable_only)
