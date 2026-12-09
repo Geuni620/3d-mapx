@@ -3,7 +3,6 @@ import { getSubwayMapPaths } from "../subway-paths";
 import { calculateCoordinateDistanceMeters } from "../subway-route-sampler";
 import { SUBWAY_LINES } from "../subway-constants";
 import type { SubwayCoordinate } from "../osm-subway-network";
-import { stationDepth } from "./station-depth";
 
 export const overviewStations = ["osm-node-5935738069","osm-node-3833430103","osm-node-5935738291","osm-node-6033544282"]
   .map(id => stationById.get(id)!);
@@ -29,7 +28,7 @@ export function overviewStation(station: CapitalStation) {
         anchor = {point:[x,y],elevation:z};
       }
     }
-    return anchor ? [{line, stationId: platform.id, depth: stationDepth(platform.id), ...anchor}] : [];
+    return anchor ? [{line, ...anchor}] : [];
   });
   const center: SubwayCoordinate = lines.length ? [
     lines.reduce((sum,l)=>sum+l.point[0],0)/lines.length,

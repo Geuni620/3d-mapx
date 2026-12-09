@@ -2,27 +2,16 @@ import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
 import { useMap } from "react-map-gl/maplibre";
 import type { MapTheme } from "../../../app/seoul-daylight";
 import { useTrainClockStore } from "../../night-pulse/train-clock";
-import { stationById, type CapitalStation } from "../capital-network";
+import { stationById } from "../capital-network";
 import { SUBWAY_LINE_COLORS } from "../subway-constants";
 import { createSubwayScreenProjector } from "../subway-screen-projection";
 import { DepthReading } from "./depth-reading";
-import { stationDepth, stationDepthDetail } from "./station-depth";
+import { stationDepth } from "./station-depth";
 import { inspectionCamera } from "./xray-camera";
 import { overviewStation, overviewStations } from "./overview-station";
 import { xraySurface } from "./xray-surface";
 
 const Tubes = lazy(() => import("./tunnel-tubes"));
-
-function formatLineName(station: CapitalStation) {
-  return /^[1-9]$/.test(station.line) ? `Line ${station.line}` : station.lineLabel;
-}
-
-function formatLineDepthTag(depth: ReturnType<typeof stationDepth>) {
-  if (depth?.meters != null) {
-    return `${depth.estimated ? "~" : ""}${depth.meters} m · ${depth.estimated ? "Estimated" : "Official"}`;
-  }
-  return "Estimated";
-}
 
 export default function XrayOverview({stationId,theme,choose,close}: {
   stationId?: string; theme: MapTheme; choose: (id:string)=>void; close:()=>void;
@@ -76,19 +65,17 @@ export default function XrayOverview({stationId,theme,choose,close}: {
     };
   },[map,clock,view]);
   const options = overviewStations.some(s=>s.id===station.id) ? overviewStations : [station,...overviewStations];
-  const selectedDepth = stationDepth(station.id);
-  const selectedDetail = stationDepthDetail(station.id);
   return <>
     <Suspense fallback={null}><Tubes theme={theme}/></Suspense>
-    <div className="xray-tube-labels" ref={labels}>{view.lines.map(({line,depth},i)=>
-      <div key={line}><span style={{borderColor:SUBWAY_LINE_COLORS[line],marginTop:i%2 ? 8 : -30}}>Line {line} · {formatLineDepthTag(depth)}</span></div>)}</div>
-    <aside className="xray-card" data-xray="true" aria-label="Underground X-Ray Overview">
-      <header><b>Underground X-Ray</b><button type="button" aria-label="Close X-Ray view" onClick={close}>×</button></header>
-      <select aria-label="X-Ray station" value={station.id} onChange={e=>choose(e.target.value)}>
-        {options.map(s=><option key={s.id} value={s.id}>{s.name.split("(")[0]} ({formatLineName(s)})</option>)}</select>
-      {selectedDepth && <div className="xray-platform-depth"><small>{formatLineName(station)} platform</small><DepthReading depth={selectedDepth} detail={selectedDetail}/></div>}
-      <small>{view.lines.length ? "Tunnel cross-section · Estimated" : "No underground track geometry at this station."}</small>
-      <div className="xray-line-key">{view.lines.map(({line,depth})=><span key={line} data-source={depth?.meters != null && !depth.estimated ? "official" : "estimated"}><i style={{background:SUBWAY_LINE_COLORS[line]}}/>Line {line} · {formatLineDepthTag(depth)}</span>)}</div>
+    <div className="xray-tube-labels" ref={labels}>{view.lines.map(({line},i)=>
+      <div key={line}><span style={{borderColor:SUBWAY_LINE_COLORS[line],marginTop:i%2 ? 8 : -30}}>{line}호선</span></div>)}</div>
+    <aside className="xray-card" data-xray="true" aria-label="지하 전체 보기">
+      <header><b>지하 전체 보기</b><button type="button" aria-label="엑스레이 보기 닫기" onClick={close}>×</button></header>
+      <select aria-label="지하 조망 역" value={station.id} onChange={e=>choose(e.target.value)}>
+        {options.map(s=><option key={s.id} value={s.id}>{s.name.split("(")[0]}</option>)}</select>
+      {stationDepth(station.id) && <div className="xray-platform-depth"><small>{station.lineLabel} 승강장</small><DepthReading depth={stationDepth(station.id)}/></div>}
+      <small>{view.lines.length ? "터널 단면 · 앱 추정" : "이 역에는 표시할 지하 선형이 없습니다."}</small>
+      <div className="xray-line-key">{view.lines.map(({line})=><span key={line}><i style={{background:SUBWAY_LINE_COLORS[line]}}/>{line}호선</span>)}</div>
     </aside>
   </>;
 }

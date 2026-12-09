@@ -1,33 +1,26 @@
-.xray-depth { display: grid; gap: 3px; }
-.xray-depth-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.xray-depth { display: grid; gap: 2px; }
 .xray-depth strong { font-variant-numeric: tabular-nums; font-weight: 650; }
 .xray-depth small { color: var(--map-control-muted); }
-.xray-depth-meta { font-variant-numeric: tabular-nums; }
-.xray-depth-badge { display: inline-flex; align-items: center; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 650; letter-spacing: .01em; line-height: 1.3; }
-.xray-depth-badge[data-source="official"] { background: rgba(52, 211, 153, 0.16); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.4); }
-.xray-depth-badge[data-source="estimated"] { background: rgba(251, 191, 36, 0.16); color: #fcd34d; border: 1px solid rgba(251, 191, 36, 0.4); }
-.subway-map[data-map-theme="light"] .xray-depth-badge[data-source="official"] { background: rgba(16, 152, 129, 0.14); color: #0b6e5f; border-color: rgba(16, 152, 129, 0.35); }
-.subway-map[data-map-theme="light"] .xray-depth-badge[data-source="estimated"] { background: rgba(217, 138, 22, 0.14); color: #8c5206; border-color: rgba(217, 138, 22, 0.35); }
-.xray-card { position: absolute; z-index: 5; right: 16px; top: 76px; width: min(280px, calc(100% - 32px)); padding: 17px; border: 1px solid var(--map-control-edge); border-radius: 14px; background: var(--map-control-bg); color: var(--map-control-ink); box-shadow: var(--map-control-shadow); font: 500 13px/1.45 system-ui,sans-serif; }
+.xray-card { position: absolute; z-index: 5; right: 16px; top: 76px; width: min(258px, calc(100% - 32px)); padding: 17px; border: 1px solid var(--map-control-edge); border-radius: 14px; background: var(--map-control-bg); color: var(--map-control-ink); box-shadow: var(--map-control-shadow); font: 500 13px/1.45 system-ui,sans-serif; }
 .xray-card header, .xray-card footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .xray-card header b { display: flex; align-items:center; gap: 7px; }
 .xray-card header i { width: 9px; height: 9px; border-radius: 50%; }
 .xray-card button { cursor: pointer; }
 .xray-card header button { font-size: 18px; width: 30px; height: 30px; }
 .xray-card .xray-depth { margin: 14px 0; }
-.xray-card .xray-depth strong { font-size: 24px; letter-spacing: -.035em; }
-.xray-card .xray-depth strong span { font-size: .68em; }
+.xray-card .xray-depth strong { font-size: 28px; letter-spacing: -.045em; }
+.xray-card .xray-depth strong span { font-size: .65em; }
 .xray-card footer { border-top: 1px solid var(--map-control-edge); margin-top: 12px; padding-top: 10px; }
 .xray-card footer small { color: var(--map-control-muted); }
 .xray-card footer button { background: var(--map-control-surface); border-radius: 8px; padding: 7px 9px; }
 .xray-card footer button[aria-pressed=true] { color: var(--map-control-accent); background: var(--map-control-selected); }
 .xray-card select,.xray-close-follow {margin-top:8px;border-radius:6px;padding:6px 8px;background:var(--map-control-surface);color:var(--map-control-ink);}
 .xray-close-follow[aria-pressed=true] {background:var(--map-control-selected);}
-.xray-line-key {display:flex;flex-wrap:wrap;gap:6px 10px;margin-top:10px;}
-.xray-line-key span {display:flex;align-items:center;gap:5px;font-size:11px;font-variant-numeric:tabular-nums;}
-.xray-line-key i {width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.xray-line-key {display:flex;gap:9px;margin-top:9px;}
+.xray-line-key span {display:flex;align-items:center;gap:4px;font-size:11px;}
+.xray-line-key i {width:8px;height:8px;border-radius:50%;}
 .xray-tube-labels {position:absolute;inset:0;z-index:2;overflow:hidden;pointer-events:none;}
 .xray-tube-labels div {position:absolute;top:0;left:0;}
-.xray-tube-labels span {display:block;border-left:4px solid;margin-left:4px;padding:3px 8px;border-radius:4px;color:var(--map-control-ink);background:var(--map-control-bg);font:650 12px/1.3 system-ui;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.xray-tube-labels span {display:block;border-left:4px solid;margin-left:4px;padding:3px 7px;border-radius:4px;color:var(--map-control-ink);background:var(--map-control-bg);font:650 12px/1.3 system-ui;}
 .xray-platform-depth {margin:12px 0;}
-.xray-platform-depth .xray-depth {margin:4px 0;}
+.xray-platform-depth .xray-depth {margin:2px 0;}

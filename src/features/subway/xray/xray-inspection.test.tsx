@@ -32,7 +32,7 @@ it("추적 세션에서 자동·수동 엑스레이에 맞춰 추적 노선 튜�
   expect(state().reason).toBe("auto");
   await waitFor(() => expect(f.attach).toHaveBeenCalledWith(f.ref.getMap(),
     expect.objectContaining({ theme:"light", highlightedLine:8 })));
-  fireEvent.click(screen.getByRole("button",{name:"X-Ray"}));
+  fireEvent.click(screen.getByRole("button",{name:"엑스레이"}));
   move("underground");
   expect(state().xray).toBe("false");
   expect(f.detach).toHaveBeenCalledOnce();
@@ -41,7 +41,7 @@ it("추적 세션에서 자동·수동 엑스레이에 맞춰 추적 노선 튜�
   expect(state().reason).toBe("auto");
   move("open");
   expect(state().xray).toBe("false");
-  fireEvent.click(screen.getByRole("button",{name:"X-Ray"}));
+  fireEvent.click(screen.getByRole("button",{name:"엑스레이"}));
   expect(state().reason).toBe("manual");
   ui.unmount();
   expect(f.detach).toHaveBeenCalledTimes(3);
