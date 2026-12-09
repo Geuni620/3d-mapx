@@ -11,9 +11,12 @@ export function stationDepth(id: string) {
   if (row && !row.floor.startsWith("B")) return null;
   const meters = extensions[id] ?? row?.railDepth;
   if (meters != null && meters > 0) return { meters, estimated: false };
-  const levels = registeredPlatforms.stations[id]?.levels;
-  if (row?.floor.startsWith("B") || (levels?.length && levels.every(level => level < 0))) {
+  if (row?.floor.startsWith("B")) {
     return { meters: null, estimated: false };
+  }
+  const levels = registeredPlatforms.stations[id]?.levels;
+  if (levels?.length && levels.every(level => level < 0)) {
+    return { meters: null, estimated: true };
   }
   return null;
 }
@@ -22,7 +25,7 @@ export function trainDepth(stops: readonly ScheduledStop[], time: number, positi
   resolve: (name: string) => ReturnType<typeof stationDepth>) {
   const nextIndex = stops.findIndex(stop => (stop.departureMs ?? stop.arrivalMs!) >= time);
   const next = stops[nextIndex], previous = stops[nextIndex - 1];
-  const underground = position === "underground" ? { meters: null, estimated: false } : null;
+  const underground = position === "underground" ? { meters: null, estimated: true } : null;
   if (!next) return { depth: underground };
   if ((next.arrivalMs ?? next.departureMs!) <= time) {
     return { station: next.station, dwelling: true, depth: resolve(next.station) ?? underground };

@@ -1,5 +1,8 @@
 {
   "source": "https://www.data.go.kr/data/15071319/fileData.do",
+  "originalFilename": "서울교통공사_역사심도정보_20250814.csv",
+  "referenceDate": "2025-08-14",
+  "license": "이용허락범위 제한 없음",
   "sha256": "1b285d37314ad08e6967a796d9fc8a4e7bce053e5ab1d039a78218f500d48b45",
   "stations": {
     "osm-node-2111940162": 0.6,
