@@ -7,7 +7,7 @@ import { hasPhotographedFloor } from "../subway/station-facilities";
 import { siteForStation } from "../subway/station-sites";
 
 export type { AtlasSelection } from "./map-search-data";
-const groups = {station:"역",operating:"운행 노선",district:"개발지구",rail:"장래 철도"} as const;
+const groups = {station:"역",operating:"운행 노선",rail:"장래 철도"} as const;
 const photos=new Set([...photographedStations,...observationByStation.keys()]);
 const imageGroups=[
   {label:"실사 외관",ids:new Set(siteForStation.keys())},
@@ -26,7 +26,7 @@ export default function MapSearch({choose,overview,openXray,openOverview,vehicle
   const filter=group==="station" ? imageGroups.find(f=>f.label===imageGroup) : undefined;
   const results=findMapEntries(query,group,filter?.ids);
   return <>
-    <input ref={input} type="search" aria-label="지도 검색" placeholder="역·노선·개발계획 검색" value={query}
+    <input ref={input} type="search" aria-label="지도 검색" placeholder="역·노선·장래 철도 검색" value={query}
       onChange={e=>{setQuery(e.target.value);setLimit(10);}}
       onKeyDown={e=>{if(e.key==="Enter" && !e.nativeEvent.isComposing && results[0]) {e.preventDefault();choose(results[0]);}}}/>
     <div className="map-search-scope"><select aria-label="검색 범위" value={group} onChange={e=>{setGroup(e.target.value);setLimit(10);}}>
@@ -34,8 +34,7 @@ export default function MapSearch({choose,overview,openXray,openOverview,vehicle
       {group==="station" && <select aria-label="2026년 이미지 범위" value={imageGroup} onChange={e=>{setImageGroup(e.target.value);setLimit(10);}}>
         <option value="">모든 자료</option>{imageGroups.map(f=><option key={f.label} value={f.label}>{f.label} · {f.ids.size}</option>)}</select>}
       <small>{results.length.toLocaleString("ko-KR")}건</small></div>
-    <div className="map-search-results">{results.slice(0,limit).map(e=><button key={e.kind+e.id} type="button" onClick={()=>choose(e)}
-      aria-label={e.populationText ? `${e.name}, ${e.populationText}` : undefined}>
+    <div className="map-search-results">{results.slice(0,limit).map(e=><button key={e.kind+e.id} type="button" onClick={()=>choose(e)}>
       <span>{e.name}</span><small>{e.detail}</small></button>)}
       {!results.length && <p role="status">검색 결과가 없습니다.</p>}
       {results.length>limit && <button type="button" onClick={()=>setLimit(limit+20)}>더 보기</button>}</div>

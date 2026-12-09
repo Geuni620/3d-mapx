@@ -1,12 +1,11 @@
 import { capitalStations, operatingLines } from "../subway/capital-network";
-import { districtList, plannedPopulationText, railProjects } from "./atlas-data";
+import { railProjects } from "./atlas-data";
 
-export type AtlasSelection = {kind: "station" | "operating" | "district" | "rail"; id: string};
-type Entry = AtlasSelection & {name: string; detail: string; populationText?: string};
+export type AtlasSelection = {kind: "station" | "operating" | "rail"; id: string};
+type Entry = AtlasSelection & {name: string; detail: string};
 const catalog: Entry[] = [
   ...operatingLines.map(l => ({kind: "operating" as const, id: l.id, name: l.label, detail: "운행 노선"})),
   ...capitalStations.map(s => ({kind: "station" as const, id: s.id, name: s.name, detail: s.lineLabel})),
-  ...districtList.map(d => ({kind: "district" as const, id: d.id, name: d.name, detail: d.kind, populationText: plannedPopulationText(d.plannedPopulation)})),
   ...railProjects.map(r => ({kind: "rail" as const, id: r.id, name: r.name, detail: "장래 철도"})),
 ];
 const normalize = (s: string) => s.toLocaleLowerCase().replace(/[\s·-]+/g, "");

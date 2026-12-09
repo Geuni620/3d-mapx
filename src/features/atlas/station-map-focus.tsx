@@ -10,7 +10,7 @@ import type { MapCamera } from "./map-navigation";
 import { platformLevelText } from "../subway/station-public-metrics";
 import { STRUCTURES } from "../subway/station-facilities";
 import { guideStations } from "../subway/station-photographs";
-import { districtList, plannedPopulationText, railBounds, railProjects } from "./atlas-data";
+import { railBounds, railProjects } from "./atlas-data";
 import type { AtlasSelection } from "./map-search";
 import { interchangeLines } from "./line-interchanges";
 
@@ -27,7 +27,6 @@ export default function StationMapFocus({selection,reference,closeup,restore,cha
   const line=selection?.kind==="operating" ? operatingLineById.get(selection.id) : undefined;
   const selectedLine = station ? operatingLineById.get(station.line) : line;
   const lineOverview = Boolean(station && reference === "route");
-  const district=selection?.kind==="district" ? districtList.find(d=>d.id===selection.id) : undefined;
   const project=selection?.kind==="rail" ? railProjects.find(r=>r.id===selection.id) : undefined;
   const options=station ? placementsFor(station) : [];
   const boarding=!!station && reference===BOARDING_VIEW;
@@ -64,7 +63,7 @@ export default function StationMapFocus({selection,reference,closeup,restore,cha
           bearing:stationBearing(station)-62,pitch:61});
       }
     } else {
-      const bounds=selectedLine ? stationBounds(selectedLine.stations) : district?.bounds ?? (project ? railBounds(project) : !selection ? capitalBounds : undefined);
+      const bounds=selectedLine ? stationBounds(selectedLine.stations) : project ? railBounds(project) : !selection ? capitalBounds : undefined;
       if(bounds) {
         const canvas = map.getCanvas();
         const inset = canvas.clientWidth < 600 ? 34 : 65;
@@ -76,14 +75,14 @@ export default function StationMapFocus({selection,reference,closeup,restore,cha
         map.fitBounds(bounds,{padding,bearing:0,pitch:0,maxZoom:16,duration:0});
       }
     }
-  },[ref,selection,station,part,selectedLine,lineOverview,district,project,closeup,restore]);
+  },[ref,selection,station,part,selectedLine,lineOverview,project,closeup,restore]);
   if(!selection) return null;
   const level=station && (STRUCTURES[station.id]?.floor || platformLevelText(station.id));
   const height=station&&stationMapLevel(station.id);
   const transfers = station && interchangeLines.get(station.id);
   return <aside className="map-selection" aria-label="지도 선택">
     <div><strong className="map-selection-title">{selectedLine && <i aria-hidden="true" style={{backgroundColor:selectedLine.color}}/>}
-      {station ? station.name+" · "+station.lineLabel : line?.label ?? district?.name ?? project?.name}</strong>
+      {station ? station.name+" · "+station.lineLabel : line?.label ?? project?.name}</strong>
       <button type="button" aria-label="수도권 전체 지도" onClick={onClose}>×</button></div>
     {line && <small className="map-interchange-key">환승역</small>}
     {station && !lineOverview && <Suspense fallback={null}><StationDepth id={station.id}/></Suspense>}
@@ -91,9 +90,7 @@ export default function StationMapFocus({selection,reference,closeup,restore,cha
     {station && !lineOverview && (boarding || (!closeup && !/^[1-8]$/.test(station.line))) && phase && <small aria-label="열차 예시 상태">열차 예시 · {phase}</small>}
     {station && !lineOverview && <small>{[level,height?.elevated && height.actual!=null ? "승강장 지상 "+height.actual.toFixed(2)+" m" : null,
       nineLayouts[station.id]?.layout,boarding ? "승객·열차는 승차 예시" : closeup && part ? (part.fixed?"출입구·외곽 기준":"역 중심에 배치한 관찰 구간") : "미측정 형상은 근사"].filter(Boolean).join(" · ")}</small>}
-    {(district || project) && <small>{district?.stage ?? project?.stage}{district && !district.bounds ? " · 경계 미확보" : ""}</small>}
-    {district && <div className="map-selection-actions"><b aria-live="polite">{plannedPopulationText(district.plannedPopulation)}</b>
-      <a href={"https://map.jigu.go.kr/dstrc/dstrcInfo.do?gubun=detailInfo&dstrcAppnNo="+district.id} target="_blank" rel="noreferrer">공식 지구정보</a></div>}
+    {project && <small>{project.stage}</small>}
     {station && <div className="map-selection-actions"><button type="button" onClick={()=>change(boarding?"":BOARDING_VIEW,!boarding)}>{boarding?"지도로 돌아가기":"승강장 보기"}</button>
       {!closeup && inspect && /^[1-8]$/.test(station.line) && <button type="button" onClick={()=>inspect({mode:"nearby"})}>가까운 열차 추적</button>}
       {!closeup && inspect && <button type="button" onClick={()=>inspect({mode:"manual"})}>지하 엑스레이</button>}

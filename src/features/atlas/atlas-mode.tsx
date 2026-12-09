@@ -8,7 +8,7 @@ import { REGIONAL_LABEL, REGIONAL_STOP } from "../../components/capital-rail-lay
 import { FOCUS_STOP, OperatingLineDetail, OperatingLineLayers } from "./operating-line-view";
 import { FACILITIES, facilityStationIds, hasPhotoEdges, hasRegisteredEdges, hasPhotographedFloor, photographedFloorFeatures, stationFacilities, STRUCTURES } from "../subway/station-facilities";
 import { SUBWAY_STATION_LABEL_LAYER_ID } from "../subway/subway-layer-ids";
-import { districtList, districtOverview, DISTRICTS, railBounds, railProjects, relatedDistricts } from "./atlas-data";
+import { railBounds, railProjects } from "./atlas-data";
 import { AtlasLayers } from "./atlas-layers";
 import { StationVisualReference } from "./station-visual-reference";
 import type { PhotoEntrance } from "./station-photo-entrance";
@@ -38,16 +38,15 @@ function PlatformDiagram({ layout }: { layout: string }) {
     <div>{parts.map((p, i) => <span key={i} data-track={p === "선로" || undefined}>{p}</span>)}</div></figure>;
 }
 
-export default function AtlasMode({ theme, initial, onClose, onTravel, showPhotoSurfaces, onPhotoSurfaces }: {
-  theme: MapTheme; initial: AtlasSelection | null; onClose: () => void; onTravel: (origin: SubwayCoordinate) => void;
+export default function AtlasMode({ theme, initial, onClose, showPhotoSurfaces, onPhotoSurfaces }: {
+  theme: MapTheme; initial: AtlasSelection | null; onClose: () => void; onTravel?: (origin: SubwayCoordinate) => void;
   showPhotoSurfaces: boolean; onPhotoSurfaces: (visible: boolean) => void;
 }) {
   const { current: mapRef } = useMap();
   const panel = useRef<HTMLElement>(null);
-  const [tab, setTab] = useState<Tab>(initial?.kind ?? "district");
+  const [tab, setTab] = useState<Tab>(initial?.kind ?? "station");
   const [operatingId, setOperatingId] = useState(initial?.kind==="operating" ? initial.id : "GTXA");
   const operating = operatingLineById.get(operatingId)!;
-  const [districtId, setDistrictId] = useState(() => initial?.kind==="district" ? initial.id : districtList[0].id);
   const [railId, setRailId] = useState(initial?.kind==="rail" ? initial.id : "okjeong-pocheon");
   const [stationId, setStationId] = useState(initial?.kind==="station" ? initial.id : firstStation.id);
   const [showArea,setShowArea] = useState<boolean|null>(null);
@@ -57,7 +56,6 @@ export default function AtlasMode({ theme, initial, onClose, onTravel, showPhoto
   const floorDetail = stationDetail === "floor";
   const photoEntrance = typeof stationDetail === "object" ? stationDetail : undefined;
   const [compact, setCompact] = useState(false);
-  const district = districtList.find(d => d.id === districtId)!;
   const rail = railProjects.find(p => p.id === railId)!;
   const station = stations.find(s => s.id === stationId)!;
   const area=useMemo(()=>stationArea(station),[station]);
@@ -69,8 +67,7 @@ export default function AtlasMode({ theme, initial, onClose, onTravel, showPhoto
   const platformRecord=registeredPlatforms.stations[station.id];
   const complexExits = facilities.filter(f=>f.properties.interchange && !facilityStationIds(f).includes(station.id));
   const count = (kind: string) => facilities.filter(f => f.properties.kind === kind).length;
-  const districtSource = `https://map.jigu.go.kr/map/selectDstrcData.json?dstrcNo=${district.id}`;
-  const title = tab === "district" ? district.name : tab === "rail" ? rail.name : tab === "operating" ? operating.label : `${station.name} · ${station.lineLabel}`;
+  const title = tab === "rail" ? rail.name : tab === "operating" ? operating.label : `${station.name} · ${station.lineLabel}`;
   const site = tab === "station" ? siteForStation.get(station.id) : undefined;
   useEffect(() => {
     const map = mapRef?.getMap();
@@ -86,8 +83,8 @@ export default function AtlasMode({ theme, initial, onClose, onTravel, showPhoto
     const fit = () => {
       const mobile = map.getContainer().clientWidth <= 640;
       const padding = { top: mobile ? 64 : 60, right: mobile ? 22 : 360, bottom: mobile ? (panel.current?.offsetHeight ?? 190) + 28 : 54, left: mobile ? 22 : 56 };
-      const bounds = overviewMode ? (tab==="station" || tab==="operating" ? capitalBounds : districtOverview) :
-        tab === "district" ? district.bounds : tab === "rail" ? railBounds(rail) : tab === "operating" ? stationBounds(operating.stations) : null;
+      const bounds = overviewMode ? capitalBounds :
+        tab === "rail" ? railBounds(rail) : tab === "operating" ? stationBounds(operating.stations) : null;
       if (bounds) {
         map.fitBounds(bounds, { padding, pitch: 0, bearing: 0, maxZoom: 15.5, duration: 0 });
       } else if (tab === "station" && photoEntrance) {
@@ -105,7 +102,7 @@ export default function AtlasMode({ theme, initial, onClose, onTravel, showPhoto
       } else if (tab === "station") {
         map.fitBounds(area.bounds,{padding,bearing:-24,pitch:35,maxZoom:18.8,duration:0});
       } else {
-        map.fitBounds(districtOverview, { padding, pitch: 0, bearing: 0, duration: 0 });
+        map.fitBounds(capitalBounds, { padding, pitch: 0, bearing: 0, duration: 0 });
       }
     };
     let frame = 0;
@@ -118,15 +115,14 @@ export default function AtlasMode({ theme, initial, onClose, onTravel, showPhoto
     observer.observe(panel.current);
     schedule();
     return () => { observer.disconnect(); cancelAnimationFrame(frame); };
-  }, [mapRef, tab, district, rail, operating, station, site, area, overviewMode, compact, exteriorDetail, floorDetail, photoEntrance]);
+  }, [mapRef, tab, rail, operating, station, site, area, overviewMode, compact, exteriorDetail, floorDetail, photoEntrance]);
 
   const choose = useCallback((next: Tab, id: string) => {
     setTab(next);
     setShowArea(null);
     setOverviewMode(false);
     setStationDetail("whole");
-    if (next === "district") setDistrictId(id);
-    else if (next === "rail") setRailId(id);
+    if (next === "rail") setRailId(id);
     else if (next === "operating") setOperatingId(id);
     else setStationId(id);
   }, []);
@@ -136,12 +132,12 @@ export default function AtlasMode({ theme, initial, onClose, onTravel, showPhoto
     const pick = (e: MapLayerMouseEvent) => {
       const stationLayers = [SUBWAY_STATION_LABEL_LAYER_ID,REGIONAL_STOP,REGIONAL_LABEL,FOCUS_STOP,"operating-line-names"];
       const layers = (tab === "station" || tab === "operating" ? stationLayers :
-        ["atlas-district-label", "atlas-rail-stop", "atlas-rail-path", "atlas-district-fill"]).filter(id => map.getLayer(id));
+        ["atlas-rail-stop", "atlas-rail-path"]).filter(id => map.getLayer(id));
       if (!layers.length) return;
       const hits = map.queryRenderedFeatures(e.point, { layers });
       const hit = (tab==="rail" && hits.find(f=>f.layer.id.startsWith("atlas-rail") && f.properties.id===railId)) || hits[0];
       if (!hit) return;
-      const next = stationLayers.includes(hit.layer.id) ? "station" : hit.layer.id.startsWith("atlas-rail") ? "rail" : "district";
+      const next = stationLayers.includes(hit.layer.id) ? "station" : "rail";
       choose(next, String(hit.properties.id));
     };
     map.on("click", pick);
@@ -154,31 +150,16 @@ export default function AtlasMode({ theme, initial, onClose, onTravel, showPhoto
         <span className="station-photo-location">{station.name}역 {photoEntrance.ref}번 출구</span>
       </Marker>}
     {tab === "operating" && <OperatingLineLayers line={operating} dark={theme==="dark"} />}
-    {(tab === "rail" || tab === "district") && <AtlasLayers dark={theme === "dark"} districtId={overviewMode || tab !== "district" ? "" : districtId}
-      railId={overviewMode || tab !== "rail" ? "" : railId} />}
+    {tab === "rail" && <AtlasLayers dark={theme === "dark"} railId={overviewMode ? "" : railId} />}
     {areaVisible && <Suspense fallback={null}><AreaView key={station.id} area={area} onMap={()=>setShowArea(false)}/></Suspense>}
-    <section ref={panel} className="atlas-panel" data-compact={compact || undefined} aria-label="수도권 개발계획과 역사">
+    <section ref={panel} className="atlas-panel" data-compact={compact || undefined} aria-label="수도권 철도와 역사">
       <header><h2>{title}</h2><button type="button" className="atlas-fold" onClick={() => setCompact(!compact)} aria-expanded={!compact}>{compact ? "펼치기" : "접기"}</button>
         <button type="button" className="atlas-close" onClick={onClose} aria-label="공간 탐색 닫기">×</button></header>
       <div className="atlas-body">
         <article aria-live="polite">
           {tab==="operating" && <OperatingLineDetail line={operating} choose={id=>choose("station",id)} onProject={id=>choose("rail",id)} />}
-          {tab === "district" && <>
-            <p>{district.location}</p>
-            <dl><Metric label="등록 단계" value={district.stage} />
-              {district.mapStage !== district.stage && <Metric label="공간자료 단계" value={district.mapStage} />}
-              <Metric label="사업기간" value={district.period} /><Metric label="등록 면적" value={district.area ? `${district.area} m²` : null} />
-              <Metric label="근거 법령" value={district.law} /></dl>
-            {!district.bounds && <p>사업지구는 등록됐으며 표시할 경계를 확보하지 못했습니다.</p>}
-            <footer>목록 기준 {DISTRICTS.asOf} · <a href="https://www.jigu.go.kr/index.do" target="_blank" rel="noreferrer">택지정보시스템</a>
-              {district.bounds && <> · <a href={districtSource} target="_blank" rel="noreferrer">경계 원본</a></>}</footer>
-            {railProjects.filter(p => relatedDistricts[p.id]?.includes(districtId)).map(p =>
-              <button className="atlas-related" type="button" key={p.id} onClick={() => choose("rail", p.id)}>연계 철도 · {p.name} ↗</button>)}
-          </>}
           {tab === "rail" && <><p>{rail.note}</p><dl><Metric label="사업 단계" value={rail.stage} /><Metric label="일정" value={rail.schedule} />
-            <Metric label="지도 근거" value={rail.geometryNote} /></dl><footer>{rail.sources.map(s => <a key={s.url} href={s.url} target="_blank" rel="noreferrer">{s.org}</a>)}</footer>
-            {relatedDistricts[rail.id]?.map(id => <button className="atlas-related" key={id} type="button" onClick={() => choose("district", id)}>
-              연계 지구 · {districtList.find(d => d.id === id)?.name} ↗</button>)}</>}
+            <Metric label="지도 근거" value={rail.geometryNote} /></dl><footer>{rail.sources.map(s => <a key={s.url} href={s.url} target="_blank" rel="noreferrer">{s.org}</a>)}</footer></>}
           {tab === "station" && <><div className="station-reference-tabs" role="group" aria-label="역사 보기">
             <button type="button" aria-pressed={areaVisible} onClick={()=>{setStationDetail("whole");setOverviewMode(false);setShowArea(true);}}>{area.section ? "면적·심도 단면" : area.physical ? "전체 배치 3D" : "출입구 위치 보기"}</button>
             <button type="button" aria-pressed={!areaVisible && !overviewMode} onClick={()=>{setStationDetail("whole");setOverviewMode(false);setShowArea(false);}}>지도</button></div>
@@ -223,10 +204,8 @@ export default function AtlasMode({ theme, initial, onClose, onTravel, showPhoto
               {platformRecord && <a href={`https://www.data.go.kr/data/${platformRecord.sources[0]}/fileData.do`} target="_blank" rel="noreferrer">공단 승강장 자료 {registeredPlatforms.asOf}</a>}
               {structure && <a href="https://www.data.go.kr/data/15071319/fileData.do" target="_blank" rel="noreferrer">서울교통공사 역사심도정보</a>}</footer></details></>}
         </article>
-        {(tab === "rail" || tab === "district") && <div className="atlas-legend"><span data-key="housing">공공주택</span><span data-key="land">택지개발</span>
-          <span data-key="urban">도시개발</span><span data-key="rail">계획 철도</span></div>}
-        <div className="atlas-actions"><button type="button" onClick={() => setOverviewMode(!overviewMode)}>{overviewMode ? "선택 위치" : "수도권 전체"}</button>
-          {tab === "district" && district.center && <button type="button" onClick={() => onTravel(district.center!)}>지구 대표점에서 소요시간 비교</button>}</div>
+        {tab === "rail" && <div className="atlas-legend"><span data-key="rail">계획 철도</span></div>}
+        <div className="atlas-actions"><button type="button" onClick={() => setOverviewMode(!overviewMode)}>{overviewMode ? "선택 위치" : "수도권 전체"}</button></div>
       </div>
     </section>
   </>;

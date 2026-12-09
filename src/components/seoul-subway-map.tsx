@@ -129,7 +129,7 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,vehic
       // 소요시간 모드의 지도 클릭은 출발·도착 지정에 쓴다.
       if(travel || e.defaultPrevented) return;
       const map=e.target;
-      const ids=["station-map-exit-labels","focused-line-selected-station","focused-line-stop-label","focused-line-stop",REGIONAL_LABEL,SUBWAY_STATION_LABEL_LAYER_ID,REGIONAL_STOP,"station-map-solids","atlas-rail-selected-stop","atlas-rail-stop","atlas-rail-path","atlas-district-selected-label","atlas-district-label","atlas-district-fill"].filter(id=>map.getLayer(id));
+      const ids=["station-map-exit-labels","focused-line-selected-station","focused-line-stop-label","focused-line-stop",REGIONAL_LABEL,SUBWAY_STATION_LABEL_LAYER_ID,REGIONAL_STOP,"station-map-solids","atlas-rail-selected-stop","atlas-rail-stop","atlas-rail-path"].filter(id=>map.getLayer(id));
       if(!ids.length) return;
       const hits=map.queryRenderedFeatures(e.point,{layers:ids});
       for(const id of ids) {
@@ -137,7 +137,7 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,vehic
         if(!hit) continue;
         const key=hit.properties.station ?? hit.properties.id;
         if(!key) continue;
-        const kind=id.startsWith("atlas-rail")?"rail":id.startsWith("atlas-district")?"district":"station";
+        const kind=id.startsWith("atlas-rail")?"rail":"station";
         // 같은 지점의 열차 선택이 먼저 이벤트를 소비할 수 있게 한다.
         queueMicrotask(() => { if (!e.defaultPrevented) select({kind,id:String(key)},id==="station-map-solids"); });
         return;
@@ -146,7 +146,7 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,vehic
     <CinematicSources.Provider value={sources}>
     <MapThemeColors theme={theme} lighting={lighting}/>
     <MapSky theme={theme}/>
-    <Suspense fallback={null}><Plans dark={theme==="dark"} districtId={selection?.kind==="district"?selection.id:""} railId={selection?.kind==="rail"?selection.id:""} routeFocused={Boolean(selectedLine)}/></Suspense>
+    <Suspense fallback={null}><Plans dark={theme==="dark"} railId={selection?.kind==="rail"?selection.id:""} routeFocused={Boolean(selectedLine)}/></Suspense>
     <CapitalRailLayers theme={theme} routes={!closeup} stations={!closeup} focusedLineId={focusedLineId}/>
     <SeoulSubwayLayers stations={stations} theme={theme} showRouteLabels={false} focusedLineId={focusedLineId}/>
     {!overview && selectedLine && !closeup && <Suspense fallback={null}><FocusedLineStops line={selectedLine} stationId={selectedStation} theme={theme}/></Suspense>}

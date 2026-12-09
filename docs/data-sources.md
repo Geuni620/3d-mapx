@@ -103,14 +103,13 @@
 
 선로의 지상·지하 분류에는 OSM의 터널·교량 태그를, 승강장 정차 위치에는 선로·정차 노드·승강장 외곽을 사용한다. 자료가 부족한 구간에는 대표 치수가 들어간다. 터널 단면과 고가교의 구조 치수는 앱의 근사값이다. [선로 구분 가공](../scripts/generate-track-positions.py) · [정차 위치 대조 결과](platform-berth-audit.json)
 
-## 장래 철도와 개발지구
+## 장래 철도
 
 | 원본과 제공처 | 사용한 판본·이용 조건 | 사용하는 필드와 처리 |
 | --- | --- | --- |
 | 국토교통부·국가철도공단·LH·지자체의 고시, 사업계획, 보도자료. 사업에 따라 언론 보도도 보조 근거로 기록 | 조사 입력 `plans.json` 생성일 2026-11-26, 검토표 2026-12-05. 발표일·기관·원문 URL·근거 등급은 사업별로 다르다. 문서·첨부 도면의 재이용 조건도 원문별로 확인한다. | 19개 장래선에 목표 시점, 준공·영업개통 구분, 정거장, 선형 출처, 불일치 근거, 경로 계산 가능 여부를 기록한다. 입력 해시는 남아 있고 원본 `plans.json`은 저장소에 없다. [사업별 검토표](../scripts/data/future-lines-review.json) · [최종 19개 사업·원문 목록](../src/features/travel-time/data/future-lines.json) · [생성기](../scripts/generate-future-lines.py) |
 | [국토교통부 제5차 국가철도망 구축계획안 공청회](https://www.korea.kr/news/policyNewsView.do?newsId=148977224) · 사업별 정거장 자료 | 공청회 발표 2026-12-04. 월곶판교선은 [시흥시 사업구간](https://www.siheung.go.kr/portal/contents.do?mId=0517020300) 대조. | 2026·2030·2035·2040 비교 연도마다 계산에 쓸 수 있는 네트워크를 구성한다. 사업 단계·운행 가정·정거장 연결에 따라 지도 표시와 경로 반영 범위가 달라진다. 2040은 앱의 장기 비교 연도다. |
-| [택지정보시스템](https://www.jigu.go.kr/index.do) · [국토교통부 택지정보 · 15149148](https://www.data.go.kr/data/15149148/fileData.do) | **실제 수집 경로**는 택지정보시스템 사업 목록·지도 경계·사업 상세 표. 목록 반영일 2026-11-25. 포털에 등록된 택지정보의 이용 조건은 제한 없음, 갱신은 수시(자동). | 지역 코드 11·28·41의 공공주택·택지개발·도시개발 사업을 선별한다. 사업번호로 경계 WKT, 사업 단계·기간·시행자와 계획인구를 연결한다. 147곳 중 139곳에 경계가 있고 8곳은 목록만 있다. 계획인구는 97곳에 기재됐고 50곳은 미기재다. [가공 결과](../src/features/atlas/data/development-districts.json) · [수집·좌표 변환](../scripts/generate-development-districts.py) |
-| 토지이음·LH·지자체 사업자료와 OSM 공사 위치 | 창릉역, GTX-A 평택지제 연장, 동탄 도시철도, 5호선 김포·검단 연장, 서부권 광역급행철도, 면목선 등. 사업별 기준일·문서 조건은 다르다. OSM 선형은 ODbL 1.0. | 지도 탐색에서 사업지구와 정거장의 관계를 보여준다. 창릉역은 LH의 2030년 목표와 OSM 공사 위치를 표시한다. 끝점·계획만 확인된 사업에는 실제 중간 선형이나 환승을 추가하지 않는다. [프로젝트별 출처 목록](../src/features/atlas/atlas-data.ts) · [추가 OSM 선형 추출](../scripts/generate-rail-alignments.py) |
+| 토지이음·LH·지자체 사업자료와 OSM 공사 위치 | 창릉역, GTX-A 평택지제 연장, 동탄 도시철도, 5호선 김포·검단 연장, 서부권 광역급행철도, 면목선 등. 사업별 기준일·문서 조건은 다르다. OSM 선형은 ODbL 1.0. | 지도 탐색에서 장래 철도 사업과 정거장을 보여준다. 창릉역은 LH의 2030년 목표와 OSM 공사 위치를 표시한다. 끝점·계획만 확인된 사업에는 실제 중간 선형이나 환승을 추가하지 않는다. [프로젝트별 출처 목록](../src/features/atlas/atlas-data.ts) · [추가 OSM 선형 추출](../scripts/generate-rail-alignments.py) |
 
 **소요시간에 들어가는 근거의 예.** GTX-B 마석~청량리 23분은 국토교통부 발표값이고, 동북선 30.9km/h는 서울시 자료의 표정속도다. 별도 값이 없는 GTX 구간에 쓰는 80km/h와 10분 배차는 앱 가정이다. 사업별 표의 목표와 준공 일정을 현재 서비스 중인 시간표처럼 해석하지 않는다. [GTX-B 발표](https://www.korea.kr/news/policyNewsView.do?newsId=148926423) · [동북선 설명](https://mediahub.seoul.go.kr/archives/2006289) · [계산에 쓰는 값과 보도 출처](../src/features/travel-time/travel-time-parameters.ts)
 

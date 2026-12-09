@@ -10,7 +10,6 @@ import { SUBWAY_LINES } from "../subway/subway-constants";
 import { createInitialSubwayLayerVisibility } from "../subway/subway-layer-visibility";
 import { createSubwayDeckLayers, createSubwayRoutePaths, createSubwayVisualLevel } from "../subway/subway-paths";
 import { AtlasLayers } from "./atlas-layers";
-import { districtLabels, plannedPopulationText } from "./atlas-data";
 import FocusedLineStops from "./focused-line-stops";
 import { focusStops, interchangeLines } from "./line-interchanges";
 import { findMapEntries } from "./map-search-data";
@@ -38,28 +37,6 @@ function mapLayers(content: ReactNode) {
   return new Map(layers.map(layer => [layer.id, layer]));
 }
 
-it("선택 지구는 작은 이름부터 정확한 인구까지 확대 단계에 맞춰 한 번 표시한다", () => {
-  const district = findMapEntries("광명하안2", "district")[0];
-  expect(district.populationText).toBe("계획인구 8,948명");
-  const label = districtLabels.features.find(f => f.properties.id === district.id)!;
-  const plans = mapLayers(<AtlasLayers districtId={district.id} railId="" dark/>);
-  expect(plans.get("atlas-district-label")?.layout?.visibility).toBe("none");
-  const selected = plans.get("atlas-district-selected-label");
-  if (selected?.type !== "symbol") throw new Error("선택 지구 라벨이 없습니다");
-  const compiled = spec.createPropertyExpression(selected.layout?.["text-field"], spec.latest.layout_symbol["text-field"]);
-  expect(compiled.result).toBe("success");
-  const at = (zoom: number) => compiled.value.evaluate({zoom}, {type: 1, properties: label.properties}).toString();
-  expect(at(9)).toBe("광명하안2");
-  expect(at(12)).toBe("광명하안2 · 8,948명");
-  expect(at(14)).toBe("광명하안2\n계획인구 8,948명");
-  const detail = renderToStaticMarkup(<StationMapFocus selection={district} reference="" closeup={false} phase="" change={()=>{}} onClose={()=>{}}/>);
-  expect(detail).toContain("광명하안2 공공주택지구");
-  expect(detail).toContain("계획인구 8,948명");
-  expect(plannedPopulationText(0)).toBe("계획인구 0명");
-  expect(plannedPopulationText(null)).toBe("계획인구 미기재");
-  expect(districtLabels.features.find(f => f.properties.id === "41281KL2006002")?.properties.detail).toContain("미기재");
-});
-
 it.each([
   ["2호선", "operating", "2", [2]], ["GTX-A", "operating", "GTXA", []], ["9호선", "operating", "L9", []],
   ["2호선구의역", "station", "2", [2]], ["성남역 GTX-A", "station", "GTXA", []],
@@ -76,13 +53,11 @@ it.each([
   expect(mapTrainLines()).toBe(SUBWAY_LINES);
 });
 
-it("운행 노선 선택 중 계획 라벨을 물리고 해제하면 원래 레이어를 복원한다", () => {
-  const active = mapLayers(<AtlasLayers districtId="" railId="" dark routeFocused/>);
-  const overview = mapLayers(<AtlasLayers districtId="" railId="" dark/>);
-  expect(active.get("atlas-district-label")?.layout?.visibility).toBe("none");
-  expect(overview.get("atlas-district-label")?.layout?.visibility).toBe("visible");
+it("운행 노선 선택 중 장래 철도 레이어를 물리고 해제하면 원래 레이어를 복원한다", () => {
+  const active = mapLayers(<AtlasLayers railId="" dark routeFocused/>);
+  const overview = mapLayers(<AtlasLayers railId="" dark/>);
   expect(active.get("atlas-rail-path")?.paint).not.toEqual(overview.get("atlas-rail-path")?.paint);
-  const rail = mapLayers(<AtlasLayers districtId="" railId="gtxa-changneung" dark/>);
+  const rail = mapLayers(<AtlasLayers railId="gtxa-changneung" dark/>);
   expect(rail.get("atlas-rail-selected-stop")).toMatchObject({type: "circle", filter: ["==", ["get", "id"], "gtxa-changneung"]});
 });
 
@@ -122,7 +97,7 @@ it("동명이역을 분리하고 호선별 명칭이 다른 환승역도 같은 
   expect(overlay.get("focused-line-selected-station")).toMatchObject({filter: ["==", ["get", "id"], "GJ:신촌"]});
 });
 
-it("낮 테마에서는 지도 위 노선·역·개발계획 라벨이 밝은 바탕용 색으로 바뀐다", () => {
+it("낮 테마에서는 지도 위 노선·역·장래 철도 라벨이 밝은 바탕용 색으로 바뀐다", () => {
   const line = operatingLineById.get("GJ")!;
   const textColor = (layers: Map<string, LayerSpecification>, id: string) =>
     (layers.get(id) as {paint: Record<string, unknown>}).paint["text-color"];
@@ -132,7 +107,7 @@ it("낮 테마에서는 지도 위 노선·역·개발계획 라벨이 밝은 �
   expect(textColor(day, "focused-line-stop-label")).toBe("#183327");
   const rails = (theme: "light" | "dark") => mapLayers(<CapitalRailLayers theme={theme} routes stations/>);
   expect([...rails("light").values()].map(l => JSON.stringify(l))).not.toEqual([...rails("dark").values()].map(l => JSON.stringify(l)));
-  const plans = (dark: boolean) => JSON.stringify([...mapLayers(<AtlasLayers dark={dark} districtId="" railId=""/>).values()]);
+  const plans = (dark: boolean) => JSON.stringify([...mapLayers(<AtlasLayers dark={dark} railId=""/>).values()]);
   expect(plans(false)).not.toBe(plans(true));
 });
 

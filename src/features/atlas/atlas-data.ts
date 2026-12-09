@@ -1,42 +1,8 @@
-import districtRaw from "./data/development-districts.json?raw";
 import futureRaw from "../travel-time/data/future-lines.json?raw";
 import alignments from "./data/rail-alignments.json";
 import type { FutureLineData } from "../travel-time/travel-time-data";
 
 export type Bounds = [west: number, south: number, east: number, north: number];
-export type DistrictKind = "공공주택" | "택지개발" | "도시개발";
-interface District {
-  id: string; name: string; kind: DistrictKind; stage: string; location: string;
-  plannedPopulation:number|null;
-  mapStage?: string; period?: string; area?: string; law?: string; operator?: string;
-  bounds?: Bounds; center?: [number, number];
-}
-export const DISTRICTS: GeoJSON.FeatureCollection<GeoJSON.Polygon | GeoJSON.MultiPolygon, District> &
-  { asOf: string; missing: District[] } = JSON.parse(districtRaw);
-export const districtList = [...DISTRICTS.features.map(f => f.properties), ...DISTRICTS.missing]
-  .sort((a, b) => a.name.localeCompare(b.name, "ko"));
-export const districtOverview = DISTRICTS.features.reduce<Bounds>((all, { properties }) => {
-  const [w, s, e, n] = properties.bounds!;
-  return [Math.min(w, all[0]), Math.min(s, all[1]), Math.max(e, all[2]), Math.max(n, all[3])];
-}, [Infinity, Infinity, -Infinity, -Infinity]);
-const populationNumber = new Intl.NumberFormat("ko-KR");
-export function plannedPopulationText(population: number | null) {
-  return population === null ? "계획인구 미기재" : `계획인구 ${populationNumber.format(population)}명`;
-}
-
-export const districtLabels = { type: "FeatureCollection" as const, features: DISTRICTS.features.map(({ properties: district }) => {
-  const name = district.name.replace(/\s*(공공주택지구|택지개발사업(?: 예정지구)?|도시개발(?:구역|사업))$/, "");
-  const population = district.plannedPopulation;
-  return {
-    type: "Feature" as const,
-    properties: {
-      id: district.id, name,
-      compact: population === null ? name : `${name} · ${populationNumber.format(population)}명`,
-      detail: `${name}\n${plannedPopulationText(population)}`,
-    },
-    geometry: { type: "Point" as const, coordinates: district.center! },
-  };
-}) };
 
 export interface RailProject {
   id: string; name: string; stage: string; note: string; schedule: string; geometryNote: string;
@@ -96,15 +62,6 @@ const newRails: RailProject[] = [
     paths: [], points: [{ name: "청량리", coordinate: [127.0461638, 37.5806105] }, { name: "신내", coordinate: [127.1046462, 37.6124026] }],
     sources: [{ org: "서울특별시 · 기본계획안 공고", url: "https://www.seoul.go.kr/news/news_notice.do?nttNo=467266" }] },
 ];
-// 사업자·지자체 원문에 명시된 연계만 노출한다. 지구 근처에 선이 있다는 이유로 환승을 만들지 않는다.
-export const relatedDistricts: Record<string, string[] | undefined> = {
-  "gtxa-changneung": ["41280MX2020001"],
-  "gtxa-pyeongtaek": ["41220LH2025001"],
-  GOYANG_EP: ["41280MX2020001"],
-  "okjeong-pocheon": ["41630KL2004002"],
-  "gimpo-geomdan": ["28260MX2007002", "41570LH2024001"],
-  GHN: ["41360MX2019001"],
-};
 const atlasIds = new Set(newRails.map(project => project.id));
 export const railProjects: RailProject[] = [...newRails, ...catalog.lines.filter(line => !atlasIds.has(line.id)).map(line => ({
   id: line.id, name: line.name, stage: line.stage, note: line.statusNote,
@@ -123,10 +80,6 @@ export const railStops = { type: "FeatureCollection" as const, features: railPro
 
 export function railBounds(project: RailProject): Bounds | undefined {
   const points = [...project.paths.flat(), ...project.points.map(p => p.coordinate)];
-  for (const id of relatedDistricts[project.id] ?? []) {
-    const bounds = districtList.find(d => d.id === id)?.bounds;
-    if (bounds) points.push(bounds.slice(0, 2), bounds.slice(2));
-  }
   if (!points.length) return undefined;
   const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
   return [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
