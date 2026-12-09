@@ -35,7 +35,6 @@ export function mapEntry(search:string) {
   let selection:AtlasSelection|null=null;
   if(capital.station) selection={kind:"station",id:capital.station};
   else if(capital.line) selection={kind:"operating",id:capital.line};
-  else if(params.get("district")) selection={kind:"district",id:params.get("district")!};
   else if(params.get("rail")) selection={kind:"rail",id:params.get("rail")!};
   let camera: MapCamera | undefined;
   const pair = params.get("center")?.split(",");

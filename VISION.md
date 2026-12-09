@@ -6,21 +6,19 @@
 
 포트폴리오 목표는 `Real-time Korea Transit 3D Operations & HMI Console`이다. 지도를 중심으로 지하철 노선, 이동 중인 열차, 운영 상태, replay control, 이후 HMI 스타일의 3D telemetry를 보여줄 수 있는 애플리케이션을 목표로 한다.
 
-## 수도권 개발계획과 역사 시설
+## 수도권 철도와 역사 시설
 
 녹화용 조명은 URL에서 명시적으로 켠다. 상세 지도에서 기존 모형이 그림자와 환경광을 공유하며, 구의·연신내 주변의 창 배열과 점등은 촬영용 시각적 근사다. 소요시간 지도에서는 기본 표현을 사용한다.
 
 역사 외관과 승강장 마감은 촬영일이 확인된 2026년 현장 사진을 기준으로 삼는다. 지상 외관은 OSM 외곽·출구 좌표와 사진의 관찰면을 대조한다. 치수를 추정한 부분은 모형에 설명을 붙인다. 서울교통공사의 2026년 8월 31일자 역이용안내도는 별도의 배치 근거로 연결한다. [역이용안내도](https://www.data.go.kr/data/15004974/fileData.do)
 
-수도권에서 개발지구와 장래 철도의 위치 관계를 읽고, 역 단위로 확대해 승객이 이용하는 공간을 확인한다. 택지개발사업, 공공주택지구, 도시개발구역은 국토교통부 택지정보시스템의 사업별 경계와 등록 단계를 사용한다. 사업기간은 지구 조성 일정으로 표시하며, 아파트 입주일이나 철도 개통일을 유추하는 데 쓰지 않는다. [택지정보 원본](https://www.data.go.kr/data/15149148/fileData.do)
+수도권 운행 철도와 장래 철도의 위치 관계를 읽고, 역 단위로 확대해 승객이 이용하는 공간을 확인한다. 택지개발·공공주택·도시개발 지구 오버레이는 철도·역사 색상과 실시간 3D 모빌리티 경험에 집중하기 위해 제거했다.
 
 장래 철도는 사업 단계, 개통 근거, 선형 출처를 함께 표시한다. 정거장 간 운행 자료가 없는 추가 사업은 지도에서 살펴볼 수 있다. 역사는 기존 노선별 역 노드를 보존하고 OSM에 매핑된 승강장, 역사 건물, 출입구를 상세 줌에 겹친다. 지도상의 역사 외곽과 실측 높이에는 출처가 있는 값만 쓴다. [OSM 자료](https://www.openstreetmap.org/copyright)
 
-| 기존 지도에 없던 요소 | 2026년 12월 3일 구현 범위 |
+| 요소 | 구현 범위 |
 | --- | --- |
-| 개발지구의 공간적 범위와 진행 단계 | 택지정보시스템 11월 25일 목록에서 서울·인천·경기 사업명에 택지개발·공공주택지구·도시개발이 포함되고 지정~부분준공 단계인 147건을 추렸다. 경계가 있는 139건은 다중 구역과 내부 구멍을 보존해 단순화했고 8건은 목록에만 싣는다. 목록 단계와 공간자료의 단계가 다르면 둘 다 표시한다. |
-| 개발지구와 철도 사업의 관계 | 장래 철도 25건을 표시한다. 소요시간 시나리오와 겹치는 옥정–포천·우이신설 연장도 지도에서는 사업별로 한 번씩 표시한다. 일부 OSM 선형과 기존역 위치는 공식 정거장 좌표와 구별한다. 왕숙·옥정·검단·김포한강2는 자료에서 연계를 확인한 사업으로 이동할 수 있다. |
-| 지구 단위 접근성 비교 | 경계 내부의 대표점을 기존 연도별 소요시간 모드의 출발점으로 전달한다. 결과는 해당 지점에서 출발하는 추정치이며 지구 전체의 평균, 입주율, 신규 열차 수요는 산정하지 않는다. |
+| 장래 철도 사업 | 장래 철도 25건을 표시한다. 소요시간 시나리오와 겹치는 옥정–포천·우이신설 연장도 지도에서는 사업별로 한 번씩 표시한다. 일부 OSM 선형과 기존역 위치는 공식 정거장 좌표와 구별한다. |
 | 호선별 역사와 승객 공간 | 일반 지도와 공간 탐색에서 수도권 전철 24개 노선의 역 800건을 선택할 수 있다. 환승역은 노선별로 세고 공용 시설은 OSM 객체 ID로 한 번만 그린다. 코레일 원본의 수도권 12개 등록 구간 303행을 여객 운행계통의 역 ID에 대응시켰다. [국가철도공단 역사정보](https://data.kric.go.kr/rips/M_01_01/detail.do?id=32) |
 | 승강장 높이와 형식 | 서울교통공사 276개 호선별 역에 층·승강장 형식을 연결하고 원본에 값이 있는 곳에서 승강장 기준 심도를 표시한다. 단일 호선 승강장은 기존 선로 고도에 레일과 승강장의 높이 차를 적용한다. 깊이 또는 호선 귀속이 불명확하면 지표에 투영한다. 건물은 OSM 높이를 우선하고, 지상 층수만 있는 건물에는 층당 3.5m를 적용한 근사 높이를 표시한다. |
 
@@ -34,7 +32,7 @@ LH는 2026-09-30에 GTX-A 창릉역의 2030년 개통 예정과 고양은평선�
 
 용인경전철 기흥역에는 용인특례시가 공공누리 제1유형으로 개방한 9월 17일 촬영본을 사용했다. 사진 상단의 환승 안내판과 타일만 잘라 수록하고, 재질별 크레디트에 원문·촬영일·가공 범위를 남긴다. GTX-A 대곡역은 5월 5일 직접 탑승한 기록과 원본 촬영일이 일치하는 승강장 부분을 자체 도형으로 표현했다. [용인시 원문](https://www.yongin.go.kr/user/bbs/BD_selectBbs.do?q_bbsCode=1020&q_bbscttSn=20260921082133329) · [대곡역 촬영 원문](https://watakawa.hatenablog.com/entry/2026/10/12/190000)
 
-기본 화면은 하나의 지리 지도다. 수도권 전체에서는 운행 노선·계획 선형·사업지구를 표시하고, 가까이에서만 실제 외관 파일과 역별 재질을 읽는다. 근거가 있는 승강장 외곽은 그대로 사용한다. 지하 여객층은 지표에서 읽는 절개 표현이며, 외곽이 없는 곳은 노선 방향에 맞춘 대표 형상이다. 출입구 좌표는 공개 자료에 고정한다. 9호선 승강장 형식은 운영사 역 정보와 대조했다. [구반포역 구조](https://www.metro9.co.kr/prog/subwayInfo/kor/sub01_01/infoAjax.do?sbwyNo=4121)
+기본 화면은 하나의 지리 지도다. 수도권 전체에서는 운행 노선·계획 선형을 표시하고, 가까이에서만 실제 외관 파일과 역별 재질을 읽는다. 근거가 있는 승강장 외곽은 그대로 사용한다. 지하 여객층은 지표에서 읽는 절개 표현이며, 외곽이 없는 곳은 노선 방향에 맞춘 대표 형상이다. 출입구 좌표는 공개 자료에 고정한다. 9호선 승강장 형식은 운영사 역 정보와 대조했다. [구반포역 구조](https://www.metro9.co.kr/prog/subwayInfo/kor/sub01_01/infoAjax.do?sbwyNo=4121)
 
 구의역 2호선은 등록 승강장 높이 14.60m와 궤도 높이 13.50m를 기준으로 승강장과 고가 상판을 올린다. 교각·보·지붕과 계단 세부 치수는 근사다. 역사를 클릭하면 같은 지도 좌표에서 승차 장면으로 이동한다. 승객 이동과 문 개폐는 예시로 표시하며, 뒤로 가면 이전 지도 카메라를 복원한다. [서울교통공사 역사 심도](https://www.data.go.kr/data/15071319/fileData.do)
 
@@ -45,8 +43,6 @@ LH는 2026-09-30에 GTX-A 창릉역의 2030년 개통 예정과 고양은평선�
 연속 선형 안의 각진 꼭짓점은 주변 선분에 접하는 짧은 곡선으로 표시한다. 분기와 운행 단절을 보존하며, 시간표 위치는 원래 경로의 누적거리로 찾는다. 전체 지도에서는 노선을 따라갈 수 있고, 건물 높이가 보이는 상세 배율에서는 물체의 앞뒤 관계를 반영한다. 역 검색 후 노선 전체를 볼 때는 선택역과 환승 지점이 남는다. 첫 화면은 선로와 운영 구간 자료를 읽고, 열차 시간표와 정차 계산 자료는 열차가 보이는 배율에서 읽는다.
 
 계양역은 인천교통공사의 2026년 10월 15일 사진으로 확인한 공용 1번 출입구 정면을 공항철도와 인천1호선에서 공유한다. 사진 원문을 연결하고 차양, 기둥, 유리창과 역명 표지를 근사했다. [인천교통공사 현장 사진](https://www.ictr.or.kr/main/bbs/bbsMsgDetail.do?bcd=report&msg_seq=3441)
-
-개발지구마다 택지정보시스템의 동일 사업번호 상세 표에서 계획인구를 읽는다. 147개 사업 중 97곳은 수치를, 고시문 미기재인 50곳은 미기재 상태를 표시한다. [남양주왕숙 공식 지구정보](https://map.jigu.go.kr/dstrc/dstrcInfo.do?gubun=detailInfo&dstrcAppnNo=41360MX2019001)
 
 인천2호선 가정역은 12월 3일 개통 자료로 2번 출구 지상 외관을, 서해구청역은 7월 14일 연주 사진으로 대합실의 피아노와 벤치를 구성했다. 서해구청역은 승강장 사진을 이미 수록해 역 수에 한 번만 포함한다. [가정역 개통 사진](https://www.ictr.or.kr/main/bbs/bbsMsgDetail.do?bcd=report&msg_seq=3479) · [서해구청역 대합실 사진](https://www.ictr.or.kr/main/bbs/bbsMsgDetail.do?bcd=report&msg_seq=3406)
 
@@ -72,7 +68,7 @@ LH는 2026-09-30에 GTX-A 창릉역의 2030년 개통 예정과 고양은평선�
 
 사진 근거는 `station-photos-2026.json`, 관찰면은 `station-surface-samples.json`에서 관리한다. `scripts/generate-station-surfaces.py`와 `scripts/generate-station-site-models.py`가 재질과 GLB를, `scripts/generate-photo-platform-edges.py`가 지도에 표시할 승강장 변을 만든다. `scripts/generate-station-coverage.py`는 집계와 출처 목록을 갱신한다. 공식 안내도는 `scripts/generate-station-guides.py`에 2026-08-31 ZIP을 전달해 변환한다.
 
-지구 갱신은 `scripts/generate-development-districts.py`, OSM 시설과 추가 선형 갱신은 `scripts/generate-station-facilities.py`와 `scripts/generate-rail-alignments.py`를 사용한다. 서울교통공사 CSV는 기존 `scripts/generate-subway-elevations.py`가 선로 높이와 승강장 자료를 함께 생성한다. [경기도 옥정–포천 승인](https://gnews.gg.go.kr/briefing/brief_gongbo_view.do?BS_CODE=s017&number=66542) · [화성특례시 동탄 도시철도](https://www.hscity.go.kr/www/user/bbs/BD_selectBbs.do?q_bbsCode=1051&q_bbscttSn=20261102155554023) · [서울시 우이신설 연장](https://news.seoul.go.kr/citybuild/archives/528900) · [김포·검단 연장](https://gimpo.go.kr/portal/contents.do?key=11402) · [서부권 광역급행철도](https://www.gimpo.go.kr/portal/contents.do?key=11403) · [면목선 기본계획안](https://www.seoul.go.kr/news/news_notice.do?nttNo=467266)
+OSM 시설과 추가 선형 갱신은 `scripts/generate-station-facilities.py`와 `scripts/generate-rail-alignments.py`를 사용한다. 서울교통공사 CSV는 기존 `scripts/generate-subway-elevations.py`가 선로 높이와 승강장 자료를 함께 생성한다. [경기도 옥정–포천 승인](https://gnews.gg.go.kr/briefing/brief_gongbo_view.do?BS_CODE=s017&number=66542) · [화성특례시 동탄 도시철도](https://www.hscity.go.kr/www/user/bbs/BD_selectBbs.do?q_bbsCode=1051&q_bbscttSn=20261102155554023) · [서울시 우이신설 연장](https://news.seoul.go.kr/citybuild/archives/528900) · [김포·검단 연장](https://gimpo.go.kr/portal/contents.do?key=11402) · [서부권 광역급행철도](https://www.gimpo.go.kr/portal/contents.do?key=11403) · [면목선 기본계획안](https://www.seoul.go.kr/news/news_notice.do?nttNo=467266)
 
 ## 현재 시작점
 

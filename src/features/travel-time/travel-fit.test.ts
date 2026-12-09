@@ -22,7 +22,7 @@ describe("소요시간 경로 맞춤", () => {
   it("공유 링크는 소요시간 패널로 열고, 역 선택이 함께 있으면 역 화면이 우선이다", () => {
     expect(travelEntry("?travel=1&od=%EC%82%BC%EC%84%B1,%EC%88%98%EC%9B%90&year=2040")).toBe(true);
     expect(travelEntry("?od=%EC%82%BC%EC%84%B1,%EC%88%98%EC%9B%90")).toBe(true);
-    expect(travelEntry("?district=test&travel=1")).toBe(false);
+    expect(travelEntry("?rail=gtxa-changneung&travel=1")).toBe(false);
     expect(travelEntry("?year=2040")).toBe(false);
   });
 });
