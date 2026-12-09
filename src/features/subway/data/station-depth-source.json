@@ -1,0 +1,1070 @@
+{
+  "datasetName": "서울교통공사_역사심도정보",
+  "originalFilename": "서울교통공사_역사심도정보_20250814.csv",
+  "localCopy": "scripts/data/seoul-metro-station-depth-20250814.csv",
+  "referenceDate": "2025-08-14",
+  "sourceUrl": "https://www.data.go.kr/data/15071319/fileData.do",
+  "provider": "서울교통공사",
+  "license": "이용허락범위 제한 없음",
+  "sha256": "1b285d37314ad08e6967a796d9fc8a4e7bce053e5ab1d039a78218f500d48b45",
+  "summary": {
+    "csvRows": 276,
+    "matchedStations": 276,
+    "totalAppStationsLines1To8": 420,
+    "unmatchedAppStationsLines1To8": 144,
+    "additionalOfficialLine7Stations": 11,
+    "byLine": {
+      "1": {
+        "matched": 10,
+        "total": 102,
+        "unmatched": 92
+      },
+      "2": {
+        "matched": 50,
+        "total": 51,
+        "unmatched": 1
+      },
+      "3": {
+        "matched": 34,
+        "total": 44,
+        "unmatched": 10
+      },
+      "4": {
+        "matched": 26,
+        "total": 51,
+        "unmatched": 25
+      },
+      "5": {
+        "matched": 56,
+        "total": 56,
+        "unmatched": 0
+      },
+      "6": {
+        "matched": 39,
+        "total": 39,
+        "unmatched": 0
+      },
+      "7": {
+        "matched": 42,
+        "total": 53,
+        "unmatched": 11
+      },
+      "8": {
+        "matched": 19,
+        "total": 24,
+        "unmatched": 5
+      }
+    }
+  },
+  "unmatchedCsvRows": [],
+  "unmatchedAppStations": [
+    {
+      "id": "osm-node-5050088114",
+      "line": 1,
+      "name": "가능",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5896638406",
+      "line": 1,
+      "name": "가산디지털단지",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5902086057",
+      "line": 1,
+      "name": "간석",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5900500352",
+      "line": 1,
+      "name": "개봉",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5896638413",
+      "line": 1,
+      "name": "관악",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5773411574",
+      "line": 1,
+      "name": "광명",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-4247043884",
+      "line": 1,
+      "name": "광운대",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5896638405",
+      "line": 1,
+      "name": "구로",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5900500360",
+      "line": 1,
+      "name": "구일",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-3426723656",
+      "line": 1,
+      "name": "군포",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-3405090091",
+      "line": 1,
+      "name": "금정",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-4988033142",
+      "line": 1,
+      "name": "금천구청",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-3426723659",
+      "line": 1,
+      "name": "남영",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-3215386387",
+      "line": 1,
+      "name": "노량진",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5050088101",
+      "line": 1,
+      "name": "녹양",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5899116511",
+      "line": 1,
+      "name": "녹천",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-3426723663",
+      "line": 1,
+      "name": "당정",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5900362274",
+      "line": 1,
+      "name": "대방",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-4656708833",
+      "line": 1,
+      "name": "덕계",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-582888528",
+      "line": 1,
+      "name": "덕정",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5899116545",
+      "line": 1,
+      "name": "도봉",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5899116547",
+      "line": 1,
+      "name": "도봉산",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5902086029",
+      "line": 1,
+      "name": "도원",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5786977878",
+      "line": 1,
+      "name": "도화",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5896638407",
+      "line": 1,
+      "name": "독산",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-3426723671",
+      "line": 1,
+      "name": "동두천",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-3426723672",
+      "line": 1,
+      "name": "동두천중앙",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5902086065",
+      "line": 1,
+      "name": "동암",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5902086019",
+      "line": 1,
+      "name": "동인천",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-4752396541",
+      "line": 1,
+      "name": "두정",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5898870259",
+      "line": 1,
+      "name": "망월사",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-3426723675",
+      "line": 1,
+      "name": "명학",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5899116540",
+      "line": 1,
+      "name": "방학",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5894627116",
+      "line": 1,
+      "name": "배방",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5902086073",
+      "line": 1,
+      "name": "백운",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-4954074038",
+      "line": 1,
+      "name": "병점",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-582888494",
+      "line": 1,
+      "name": "보산",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5894856981",
+      "line": 1,
+      "name": "봉명",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5902086889",
+      "line": 1,
+      "name": "부개",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5900500305",
+      "line": 1,
+      "name": "부천",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5585685808",
+      "line": 1,
+      "name": "부평",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5904958057",
+      "line": 1,
+      "name": "서동탄",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5896286360",
+      "line": 1,
+      "name": "서정리",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5899214139",
+      "line": 1,
+      "name": "석계",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5896638408",
+      "line": 1,
+      "name": "석수",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-3426723681",
+      "line": 1,
+      "name": "성균관대",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5895868463",
+      "line": 1,
+      "name": "성환",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5896399383",
+      "line": 1,
+      "name": "세류",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5896284768",
+      "line": 1,
+      "name": "세마",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5900500321",
+      "line": 1,
+      "name": "소사",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-8068257770",
+      "line": 1,
+      "name": "소요산",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5902086897",
+      "line": 1,
+      "name": "송내",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5896286340",
+      "line": 1,
+      "name": "송탄",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5896399354",
+      "line": 1,
+      "name": "수원",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-3213703909",
+      "line": 1,
+      "name": "신길",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5900362223",
+      "line": 1,
+      "name": "신도림",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-4246459981",
+      "line": 1,
+      "name": "신이문",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-8874550904",
+      "line": 1,
+      "name": "신창",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5894856995",
+      "line": 1,
+      "name": "쌍용",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5894857008",
+      "line": 1,
+      "name": "아산",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5896638421",
+      "line": 1,
+      "name": "안양",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5050088099",
+      "line": 1,
+      "name": "양주",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5900500331",
+      "line": 1,
+      "name": "역곡",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-10989473140",
+      "line": 1,
+      "name": "연천",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-355172683",
+      "line": 1,
+      "name": "영등포",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5900500344",
+      "line": 1,
+      "name": "오류동",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-3427906851",
+      "line": 1,
+      "name": "오산",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-3427906850",
+      "line": 1,
+      "name": "오산대",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-3174423898",
+      "line": 1,
+      "name": "온수",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-8890027524",
+      "line": 1,
+      "name": "온양온천",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5899527480",
+      "line": 1,
+      "name": "외대앞",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-3834816087",
+      "line": 1,
+      "name": "용산",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5899214149",
+      "line": 1,
+      "name": "월계",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-3426724594",
+      "line": 1,
+      "name": "의왕",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5898870263",
+      "line": 1,
+      "name": "의정부",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5204562065",
+      "line": 1,
+      "name": "인천",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-11433141475",
+      "line": 1,
+      "name": "전곡",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5902086037",
+      "line": 1,
+      "name": "제물포",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5902086051",
+      "line": 1,
+      "name": "주안",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5904751239",
+      "line": 1,
+      "name": "중동",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-3426724599",
+      "line": 1,
+      "name": "지행",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5895878219",
+      "line": 1,
+      "name": "직산",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5896286320",
+      "line": 1,
+      "name": "진위",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5826529389",
+      "line": 1,
+      "name": "창동",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5895878281",
+      "line": 1,
+      "name": "천안",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-11433141477",
+      "line": 1,
+      "name": "청산",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-9213388326",
+      "line": 1,
+      "name": "탕정",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5896031470",
+      "line": 1,
+      "name": "평택",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5896286370",
+      "line": 1,
+      "name": "평택지제",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5896399353",
+      "line": 1,
+      "name": "화서",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5899527478",
+      "line": 1,
+      "name": "회기",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-4520041007",
+      "line": 1,
+      "name": "회룡",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-6033364443",
+      "line": 2,
+      "name": "까치산",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Listed under Line 5 in official CSV (remark: 2호선(지선)환승)"
+    },
+    {
+      "id": "osm-node-5991942704",
+      "line": 3,
+      "name": "대곡",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5991942716",
+      "line": 3,
+      "name": "대화",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5991942714",
+      "line": 3,
+      "name": "마두",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5991942749",
+      "line": 3,
+      "name": "백석",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5991943839",
+      "line": 3,
+      "name": "삼송",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5991942705",
+      "line": 3,
+      "name": "원당",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5991943836",
+      "line": 3,
+      "name": "원흥",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5991942740",
+      "line": 3,
+      "name": "정발산",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5991942711",
+      "line": 3,
+      "name": "주엽",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5991943794",
+      "line": 3,
+      "name": "화정",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-1700849987",
+      "line": 4,
+      "name": "경마공원",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5911861688",
+      "line": 4,
+      "name": "고잔",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-1700849959",
+      "line": 4,
+      "name": "과천",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-10795263940",
+      "line": 4,
+      "name": "금정",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-7366159470",
+      "line": 4,
+      "name": "대공원",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-4974511651",
+      "line": 4,
+      "name": "대야미",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-4974511636",
+      "line": 4,
+      "name": "반월",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-355173124",
+      "line": 4,
+      "name": "범계",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-9589229142",
+      "line": 4,
+      "name": "별내별가람",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Jinjeop Line extension (not included in Seoul Metro CSV)"
+    },
+    {
+      "id": "osm-node-5347811351",
+      "line": 4,
+      "name": "산본",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5911861550",
+      "line": 4,
+      "name": "상록수",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-3870730016",
+      "line": 4,
+      "name": "선바위",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5347802253",
+      "line": 4,
+      "name": "수리산",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5338792759",
+      "line": 4,
+      "name": "신길온천",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5911861709",
+      "line": 4,
+      "name": "안산",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-9589229144",
+      "line": 4,
+      "name": "오남",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Jinjeop Line extension (not included in Seoul Metro CSV)"
+    },
+    {
+      "id": "osm-node-5907965099",
+      "line": 4,
+      "name": "오이도",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-355173127",
+      "line": 4,
+      "name": "인덕원",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-355173080",
+      "line": 4,
+      "name": "정부과천청사",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5347790595",
+      "line": 4,
+      "name": "정왕",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5349743240",
+      "line": 4,
+      "name": "중앙",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-9589229147",
+      "line": 4,
+      "name": "진접",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Jinjeop Line extension (not included in Seoul Metro CSV)"
+    },
+    {
+      "id": "osm-node-5855371072",
+      "line": 4,
+      "name": "초지",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5914829687",
+      "line": 4,
+      "name": "평촌",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-5911861569",
+      "line": 4,
+      "name": "한대앞",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Outside Seoul Metro operating section (Korail)"
+    },
+    {
+      "id": "osm-node-6050654954",
+      "line": 7,
+      "name": "굴포천",
+      "hasAdditionalOfficialDepth": true,
+      "note": "Operated outside Seoul Metro; covered by additional-rail-depths.json"
+    },
+    {
+      "id": "osm-node-6050655790",
+      "line": 7,
+      "name": "까치울",
+      "hasAdditionalOfficialDepth": true,
+      "note": "Operated outside Seoul Metro; covered by additional-rail-depths.json"
+    },
+    {
+      "id": "osm-node-6050654944",
+      "line": 7,
+      "name": "부천시청",
+      "hasAdditionalOfficialDepth": true,
+      "note": "Operated outside Seoul Metro; covered by additional-rail-depths.json"
+    },
+    {
+      "id": "osm-node-6050654978",
+      "line": 7,
+      "name": "부천종합운동장",
+      "hasAdditionalOfficialDepth": true,
+      "note": "Operated outside Seoul Metro; covered by additional-rail-depths.json"
+    },
+    {
+      "id": "osm-node-8778625272",
+      "line": 7,
+      "name": "부평구청",
+      "hasAdditionalOfficialDepth": true,
+      "note": "Operated outside Seoul Metro; covered by additional-rail-depths.json"
+    },
+    {
+      "id": "osm-node-6185441877",
+      "line": 7,
+      "name": "산곡",
+      "hasAdditionalOfficialDepth": true,
+      "note": "Operated outside Seoul Metro; covered by additional-rail-depths.json"
+    },
+    {
+      "id": "osm-node-6050654957",
+      "line": 7,
+      "name": "삼산체육관",
+      "hasAdditionalOfficialDepth": true,
+      "note": "Operated outside Seoul Metro; covered by additional-rail-depths.json"
+    },
+    {
+      "id": "osm-node-6050654942",
+      "line": 7,
+      "name": "상동",
+      "hasAdditionalOfficialDepth": true,
+      "note": "Operated outside Seoul Metro; covered by additional-rail-depths.json"
+    },
+    {
+      "id": "osm-node-8754538369",
+      "line": 7,
+      "name": "석남",
+      "hasAdditionalOfficialDepth": true,
+      "note": "Operated outside Seoul Metro; covered by additional-rail-depths.json"
+    },
+    {
+      "id": "osm-node-6050654971",
+      "line": 7,
+      "name": "신중동",
+      "hasAdditionalOfficialDepth": true,
+      "note": "Operated outside Seoul Metro; covered by additional-rail-depths.json"
+    },
+    {
+      "id": "osm-node-6050654977",
+      "line": 7,
+      "name": "춘의",
+      "hasAdditionalOfficialDepth": true,
+      "note": "Operated outside Seoul Metro; covered by additional-rail-depths.json"
+    },
+    {
+      "id": "osm-node-12119884933",
+      "line": 8,
+      "name": "구리",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Byeollae Line extension (not included in Seoul Metro CSV)"
+    },
+    {
+      "id": "osm-node-12119884931",
+      "line": 8,
+      "name": "다산",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Byeollae Line extension (not included in Seoul Metro CSV)"
+    },
+    {
+      "id": "osm-node-12119884932",
+      "line": 8,
+      "name": "동구릉",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Byeollae Line extension (not included in Seoul Metro CSV)"
+    },
+    {
+      "id": "osm-node-12119884929",
+      "line": 8,
+      "name": "별내",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Byeollae Line extension (not included in Seoul Metro CSV)"
+    },
+    {
+      "id": "osm-node-8445537865",
+      "line": 8,
+      "name": "장자호수공원",
+      "hasAdditionalOfficialDepth": false,
+      "note": "Byeollae Line extension (not included in Seoul Metro CSV)"
+    }
+  ]
+}

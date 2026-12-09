@@ -2,16 +2,27 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState }
 import { useMap } from "react-map-gl/maplibre";
 import type { MapTheme } from "../../../app/seoul-daylight";
 import { useTrainClockStore, useTrainTime } from "../../night-pulse/train-clock";
-import { stationById } from "../capital-network";
+import { stationById, type CapitalStation } from "../capital-network";
 import { useLine2Fleet } from "../line-2-fleet-context";
 import { SUBWAY_LINE_COLORS, type SubwayLineNumber } from "../subway-constants";
-import { trackPositionLabel } from "../track-position";
+import type { TrackPosition } from "../track-position";
 import { DepthReading } from "./depth-reading";
 import { nearestTrain, trainFrame, trainInfo } from "./inspection-train";
-import { stationDepth, trainDepth } from "./station-depth";
+import { stationDepth, stationDepthDetail, trainDepth } from "./station-depth";
 import { inspectionCamera, type Target } from "./xray-camera";
 import { resolveXray, useXrayState, XrayContext, xrayEntry, type InspectionRequest } from "./xray-state";
 import { xraySurface } from "./xray-surface";
+
+const trackPositionEnglish: Record<TrackPosition, string> = {
+  underground: "Underground",
+  surface: "Surface",
+  open: "Elevated",
+  unknown: "Unknown",
+};
+
+function formatLineName(station: CapitalStation) {
+  return /^[1-9]$/.test(station.line) ? `Line ${station.line}` : station.lineLabel;
+}
 
 interface Props {
   request: InspectionRequest | "url";
@@ -111,24 +122,25 @@ export default function XrayInspection({ request, stationId, theme, close }: Pro
   const display = info && train && frame && trainDepth(info.stops,
     Array.isArray(train) ? time : train.serviceClock?.toSchedule(time) ?? time, frame.position, info.depthAt);
   const depth = display ? display.depth : station ? stationDepth(station.id) : null;
+  const detail = display ? null : station ? stationDepthDetail(station.id) : null;
   return <XrayContext.Provider value={state}>
     <InspectionTubes theme={theme} line={info?.line}/>
-    <aside className="xray-card" data-xray={state.active} data-reason={state.reason ?? undefined} aria-label="지하 엑스레이">
+    <aside className="xray-card" data-xray={state.active} data-reason={state.reason ?? undefined} aria-label="Underground X-Ray">
       <header><b>{info && <i style={{ backgroundColor: SUBWAY_LINE_COLORS[info.line] }} />}
-        {info ? info.line + "호선 · " + info.title : station ? station.lineLabel + " · " + station.name : "지하 엑스레이"}</b>
-        <button type="button" aria-label="엑스레이 보기 닫기" onClick={close}>×</button></header>
-      <DepthReading depth={depth} />
-      {state.active && (info || (station && /^[1-8]$/.test(station.line))) && <small>터널 단면 · 앱 추정</small>}
-      {display?.station && <p>{display.dwelling ? "정차" : "다음 역"} · {display.station}</p>}
-      {!train && !session.manual && <p>이 시각에 추적할 운행 열차가 없습니다.</p>}
+        {info ? `Line ${info.line} · ${info.title}` : station ? `${formatLineName(station)} · ${station.name}` : "Underground X-Ray"}</b>
+        <button type="button" aria-label="Close X-Ray view" onClick={close}>×</button></header>
+      <DepthReading depth={depth} detail={detail} />
+      {state.active && (info || (station && /^[1-8]$/.test(station.line))) && <small>Tunnel cross-section · Estimated</small>}
+      {display?.station && <p>{display.dwelling ? "Stopped" : "Next stop"} · {display.station}</p>}
+      {!train && !session.manual && <p>No active trains to follow at this time.</p>}
       {train && <button type="button" className="xray-close-follow" aria-pressed={closeFollow} onClick={() => {
         const url = new URL(location.href);
         if (closeFollow) url.searchParams.delete("close"); else url.searchParams.set("close","1");
         history.replaceState(history.state,"",url);
         setCloseFollow(!closeFollow);
-      }}>근접 추적 {closeFollow ? "켜짐" : "꺼짐"}</button>}
-      <footer><small>{train ? "추적 중 · " + (state.reason === "auto" ? "자동 전환" : trackPositionLabel[position ?? "unknown"]) : "수동 보기"}</small>
-        <button type="button" aria-label="엑스레이" aria-pressed={state.active} onClick={() => setOverride(!state.active)}>엑스레이 {state.active ? "켜짐" : "꺼짐"}</button></footer>
+      }}>Close follow {closeFollow ? "ON" : "OFF"}</button>}
+      <footer><small>{train ? "Following · " + (state.reason === "auto" ? "Auto" : trackPositionEnglish[position ?? "unknown"]) : "Manual view"}</small>
+        <button type="button" aria-label="X-Ray" aria-pressed={state.active} onClick={() => setOverride(!state.active)}>X-Ray {state.active ? "ON" : "OFF"}</button></footer>
     </aside>
   </XrayContext.Provider>;
 }
