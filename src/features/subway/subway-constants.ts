@@ -1,14 +1,16 @@
+import { CAPITAL_LINE_COLORS } from "./capital-line-colors";
+
 export const SUBWAY_LINES = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
 export type SubwayLineNumber = (typeof SUBWAY_LINES)[number];
 
 export const SUBWAY_LINE_COLORS = {
-  1: "#0052A4",
-  2: "#00A84D",
-  3: "#EF7C1C",
-  4: "#00A5DE",
-  5: "#996CAC",
-  6: "#CD7C2F",
-  7: "#747F00",
-  8: "#E6186C",
+  1: CAPITAL_LINE_COLORS["1"].brand,
+  2: CAPITAL_LINE_COLORS["2"].brand,
+  3: CAPITAL_LINE_COLORS["3"].brand,
+  4: CAPITAL_LINE_COLORS["4"].brand,
+  5: CAPITAL_LINE_COLORS["5"].brand,
+  6: CAPITAL_LINE_COLORS["6"].brand,
+  7: CAPITAL_LINE_COLORS["7"].brand,
+  8: CAPITAL_LINE_COLORS["8"].brand,
 } satisfies Record<SubwayLineNumber, string>;

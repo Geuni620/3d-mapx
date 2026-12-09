@@ -98,12 +98,12 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,vehic
   },[nearby,facilityModule]);
   const transit=useMemo(()=>{
     if (closeup) return blank;
-    if (!railBounds || !filterTracks) return createSubwayDeckLayers(paths,circles,visibility,level,focusedLineId);
+    if (!railBounds || !filterTracks) return createSubwayDeckLayers(paths,circles,visibility,level,focusedLineId,theme);
     const {west,east,south,north}=railBounds;
     const visiblePaths=paths.filter((_,i)=>{const b=pathBounds[i];return b.east>=west && b.west<=east && b.north>=south && b.south<=north;});
     const visibleCircles=circles.filter(c=>c.longitude>=west && c.longitude<=east && c.latitude>=south && c.latitude<=north);
-    return createSubwayDeckLayers(visiblePaths,visibleCircles,visibility,level,focusedLineId);
-  },[level,closeup,focusedLineId,railBounds,filterTracks]);
+    return createSubwayDeckLayers(visiblePaths,visibleCircles,visibility,level,focusedLineId,theme);
+  },[level,closeup,focusedLineId,railBounds,filterTracks,theme]);
   const decks=useMemo(()=>[...(nearby && facilityModule ? facilityModule.platformLayers(nearby.features,theme,true,true) : blank),...transit],[nearby,facilityModule,transit,theme]);
   const selectedStation=selection?.kind==="station" ? selection.id : undefined;
   useEffect(()=>{

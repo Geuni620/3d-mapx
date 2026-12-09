@@ -36,15 +36,17 @@ export function CapitalRailLayers({ theme, routes, stations, focusedLineId }: Ca
   ];
   const stopOpacity = emphasis(1, 1, 0.18);
 
+  const colorProp = dark ? "colorDark" : "colorLight";
+
   return <>
     <Source id="capital-regional-lines" type="geojson" data={regionalPaths} tolerance={0.04} maxzoom={19} attribution="© OpenStreetMap contributors">
       <Layer id="capital-regional-track" type="line" beforeId={BUILDING_LAYER_ID}
         filter={["==", ["get", "limited"], false]}
         layout={{ visibility: routeVisibility, "line-cap": "round", "line-join": "round" }}
-        paint={{ "line-color": ["get", "color"], "line-width": trackWidth, "line-opacity": trackOpacity }} />
+        paint={{ "line-color": ["get", colorProp], "line-width": trackWidth, "line-opacity": trackOpacity }} />
       <Layer id="capital-tourist-track" type="line" beforeId={BUILDING_LAYER_ID}
         filter={["==", ["get", "limited"], true]} layout={{ visibility: routeVisibility }}
-        paint={{ "line-color": ["get", "color"], "line-width": emphasis(2, 3, 1.2),
+        paint={{ "line-color": ["get", colorProp], "line-width": emphasis(2, 3, 1.2),
           "line-dasharray": [2, 2], "line-opacity": trackOpacity }} />
     </Source>
     <Source id="capital-regional-stops" type="geojson" data={regionalStops}>
@@ -54,7 +56,7 @@ export function CapitalRailLayers({ theme, routes, stations, focusedLineId }: Ca
           "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, emphasis(2, 3, 1.6), 15, emphasis(4.5, 5.4, 3.2)],
           "circle-color": dark ? "#17231c" : "#fffdf5",
           "circle-stroke-width": emphasis(1.5, 2, 1),
-          "circle-stroke-color": ["get", "color"],
+          "circle-stroke-color": ["get", colorProp],
           "circle-opacity": stopOpacity, "circle-stroke-opacity": stopOpacity,
         }} />
       <Layer id={REGIONAL_LABEL} type="symbol" minzoom={12.5}

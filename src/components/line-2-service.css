@@ -34,9 +34,9 @@
   content: "";
   width: 8px;
   height: 8px;
-  background: #00a84d;
+  background: var(--line-2-color, #00a84d);
   border-radius: 50%;
-  box-shadow: 0 0 0 3px #00a84d26;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--line-2-color, #00a84d) 15%, transparent);
 }
 
 .line2-service-counts {

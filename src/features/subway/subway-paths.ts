@@ -9,6 +9,8 @@ import {
 import { SUBWAY_STATION_LABEL_LAYER_ID } from "./subway-layer-ids";
 import type { SubwayStationMapPoint } from "./subway-geojson";
 import type { SubwayLayerVisibility } from "./subway-layer-visibility";
+import type { MapTheme } from "../../app/seoul-daylight";
+import { getCapitalLineColor } from "./capital-line-colors";
 import { SUBWAY_LINE_COLORS, SUBWAY_LINES, type SubwayLineNumber } from "./subway-constants";
 import { createElevatedSubwayPath, getSubwayStationAltitude, type ElevatedSubwayCoordinate } from "./subway-elevation";
 
@@ -137,16 +139,17 @@ export function createSubwayDeckLayers(
   layerVisibility: SubwayLayerVisibility,
   visualLevel: SubwayVisualLevel,
   focusedLineId?: string,
+  theme?: MapTheme,
 ): LayersList {
   const visualStyle = createSubwayVisualStyle(visualLevel);
   const overview = visualLevel.id === "overview" || visualLevel.id === "network";
 
   return [
     ...(layerVisibility.isRouteLayerVisible
-      ? createSubwayRoutePathLayers(routePaths, visualStyle.route, overview, focusedLineId)
+      ? createSubwayRoutePathLayers(routePaths, visualStyle.route, overview, focusedLineId, theme)
       : []),
     ...(layerVisibility.isStationCircleLayerVisible
-      ? createSubwayStationCircleLayers(stationCircles, visualStyle.stationCircle, focusedLineId)
+      ? createSubwayStationCircleLayers(stationCircles, visualStyle.stationCircle, focusedLineId, theme)
       : []),
   ];
 }
@@ -210,11 +213,16 @@ function lineEmphasis(lineNumber: SubwayLineNumber, focusedLineId?: string) {
   return String(lineNumber) === focusedLineId ? selectedLine : backgroundLine;
 }
 
+function themedLineRgb(lineNumber: SubwayLineNumber, theme?: MapTheme): SubwayRoutePath["color"] {
+  return hexToRgb(getCapitalLineColor(lineNumber, theme));
+}
+
 function createSubwayRoutePathLayers(
   routePaths: SubwayRoutePath[],
   visualStyle: SubwayRouteVisualStyle,
   overview: boolean,
   focusedLineId?: string,
+  theme?: MapTheme,
 ): LayersList {
   return (["glow", "aura", "body", "highlight"] as const).map(part => {
     const style = visualStyle[part];
@@ -226,7 +234,12 @@ function createSubwayRoutePathLayers(
       getColor: route => {
         const contrast = trackContrast(route.position);
         const alpha = style.alpha * (overview ? Math.max(0.88, contrast) : contrast);
-        const color = part === "highlight" ? route.highlightColor : route.color;
+        // 1호선 코레일 직결·미확인 구간색은 그대로 두고, 기본 호선색만 테마 대비색으로 전환한다.
+        const baseColor =
+          theme && route.strokeColor === SUBWAY_LINE_COLORS[route.lineNumber]
+            ? themedLineRgb(route.lineNumber, theme)
+            : route.color;
+        const color = part === "highlight" ? brightenRgb(baseColor, 72) : baseColor;
         return withAlpha(color, alpha * lineEmphasis(route.lineNumber, focusedLineId).alpha);
       },
       getWidth: route => {
@@ -234,7 +247,7 @@ function createSubwayRoutePathLayers(
         return style.width * (tunnel ? 0.72 : 1) * lineEmphasis(route.lineNumber, focusedLineId).size;
       },
       updateTriggers: {
-        getColor: [style.alpha, overview, focusedLineId],
+        getColor: [style.alpha, overview, focusedLineId, theme],
         getWidth: [style.width, overview, focusedLineId],
       },
       widthUnits: "pixels",
@@ -259,6 +272,7 @@ function createSubwayStationCircleLayers(
   stationCircles: SubwayStationCircle[],
   visualStyle: SubwayStationCircleVisualStyle,
   focusedLineId?: string,
+  theme?: MapTheme,
 ): LayersList {
   if (!visualStyle.isVisible) return [];
 
@@ -270,12 +284,12 @@ function createSubwayStationCircleLayers(
       data: stationCircles,
       getPosition: station => [station.longitude, station.latitude, station.altitude],
       getFillColor: station => withAlpha(
-        stationDotColors[part] ?? station.color,
+        stationDotColors[part] ?? (theme ? themedLineRgb(station.lineNumber, theme) : station.color),
         style.alpha * lineEmphasis(station.lineNumber, focusedLineId).alpha,
       ),
       getRadius: station => style.radius * lineEmphasis(station.lineNumber, focusedLineId).size,
       updateTriggers: {
-        getFillColor: [style.alpha, focusedLineId],
+        getFillColor: [style.alpha, focusedLineId, theme],
         getRadius: [style.radius, focusedLineId],
       },
       radiusUnits: "pixels",

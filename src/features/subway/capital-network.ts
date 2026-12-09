@@ -1,4 +1,5 @@
 import { SEOUL_SUBWAY_OSM_NETWORK } from "./osm-subway-network";
+import { getCapitalLineColor } from "./capital-line-colors";
 import { SUBWAY_LINE_COLORS } from "./subway-constants";
 import { REGIONAL_LINES } from "../travel-time/regional-lines";
 import type { Coordinate } from "../travel-time/travel-time-data";
@@ -70,7 +71,15 @@ const regional = REGIONAL_LINES.map(line => {
     const platformPair = !run.approx && from === platformPosition(run.to) ? from : "unknown";
     return {
       type: "Feature" as const,
-      properties: { line: line.id, name: line.shortName, color: line.color, limited, platformPair },
+      properties: {
+        line: line.id,
+        name: line.shortName,
+        color: line.color,
+        colorDark: getCapitalLineColor(line.id, "dark"),
+        colorLight: getCapitalLineColor(line.id, "light"),
+        limited,
+        platformPair,
+      },
       geometry: { type: "LineString" as const, coordinates: regionalDisplayPath(run, axes) },
     };
   });
@@ -110,7 +119,15 @@ export function lineGeometry(lines: OperatingLine[]) {
 }
 export function stationGeometry(lines: OperatingLine[]) {
   return { type:"FeatureCollection" as const, features:lines.flatMap(line => line.stations.map(s => ({
-    type:"Feature" as const,properties:{ id:s.id,line:line.id,name:s.name,color:line.color },
+    type:"Feature" as const,
+    properties:{
+      id:s.id,
+      line:line.id,
+      name:s.name,
+      color:line.color,
+      colorDark:getCapitalLineColor(line.id, "dark"),
+      colorLight:getCapitalLineColor(line.id, "light"),
+    },
     geometry:{ type:"Point" as const,coordinates:[s.longitude,s.latitude] },
   }))) };
 }

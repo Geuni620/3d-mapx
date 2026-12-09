@@ -7,6 +7,7 @@ import {
 } from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { createGltfLoader } from "../../app/gltf-loader";
+import { CAPITAL_LINE_COLORS } from "./capital-line-colors";
 import { SUBWAY_LINE_COLORS } from "./subway-constants";
 
 export default {
@@ -17,7 +18,7 @@ export default {
 
 type ModelLine = keyof typeof SUBWAY_LINE_COLORS;
 type Line = ModelLine | 9;
-const colors = { ...SUBWAY_LINE_COLORS, 9: "#C9A749" };
+const colors = { ...SUBWAY_LINE_COLORS, 9: CAPITAL_LINE_COLORS.L9.brand };
 const licenses = {
   "CC BY 3.0": "licenses/by/3.0/",
   "CC BY-SA 2.0": "licenses/by-sa/2.0/",

@@ -19,6 +19,7 @@ import type { ModelSources } from "../cinematic/model-sources";
 import type { TimetableTrip } from "./subway-timetable";
 import { DETAIL_START, detailBlend } from "./line-2-main-simulation";
 import type { createTrainClock } from "../night-pulse/train-clock";
+import { SUBWAY_LINE_COLORS } from "./subway-constants";
 import { SUBWAY_TRAIN_LAYER_ID } from "./subway-layer-ids";
 import { getPlatformSide } from "./line-2-platform-side";
 import { getDoorCycle } from "./line-2-door-cycle";
@@ -30,7 +31,7 @@ import {
   type SubwayTrainModel,
 } from "./subway-train-model";
 
-const LINE_2_COLOR = "#00a84d";
+const LINE_2_COLOR = SUBWAY_LINE_COLORS[2];
 export interface TrainLayerBounds {
   south: number;
   north: number;

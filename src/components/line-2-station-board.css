@@ -1,6 +1,6 @@
 .line2-station-board { width: min(400px, calc(100% - 32px)); }
 .line2-board-vignette { position: absolute; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(ellipse at center,transparent 32%,#010806ae 100%); }
-.line2-board-marker { width: 26px; height: 26px; border: 2px solid #fff; border-radius: 50%; background: #008951; box-shadow: 0 0 0 5px #41d59690, 0 0 20px #39d98e; }
+.line2-board-marker { width: 26px; height: 26px; border: 2px solid #fff; border-radius: 50%; background: var(--line-2-color, #00a84d); box-shadow: 0 0 0 5px #41d59690, 0 0 20px #39d98e; }
 .line2-board-marker span { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); padding: 2px 7px; border-radius: 12px; color: #e8fff3; background: #12382d; white-space: nowrap; font-size: 12px; font-weight: 750; }
 .line2-approach-marker { --train-accent: #ffcd78; }
 .line2-approach-marker span { background: #ffda97; color: #3e2408; }

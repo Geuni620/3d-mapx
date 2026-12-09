@@ -1,8 +1,9 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { SeoulSubwayMap } from "../../components/seoul-subway-map";
+import { SubwayLineLegend } from "../../components/subway-line-legend";
 import type { AtlasSelection } from "../atlas/map-search";
 import type { MapRef } from "react-map-gl/maplibre";
-import { mapEntry, readMapCamera, selectionUrl, travelEntry } from "../atlas/map-navigation";
+import { focusedOperatingLine, mapEntry, readMapCamera, selectionUrl, travelEntry } from "../atlas/map-navigation";
 import type { MapThemePreference } from "../../app/seoul-daylight";
 import { createTrainClock, TrainClock } from "../night-pulse/train-clock";
 import { readLightingPreset } from "../cinematic/lighting-preset";
@@ -124,11 +125,21 @@ export function SeoulSubwayExplorer() {
     inspect(null);
     setEntry({...entry,reference:key,closeup:close,camera:undefined});
   }
+  const focusedLineId = focusedOperatingLine(entry.selection)?.id;
+  const showLineLegend = !travel && !inspection.request && !entry.closeup;
+
   return <main className="subway-map relative h-dvh w-full" data-map-theme={theme} data-travel={travel ? "" : undefined}>
     <TrainClock.Provider value={clock}>
       <SeoulSubwayMap mapRef={mapRef} entry={entry} select={select} changeReference={changeReference}
         inspection={inspection} inspect={inspect} travel={travel} vehicles={vehicles} menuOpen={searchOpen} closeTravel={()=>setTravel(false)} theme={theme} lighting={lighting}/>
     </TrainClock.Provider>
+    {showLineLegend && (
+      <SubwayLineLegend
+        theme={theme}
+        focusedLineId={focusedLineId}
+        onSelectLine={lineId => select(lineId ? { kind: "operating", id: lineId } : null)}
+      />
+    )}
     <div className="subway-theme-switch">
       <div className="subway-theme-options" role="group" aria-label="지도 테마">
         {THEME_OPTIONS.map(({value,label})=><button key={value} type="button" data-mode={value} aria-pressed={selectedTheme===value}

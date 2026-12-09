@@ -1,3 +1,4 @@
+import { CAPITAL_LINE_COLORS } from "../subway/capital-line-colors";
 import type { Coordinate } from "./travel-time-data";
 import { calculateCoordinateDistanceMeters } from "../subway/rail-curves";
 
@@ -53,6 +54,11 @@ export const REGIONAL_ORDER = ["L9", "GJ", "GC", "SB", "GG", "SH", "AREX", "SBD"
 
 const files = import.meta.glob<string>("./data/regional/*.json", { query: "?raw", import: "default", eager: true });
 
+// 원본 JSON은 OSM 스냅샷 그대로 두고, 표시 색상은 단일 레지스트리(capital-line-colors)를 따른다.
 export const REGIONAL_LINES: RegionalLine[] = Object.values(files)
-  .map(raw => JSON.parse(raw) as RegionalLine)
+  .map(raw => {
+    const line = JSON.parse(raw) as RegionalLine;
+    const color = CAPITAL_LINE_COLORS[line.id]?.brand;
+    return color ? { ...line, color } : line;
+  })
   .sort((a, b) => REGIONAL_ORDER.indexOf(a.id) - REGIONAL_ORDER.indexOf(b.id));

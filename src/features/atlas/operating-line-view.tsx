@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { Layer, Source } from "react-map-gl/maplibre";
+import { getCapitalLineColor } from "../subway/capital-line-colors";
 import { lineGeometry, stationGeometry, type OperatingLine } from "../subway/capital-network";
 import { guideStations, photographedStations } from "../subway/station-photographs";
 import { observationByStation } from "../subway/station-field-observations";
@@ -9,15 +10,16 @@ export const FOCUS_STOP = "operating-line-stop";
 export function OperatingLineLayers({ line, dark }: { line: OperatingLine; dark: boolean }) {
   const path = useMemo(()=>lineGeometry([line]),[line]);
   const stops = useMemo(()=>stationGeometry([line]),[line]);
+  const lineColor = getCapitalLineColor(line.id, dark ? "dark" : "light");
   return <>
     <Source id="operating-line" type="geojson" data={path}>
       <Layer id="operating-line-casing" type="line" filter={["==",["get","limited"],false]} paint={{"line-width":7,"line-color":dark ? "#101a17" : "#fffdf5","line-opacity":0.9}} />
-      <Layer id="operating-line-color" type="line" filter={["==",["get","limited"],false]} paint={{"line-width":4,"line-color":line.color}} />
-      <Layer id="operating-tourist-color" type="line" filter={["==",["get","limited"],true]} paint={{"line-width":3,"line-color":line.color,"line-dasharray":[2,2]}} />
+      <Layer id="operating-line-color" type="line" filter={["==",["get","limited"],false]} paint={{"line-width":4,"line-color":lineColor}} />
+      <Layer id="operating-tourist-color" type="line" filter={["==",["get","limited"],true]} paint={{"line-width":3,"line-color":lineColor,"line-dasharray":[2,2]}} />
     </Source>
     <Source id="operating-line-stops" type="geojson" data={stops}>
       <Layer id={FOCUS_STOP} type="circle" paint={{"circle-radius":4,"circle-color":dark ? "#19231e" : "#fff",
-        "circle-stroke-color":line.color,"circle-stroke-width":2}} />
+        "circle-stroke-color":lineColor,"circle-stroke-width":2}} />
       <Layer id="operating-line-names" type="symbol" layout={{"text-field":["get","name"],"text-font":["Noto Sans Regular"],"text-size":12,
         "text-anchor":"left","text-offset":[0.65,-0.55]}} paint={{"text-color":dark ? "#e5f2eb" : "#20352a",
         "text-halo-color":dark ? "#0b1310" : "#fffdf5","text-halo-width":1.5}} />
