@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { Layer, Source } from "react-map-gl/maplibre";
 import type { ExpressionSpecification } from "maplibre-gl";
+import { getCapitalLineColor } from "../subway/capital-line-colors";
 import type { OperatingLine } from "../subway/capital-network";
 import { focusStops } from "./line-interchanges";
 import type { MapTheme } from "../../app/seoul-daylight";
@@ -8,12 +9,13 @@ import { stationLabelPlacement } from "../subway/station-labels";
 
 export default function FocusedLineStops({ line, stationId, theme = "dark" }: { line: OperatingLine; stationId?: string; theme?: MapTheme }) {
   const dark = theme === "dark";
+  const lineColor = getCapitalLineColor(line.id, theme);
   const ink = dark ? "#e5f2eb" : "#183327", halo = dark ? "#10211a" : "#fffdf3";
   const data = useMemo(() => focusStops(line), [line]);
   const selected: ExpressionSpecification = ["==", ["get", "id"], stationId ?? ""];
   return <Source id="focused-line-stops" type="geojson" data={data}>
     <Layer id="focused-line-stop" type="circle" maxzoom={14.3} paint={{
-      "circle-color": line.color,
+      "circle-color": lineColor,
       "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, ["case", selected, 4, ["get", "interchange"], 2.5, 1.2],
         13, ["case", selected, 5, ["get", "interchange"], 4, 2]],
       "circle-stroke-color": ["case", ["any", selected, ["get", "interchange"]], dark ? "#edf4ee" : "#183327", dark ? "#15211d" : "#fffdf3"],

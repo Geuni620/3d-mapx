@@ -1,53 +1,99 @@
-import { cva, type VariantProps } from "class-variance-authority";
+import { useState, type CSSProperties } from "react";
+import type { MapTheme } from "../app/seoul-daylight";
 import {
-  SUBWAY_LINE_COLORS,
-  SUBWAY_LINES,
-} from "../features/subway/subway-constants";
-import { cn } from "../lib/cn";
+  CAPITAL_LINE_COLORS,
+  CAPITAL_LINE_GROUPS,
+  CAPITAL_LINE_LIST,
+  getCapitalLineColor,
+} from "../features/subway/capital-line-colors";
+import "./subway-line-legend.css";
 
-const subwayLineLegend = cva(
-  "rounded-md border border-zinc-200 bg-white/90 text-zinc-950 shadow-sm backdrop-blur",
-  {
-    variants: {
-      density: {
-        compact: "px-3 py-2",
-        comfortable: "px-4 py-3",
-      },
-    },
-    defaultVariants: {
-      density: "compact",
-    },
-  },
-);
-
-interface SubwayLineLegendProps extends VariantProps<typeof subwayLineLegend> {
-  className?: string;
+interface SubwayLineLegendProps {
+  theme: MapTheme;
+  focusedLineId?: string;
+  onSelectLine: (lineId: string | null) => void;
+  defaultOpen?: boolean;
 }
 
+const PREVIEW_LINE_IDS = ["1", "2", "3", "4", "5", "6", "7", "8", "L9", "SB", "SBD", "GTXA"] as const;
+
 export function SubwayLineLegend({
-  className,
-  density,
+  theme,
+  focusedLineId,
+  onSelectLine,
+  defaultOpen = false,
 }: SubwayLineLegendProps) {
+  const [open, setOpen] = useState(defaultOpen);
+  const focused = focusedLineId ? CAPITAL_LINE_COLORS[focusedLineId] : undefined;
+
   return (
-    <aside
-      aria-label="서울 지하철 노선 범례"
-      className={cn(subwayLineLegend({ density }), className)}
-    >
-      <ol className="grid grid-cols-2 gap-x-3 gap-y-1">
-        {SUBWAY_LINES.map((lineNumber) => (
-          <li
-            key={lineNumber}
-            className="flex items-center gap-2 whitespace-nowrap text-xs font-medium"
+    <aside className="capital-line-legend" aria-label="수도권 노선 색상 범례 및 필터">
+      <div className="capital-line-legend-bar">
+        <button
+          type="button"
+          className="capital-line-legend-toggle"
+          aria-expanded={open}
+          onClick={() => setOpen(previous => !previous)}
+        >
+          <span>노선</span>
+          {!focused && (
+            <span className="capital-line-legend-preview" aria-hidden="true">
+              {PREVIEW_LINE_IDS.map(id => (
+                <i key={id} style={{ backgroundColor: getCapitalLineColor(id, theme) }} />
+              ))}
+            </span>
+          )}
+          <span className="capital-line-legend-caret" aria-hidden="true">
+            {open ? "▴" : "▾"}
+          </span>
+        </button>
+
+        {focused && (
+          <span
+            className="capital-line-legend-active"
+            style={{ "--legend-line-color": getCapitalLineColor(focused.id, theme) } as CSSProperties}
           >
-            <span
-              aria-hidden="true"
-              className="size-2.5 rounded-full"
-              style={{ backgroundColor: SUBWAY_LINE_COLORS[lineNumber] }}
-            />
-            <span>{lineNumber}호선</span>
-          </li>
-        ))}
-      </ol>
+            <i aria-hidden="true" />
+            <span>{focused.label}</span>
+            <button
+              type="button"
+              aria-label={`${focused.label} 필터 해제`}
+              onClick={() => onSelectLine(null)}
+            >
+              ×
+            </button>
+          </span>
+        )}
+      </div>
+
+      {open && (
+        <div className="capital-line-legend-panel">
+          {CAPITAL_LINE_GROUPS.map(group => (
+            <section key={group.id} className="capital-line-legend-group" aria-label={group.label}>
+              <h3>{group.label}</h3>
+              <div className="capital-line-legend-chips">
+                {CAPITAL_LINE_LIST.filter(line => line.group === group.id).map(line => {
+                  const active = focusedLineId === line.id;
+                  const color = getCapitalLineColor(line.id, theme);
+                  return (
+                    <button
+                      key={line.id}
+                      type="button"
+                      className="capital-line-legend-chip"
+                      aria-pressed={active}
+                      style={{ "--legend-line-color": color } as CSSProperties}
+                      onClick={() => onSelectLine(active ? null : line.id)}
+                    >
+                      <i aria-hidden="true" />
+                      <span>{line.shortLabel}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
+        </div>
+      )}
     </aside>
   );
 }

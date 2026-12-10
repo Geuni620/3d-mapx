@@ -17,7 +17,7 @@
 .line2-detail-header { display: flex; align-items: center; gap: 10px; }
 .line2-detail-header h2 { font-size: 20px; font-weight: 800; }
 .line2-detail-header p { color: var(--replay-muted); font-size: 11px; }
-.line2-detail-chip { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 50%; background: #117a45; color: white; font-size: 16px; font-weight: 800; }
+.line2-detail-chip { display: grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 50%; background: var(--line-2-color, #00a84d); color: white; font-size: 16px; font-weight: 800; }
 .line2-follow-switch { margin-left: auto; border-radius: 20px; border: 1px solid var(--replay-border); padding: 5px 9px; cursor: pointer; white-space: nowrap; }
 .line2-follow-switch[aria-pressed="true"] { background: #27624c; color: #fff; }
 .line2-follow-switch::before, .line2-follow-motion::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #7fcea9; }

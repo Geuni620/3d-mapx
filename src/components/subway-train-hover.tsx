@@ -21,6 +21,7 @@ import {
 import { LINE_2_MAIN_CAR_COUNT } from "../features/subway/subway-train-model";
 import { focusSubwayTrain } from "../features/subway/subway-train-camera";
 import { createSubwayScreenProjector } from "../features/subway/subway-screen-projection";
+import { getCapitalLineBadgeStyle } from "../features/subway/capital-line-colors";
 import { SUBWAY_LINE_COLORS, type SubwayLineNumber } from "../features/subway/subway-constants";
 import "./subway-train-hover.css";
 import { Line1SectionDetails } from "./line-1-section-key";
@@ -222,7 +223,7 @@ export function SubwayTrainHover({ selectedTrip, onSelectTrip, cinemaInput, sele
       }} />;
     })}
     <div className="subway-train-hover-tooltip" role="tooltip" style={{ left: tooltip.x, top: tooltip.y }}>
-      <div><span className="subway-train-hover-line" style={{ backgroundColor: SUBWAY_LINE_COLORS[line] }}>{line}호선</span>
+      <div><span className="subway-train-hover-line" style={getCapitalLineBadgeStyle(line)}>{line}호선</span>
         <strong>{headsign}</strong></div>
       <span>{origin} → {destination} · {icon.carCount}량 · {trackPositionLabel[icon.position ?? "unknown"]}</span>
       {section && <span className="line1-tooltip-section">{section}</span>}

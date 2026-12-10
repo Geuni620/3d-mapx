@@ -1,4 +1,6 @@
 .subway-map {
+  --line-1-color: #0052a4;
+  --line-2-color: #00a84d;
   --map-sky-base: linear-gradient(#070d19, #171e29 22%);
   --map-horizon: #171e29;
   --map-haze-fall: clamp(18px, 3vh, 34px);
