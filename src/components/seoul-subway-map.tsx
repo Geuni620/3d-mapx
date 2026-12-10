@@ -14,6 +14,8 @@ import { transformJayangTile } from "../features/subway/jayang-tile-protocol";
 import { SeoulSubwayLayers } from "./seoul-subway-layers";
 import { MapSky } from "./map-sky";
 import { CapitalRailLayers, REGIONAL_LABEL, REGIONAL_STOP } from "./capital-rail-layers";
+import { INTERCHANGE_STOP, InterchangeStationLayers } from "./interchange-station-layers";
+import { interchangeStationForComplex } from "../features/atlas/line-interchanges";
 import { capitalBounds } from "../features/subway/capital-network";
 import type { AtlasSelection } from "../features/atlas/map-search";
 import { focusedOperatingLine, mapTrainLines, type mapEntry } from "../features/atlas/map-navigation";
@@ -51,10 +53,10 @@ const visibility={isRouteLayerVisible:true,isStationCircleLayerVisible:true,isTr
 const blank:LayersList=[];
 type FacilityModule=typeof import("../features/subway/station-facilities");
 
-export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,vehicles,menuOpen,closeTravel,theme,lighting,inspection,inspect}:{
+export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,vehicles,plans,menuOpen,closeTravel,theme,lighting,inspection,inspect}:{
   inspection: {request: InspectionRequest | "url" | null; key: number}; inspect: (request: InspectionRequest | null) => void;
   mapRef:RefObject<MapRef|null>;entry:ReturnType<typeof mapEntry>;select:(s:AtlasSelection|null,boarding?:boolean)=>void;
-  changeReference:(key:string,close:boolean)=>void;travel:boolean;vehicles?:boolean;menuOpen:boolean;closeTravel:()=>void;theme:MapTheme;lighting?:LightingTime;
+  changeReference:(key:string,close:boolean)=>void;travel:boolean;vehicles?:boolean;plans?:boolean;menuOpen:boolean;closeTravel:()=>void;theme:MapTheme;lighting?:LightingTime;
 }) {
   // 스타일을 통째로 바꾸면 React로 붙인 소스·레이어가 지워지므로 첫 스타일만 쓰고 색은 MapThemeColors가 바꾼다.
   const [initialStyle]=useState(()=>SEOUL_TRANSIT_STYLES[theme]);
@@ -129,13 +131,15 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,vehic
       // 소요시간 모드의 지도 클릭은 출발·도착 지정에 쓴다.
       if(travel || e.defaultPrevented) return;
       const map=e.target;
-      const ids=["station-map-exit-labels","focused-line-selected-station","focused-line-stop-label","focused-line-stop",REGIONAL_LABEL,SUBWAY_STATION_LABEL_LAYER_ID,REGIONAL_STOP,"station-map-solids","atlas-rail-selected-stop","atlas-rail-stop","atlas-rail-path"].filter(id=>map.getLayer(id));
+      const ids=["station-map-exit-labels","focused-line-selected-station","focused-line-stop-label",INTERCHANGE_STOP,"focused-line-stop",REGIONAL_LABEL,SUBWAY_STATION_LABEL_LAYER_ID,REGIONAL_STOP,"station-map-solids","atlas-rail-selected-stop","atlas-rail-stop","atlas-rail-path"].filter(id=>map.getLayer(id));
       if(!ids.length) return;
       const hits=map.queryRenderedFeatures(e.point,{layers:ids});
       for(const id of ids) {
         const hit=hits.find(f=>f.layer.id===id);
         if(!hit) continue;
-        const key=hit.properties.station ?? hit.properties.id;
+        const key=id===INTERCHANGE_STOP
+          ? (interchangeStationForComplex(String(hit.properties.id), focusedLineId) ?? hit.properties.stationId)
+          : (hit.properties.station ?? hit.properties.id);
         if(!key) continue;
         const kind=id.startsWith("atlas-rail")?"rail":"station";
         // 같은 지점의 열차 선택이 먼저 이벤트를 소비할 수 있게 한다.
@@ -146,10 +150,11 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,vehic
     <CinematicSources.Provider value={sources}>
     <MapThemeColors theme={theme} lighting={lighting}/>
     <MapSky theme={theme}/>
-    <Suspense fallback={null}><Plans dark={theme==="dark"} railId={selection?.kind==="rail"?selection.id:""} routeFocused={Boolean(selectedLine)}/></Suspense>
+    {!travel && (plans || selection?.kind==="rail") && <Suspense fallback={null}><Plans dark={theme==="dark"} railId={selection?.kind==="rail"?selection.id:""} routeFocused={Boolean(selectedLine)}/></Suspense>}
     <CapitalRailLayers theme={theme} routes={!closeup} stations={!closeup} focusedLineId={focusedLineId}/>
     <SeoulSubwayLayers stations={stations} theme={theme} showRouteLabels={false} focusedLineId={focusedLineId}/>
     {!overview && selectedLine && !closeup && <Suspense fallback={null}><FocusedLineStops line={selectedLine} stationId={selectedStation} theme={theme}/></Suspense>}
+    <InterchangeStationLayers theme={theme} visible={!overview && !closeup} focusedLineId={focusedLineId}/>
     <DeckRouteOverlay layers={overview ? blank : decks}/>
     {!overview && zoom>=14.3 && <Suspense fallback={null}><Volumes theme={theme} selected={selectedStation} reference={reference} closeup={closeup} onFacilities={setNearby} onPhase={setPhase}/></Suspense>}
     {vehicles && !travel && !inspection.request && <Suspense fallback={null}><BusVehicles theme={theme}/></Suspense>}
@@ -158,7 +163,7 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,vehic
       <MapTrains zoom={zoom} lines={trainLines} inspection={inspection} inspect={inspect} interactive={!travel} stationId={selectedStation} theme={theme}/>
     </Suspense>}
     {selection && !overview && <Suspense fallback={null}><Focus selection={selection} reference={reference} closeup={closeup} phase={phase} restore={entry.camera}
-      change={changeReference} inspect={inspect} onClose={()=>select(null)}/></Suspense>}
+      change={changeReference} inspect={inspect} onSelect={select} onClose={()=>select(null)}/></Suspense>}
     {travel && <Suspense fallback={null}><TravelRoute theme={theme} settingsOpen={menuOpen} onClose={closeTravel}/></Suspense>}
     {!selection && !travel && !inspection.request && zoom>=14.3 && <small className="station-map-key">역사 입체 · 지하층은 지표에 펼친 단면</small>}
     {lighting && sources && zoom >= 15.9 && <Suspense fallback={null}><CinematicLayer time={lighting} sources={sources}/></Suspense>}

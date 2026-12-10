@@ -1,4 +1,5 @@
-import type { SymbolLayerSpecification } from "maplibre-gl";
+import type { ExpressionSpecification, SymbolLayerSpecification } from "maplibre-gl";
+import type { MapTheme } from "../../app/seoul-daylight";
 import { SUBWAY_STATION_LABEL_LAYER_ID } from "./subway-layer-ids";
 
 export const stationLabelPlacement = {
@@ -10,7 +11,43 @@ export const stationLabelPlacement = {
   "text-rotation-alignment": "viewport",
 } satisfies NonNullable<SymbolLayerSpecification["layout"]>;
 
-const labels = ["capital-regional-label", SUBWAY_STATION_LABEL_LAYER_ID, "focused-line-stop-label", "focused-line-selected-station"];
+export function stationLabelLayout(
+  lineProperty: "lineNumber" | "line",
+  focusedLineId?: string,
+): NonNullable<SymbolLayerSpecification["layout"]> {
+  return {
+    "text-field": ["get", "name"],
+    "text-font": ["Noto Sans Regular"],
+    "text-size": ["interpolate", ["linear"], ["zoom"], 12.5, 10.5, 15, 13],
+    ...stationLabelPlacement,
+    "text-allow-overlap": false,
+    "text-ignore-placement": false,
+    "symbol-sort-key": focusedLineId === undefined ? 0 : ["case", ["==", ["get", lineProperty], focusedLineId], 0, 1],
+  };
+}
+
+export function stationLabelPaint(
+  theme: MapTheme,
+  lineProperty: "lineNumber" | "line",
+  focusedLineId?: string,
+): NonNullable<SymbolLayerSpecification["paint"]> {
+  const dark = theme === "dark";
+  const opacity: ExpressionSpecification = focusedLineId === undefined
+    ? ["interpolate", ["linear"], ["zoom"], 12.5, 0.72, 13.2, 1]
+    : [
+        "interpolate", ["linear"], ["zoom"],
+        12.5, ["case", ["==", ["get", lineProperty], focusedLineId], 0.85, 0.18],
+        13.2, ["case", ["==", ["get", lineProperty], focusedLineId], 1, 0.24],
+      ];
+  return {
+    "text-color": dark ? "#dfede6" : "#20352a",
+    "text-halo-color": dark ? "#0d1612" : "#fffdf5",
+    "text-halo-width": 1.8,
+    "text-opacity": opacity,
+  };
+}
+
+const labels = ["capital-interchange-stop", "capital-regional-label", SUBWAY_STATION_LABEL_LAYER_ID, "focused-line-stop-label", "focused-line-selected-station"];
 
 // 확대·스타일 복원 뒤 늦게 붙는 역사 외관과 승강장도 역명보다 먼저 그려야 한다.
 export function orderStationLabels(map: {

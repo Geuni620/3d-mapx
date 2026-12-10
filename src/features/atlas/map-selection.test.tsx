@@ -5,14 +5,17 @@ import type { LayerSpecification } from "maplibre-gl";
 import { PathLayer } from "@deck.gl/layers";
 import { expect, it, vi } from "vitest";
 import { CapitalRailLayers } from "../../components/capital-rail-layers";
+import { INTERCHANGE_STOP, InterchangeStationLayers } from "../../components/interchange-station-layers";
+import { SeoulSubwayLayers } from "../../components/seoul-subway-layers";
 import { operatingLineById } from "../subway/capital-network";
 import { SUBWAY_LINES } from "../subway/subway-constants";
 import { createInitialSubwayLayerVisibility } from "../subway/subway-layer-visibility";
-import { createSubwayDeckLayers, createSubwayRoutePaths, createSubwayVisualLevel } from "../subway/subway-paths";
+import { createSubwayDeckLayers, createSubwayRoutePaths, createSubwayStationCircles, createSubwayVisualLevel } from "../subway/subway-paths";
 import { AtlasLayers } from "./atlas-layers";
 import FocusedLineStops from "./focused-line-stops";
-import { focusStops, interchangeLines } from "./line-interchanges";
+import { focusStops, interchangeComplexes, interchangeLines, interchangeStationForComplex, interchangeTargets } from "./line-interchanges";
 import { findMapEntries } from "./map-search-data";
+import MapSearch from "./map-search";
 import { focusedOperatingLine, mapEntry, mapTrainLines, selectionUrl } from "./map-navigation";
 import StationMapFocus from "./station-map-focus";
 
@@ -115,10 +118,41 @@ it("역에서 노선 전체를 보아도 선택역과 환승 노선, 역으로 �
   const station = findMapEntries("GTX-A 성남역", "station")[0];
   const panel = renderToStaticMarkup(<StationMapFocus selection={station} reference="route" closeup={false} phase="정차"
     change={()=>{}} onClose={()=>{}}/>);
-  expect(panel).toContain("성남 · GTX-A");
-  expect(panel).toContain("환승 · 경강선");
+  expect(panel).toContain("성남");
+  expect(panel).toContain("GTX-A");
+  expect(panel).toContain("line-badge");
+  expect(panel).toContain("경강선");
   expect(panel).toContain("선택역으로");
   expect(panel).not.toContain("열차 예시 · 정차");
+  const targets = interchangeTargets.get("GTXA:성남")!;
+  expect(targets).toEqual([expect.objectContaining({ stationId: "GG:성남", lineId: "GG", lineLabel: "경강선" })]);
+});
+
+it("검색 결과·환승 링·번호/광역 역 라벨에 노선색 뱃지와 통일 스타일을 적용한다", () => {
+  const searchHtml = renderToStaticMarkup(<MapSearch choose={()=>{}} overview={()=>{}} plans={false} togglePlans={()=>{}}/>);
+  expect(searchHtml).toContain("line-badge");
+  expect(searchHtml).toContain("장래 철도 계획선");
+  expect(findMapEntries("2호선 구의역", "station")[0].color).toBe("#00A84D");
+  expect(findMapEntries("GTX-A", "operating")[0].color).toBe("#9A6292");
+
+  const ringLayers = mapLayers(<InterchangeStationLayers theme="dark" visible focusedLineId="2"/>);
+  expect(ringLayers.get(INTERCHANGE_STOP)).toMatchObject({ type: "symbol", minzoom: 10.5, maxzoom: 14.3 });
+  const seongnam = interchangeComplexes.find(c => c.lines.some(l => l.stationId === "GTXA:성남"))!;
+  expect(interchangeStationForComplex(seongnam.id, "GG")).toBe("GG:성남");
+  expect(interchangeStationForComplex(seongnam.id, "GTXA")).toBe("GTXA:성남");
+
+  const numberedLabels = mapLayers(<SeoulSubwayLayers stations={[]} theme="light" showRouteLabels={false} focusedLineId="2"/>);
+  const regionalLabels = mapLayers(<CapitalRailLayers theme="light" routes stations focusedLineId="2"/>);
+  expect((numberedLabels.get("subway-station-label") as { paint: Record<string, unknown> }).paint["text-color"])
+    .toBe((regionalLabels.get("capital-regional-label") as { paint: Record<string, unknown> }).paint["text-color"]);
+
+  const circles = createSubwayStationCircles([{ id: "guui-fixture", lineNumber: 2, sequence: 1, name: "구의", longitude: 127.085, latitude: 37.538 }]);
+  const darkCore = createSubwayDeckLayers([], circles, createInitialSubwayLayerVisibility(), createSubwayVisualLevel(13), undefined, "dark")
+    .find(l => l && typeof l === "object" && "id" in l && l.id === "seoul-subway-station-core");
+  const lightCore = createSubwayDeckLayers([], circles, createInitialSubwayLayerVisibility(), createSubwayVisualLevel(13), undefined, "light")
+    .find(l => l && typeof l === "object" && "id" in l && l.id === "seoul-subway-station-core");
+  expect(darkCore && "props" in darkCore && darkCore.props.updateTriggers.getFillColor)
+    .not.toEqual(lightCore && "props" in lightCore && lightCore.props.updateTriggers.getFillColor);
 });
 
 it("공유한 광역 시점은 일반 지도에만 적용하고 잘못된 좌표는 거른다", () => {

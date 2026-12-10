@@ -24,12 +24,20 @@ const storage=()=>{try{return window.localStorage;}catch{return undefined;}};
 export function SeoulSubwayExplorer() {
   const [entry,setEntry]=useState(()=>mapEntry(location.search));
   const [vehicles,setVehicles]=useState(()=>new URLSearchParams(location.search).get("vehicles")==="1");
+  const [plans,setPlans]=useState(()=>new URLSearchParams(location.search).get("plans")==="1");
   function toggleVehicles() {
     const url = new URL(location.href);
     if (vehicles) url.searchParams.delete("vehicles");
     else url.searchParams.set("vehicles", "1");
     history.replaceState(history.state, "", url);
     setVehicles(!vehicles);
+  }
+  function togglePlans() {
+    const url = new URL(location.href);
+    if (plans) url.searchParams.delete("plans");
+    else url.searchParams.set("plans", "1");
+    history.replaceState(history.state, "", url);
+    setPlans(!plans);
   }
   const [travel,setTravel]=useState(()=>travelEntry(location.search));
   const [inspection, setInspection] = useState<{ request: InspectionRequest | "url" | null; key: number }>(() => ({ request: urlInspection(), key: 0 }));
@@ -81,6 +89,7 @@ export function SeoulSubwayExplorer() {
       setInspection(previous => ({ request: urlInspection(), key: previous.key + 1 }));
       setLightingSearch(new URLSearchParams(location.search));
       setVehicles(new URLSearchParams(location.search).get("vehicles")==="1");
+      setPlans(new URLSearchParams(location.search).get("plans")==="1");
       const restored=mapEntry(location.search);
       setEntry({...restored, camera:e.state?.mapCamera ?? restored.camera, reference:e.state?.mapReference ?? restored.reference,
         closeup:e.state?.mapCloseup ?? restored.closeup});
@@ -131,7 +140,7 @@ export function SeoulSubwayExplorer() {
   return <main className="subway-map relative h-dvh w-full" data-map-theme={theme} data-travel={travel ? "" : undefined}>
     <TrainClock.Provider value={clock}>
       <SeoulSubwayMap mapRef={mapRef} entry={entry} select={select} changeReference={changeReference}
-        inspection={inspection} inspect={inspect} travel={travel} vehicles={vehicles} menuOpen={searchOpen} closeTravel={()=>setTravel(false)} theme={theme} lighting={lighting}/>
+        inspection={inspection} inspect={inspect} travel={travel} vehicles={vehicles} plans={plans} menuOpen={searchOpen} closeTravel={()=>setTravel(false)} theme={theme} lighting={lighting}/>
     </TrainClock.Provider>
     {showLineLegend && (
       <SubwayLineLegend
@@ -150,7 +159,7 @@ export function SeoulSubwayExplorer() {
       <button type="button" className="subway-pulse-toggle map-search-toggle" popoverTarget="map-search" aria-expanded={searchOpen}>탐색</button>
       <div ref={menu} id="map-search" popover="auto" className="map-search-menu" aria-label="지도 탐색"
         onBeforeToggle={ev=>setSearchOpen(ev.newState==="open")}>
-        {searchOpen && <Suspense fallback={<p>검색 준비 중…</p>}><MapSearch choose={select} overview={()=>select(null)} openXray={openXray} openOverview={()=>inspect({mode:"overview",stationId:entry.selection?.kind==="station" ? entry.selection.id : "osm-node-5935738069"})} vehicles={vehicles} toggleVehicles={toggleVehicles}/></Suspense>}
+        {searchOpen && <Suspense fallback={<p>검색 준비 중…</p>}><MapSearch choose={select} overview={()=>select(null)} openXray={openXray} openOverview={()=>inspect({mode:"overview",stationId:entry.selection?.kind==="station" ? entry.selection.id : "osm-node-5935738069"})} vehicles={vehicles} toggleVehicles={toggleVehicles} plans={plans} togglePlans={togglePlans}/></Suspense>}
       </div>
     </div>
   </main>;

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, type CSSProperties } from "react";
 import { useMap } from "react-map-gl/maplibre";
 import { LngLat } from "maplibre-gl";
 import { capitalBounds, operatingLineById, stationBounds } from "../subway/capital-network";
@@ -12,15 +12,15 @@ import { STRUCTURES } from "../subway/station-facilities";
 import { guideStations } from "../subway/station-photographs";
 import { railBounds, railProjects } from "./atlas-data";
 import type { AtlasSelection } from "./map-search";
-import { interchangeLines } from "./line-interchanges";
+import { interchangeTargets } from "./line-interchanges";
 
 import type { InspectionRequest } from "../subway/xray/xray-state";
 const StationDepth = lazy(() => import("../subway/xray/depth-reading"));
 
-export default function StationMapFocus({selection,reference,closeup,restore,change,onClose,phase,inspect}:{
+export default function StationMapFocus({selection,reference,closeup,restore,change,onClose,onSelect,phase,inspect}:{
   inspect?: (request: InspectionRequest) => void;
   selection:AtlasSelection|null;reference:string;closeup:boolean;restore?:MapCamera;phase:string;
-  change:(key:string,close:boolean)=>void;onClose:()=>void;
+  change:(key:string,close:boolean)=>void;onClose:()=>void;onSelect?:(selection:AtlasSelection)=>void;
 }) {
   const {current:ref}=useMap();
   const station=selection?.kind==="station" ? stationById.get(selection.id) : undefined;
@@ -79,14 +79,25 @@ export default function StationMapFocus({selection,reference,closeup,restore,cha
   if(!selection) return null;
   const level=station && (STRUCTURES[station.id]?.floor || platformLevelText(station.id));
   const height=station&&stationMapLevel(station.id);
-  const transfers = station && interchangeLines.get(station.id);
+  const transfers = station ? interchangeTargets.get(station.id) : undefined;
   return <aside className="map-selection" aria-label="지도 선택">
-    <div><strong className="map-selection-title">{selectedLine && <i aria-hidden="true" style={{backgroundColor:selectedLine.color}}/>}
-      {station ? station.name+" · "+station.lineLabel : line?.label ?? project?.name}</strong>
+    <div><strong className="map-selection-title">
+      {station
+        ? <><span>{station.name}</span>{selectedLine && <span className="line-badge" style={{"--line-color":selectedLine.color} as CSSProperties}>{station.lineLabel}</span>}</>
+        : line
+          ? <span className="line-badge" style={{"--line-color":line.color} as CSSProperties}>{line.label}</span>
+          : project && <><span>{project.name}</span><span className="line-badge" data-kind="rail">장래 철도</span></>}
+    </strong>
       <button type="button" aria-label="수도권 전체 지도" onClick={onClose}>×</button></div>
     {line && <small className="map-interchange-key">환승역</small>}
     {station && !lineOverview && <Suspense fallback={null}><StationDepth id={station.id}/></Suspense>}
-    {transfers && !closeup && <small className="map-interchange-key">환승 · {transfers.join(" · ")}</small>}
+    {transfers && !closeup && <div className="map-interchange-list" role="group" aria-label="환승 노선">
+      <small className="map-interchange-label">환승</small>
+      {transfers.map(target => <button key={target.stationId} type="button" className="line-badge line-badge-action"
+        style={{"--line-color":target.color} as CSSProperties}
+        title={`${target.name} · ${target.lineLabel}로 전환`}
+        onClick={()=>onSelect?.({kind:"station",id:target.stationId})}>{target.lineLabel}</button>)}
+    </div>}
     {station && !lineOverview && (boarding || (!closeup && !/^[1-8]$/.test(station.line))) && phase && <small aria-label="열차 예시 상태">열차 예시 · {phase}</small>}
     {station && !lineOverview && <small>{[level,height?.elevated && height.actual!=null ? "승강장 지상 "+height.actual.toFixed(2)+" m" : null,
       nineLayouts[station.id]?.layout,boarding ? "승객·열차는 승차 예시" : closeup && part ? (part.fixed?"출입구·외곽 기준":"역 중심에 배치한 관찰 구간") : "미측정 형상은 근사"].filter(Boolean).join(" · ")}</small>}
