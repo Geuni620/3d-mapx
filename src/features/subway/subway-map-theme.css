@@ -164,11 +164,20 @@
 .map-selection select {max-width:145px;background:var(--map-control-surface);color:inherit;}
 .map-selection .map-selection-actions {margin-top:4px;flex-wrap:wrap;justify-content:flex-start;}
 .map-selection>div>button[aria-label] {padding:0 4px;font-size:17px;}
-.map-selection-title {display:flex;align-items:center;gap:7px;}
-.map-selection-title i {width:18px;height:4px;border-radius:3px;box-shadow:0 0 0 1px #ffffff38;}
+.map-selection-title {display:flex;align-items:center;flex-wrap:wrap;gap:6px;}
 .map-selection>small {display:block;}
-.map-selection>.map-interchange-key {display:flex;align-items:center;gap:5px;}
-.map-interchange-key::before {content:"";width:8px;height:8px;box-sizing:border-box;border:2px solid #edf4ee;border-radius:50%;background:#19251f;}
+.map-selection>.map-interchange-key {display:flex;align-items:center;gap:5px;margin-top:2px;}
+.map-interchange-key::before {content:"";width:10px;height:10px;box-sizing:border-box;border-radius:50%;background:radial-gradient(circle,#19251f 0 42%,transparent 45%),conic-gradient(#00A84D 0 120deg,#0052A4 120deg 240deg,#EF7C1C 240deg 360deg);}
+.map-selection .map-interchange-list {display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-top:4px;justify-content:flex-start;}
+.map-interchange-label {font-size:11px;color:var(--map-control-muted);margin-right:1px;}
+.line-badge {display:inline-flex;align-items:center;gap:5px;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:650;line-height:1.3;white-space:nowrap;color:var(--map-control-ink);background:color-mix(in srgb,var(--line-color,#8aa399) 18%,var(--map-control-surface));border:1px solid color-mix(in srgb,var(--line-color,#8aa399) 56%,transparent);}
+.line-badge::before {content:"";width:7px;height:7px;border-radius:50%;background:var(--line-color,#8aa399);flex:0 0 auto;}
+.line-badge[data-kind="rail"] {--line-color:#f8ca68;border-style:dashed;color:#f8ca68;background:color-mix(in srgb,#f8ca68 12%,var(--map-control-surface));}
+.line-badge[data-kind="rail"]::before {width:10px;height:0;border-radius:0;border-top:2px dashed currentColor;background:none;}
+.line-badge-action {padding:2px 8px;transition:background-color 120ms ease,border-color 120ms ease;}
+.line-badge-action::after {content:"→";font-size:10px;opacity:.7;margin-left:1px;}
+.line-badge-action:hover {background:color-mix(in srgb,var(--line-color,#8aa399) 30%,var(--map-control-surface));border-color:color-mix(in srgb,var(--line-color,#8aa399) 82%,transparent);}
+.line-badge-action:focus-visible {outline:2px solid var(--map-control-accent);outline-offset:1px;}
 .map-search-toggle span {font-size:20px;line-height:1;}
 .map-search-menu {position:fixed;inset:64px 16px auto auto;margin:0;width:min(340px,calc(100vw - 24px));max-height:calc(100dvh - 82px);overflow:auto;padding:12px;border:1px solid var(--map-control-edge);border-radius:12px;color:var(--map-control-ink);background:var(--map-control-bg);color-scheme:var(--map-control-scheme);box-shadow:var(--map-control-shadow);}
 .map-search-menu input {width:100%;padding:9px 10px;background:var(--map-control-surface);border:1px solid var(--map-control-edge);border-radius:6px;color:inherit;font-size:15px;}
@@ -219,8 +228,10 @@
 .station-inspect-button { margin: 8px 0; padding: 5px 9px; border: 1px solid var(--map-control-edge); border-radius: 6px; color: var(--map-control-accent); font-size: 12px; cursor: pointer; }
 /* 소요시간 토글이 들어간 상단 컨트롤이 좁은 폰에서 줄바꿈되지 않게 한다. */
 .subway-theme-options button { white-space: nowrap; }
-.subway-map[data-map-theme="light"] .map-interchange-key::before { border-color: #183327; background: #fffdf3; }
-.subway-map[data-map-theme="light"] .map-selection-title i { box-shadow: 0 0 0 1px #18332733; }
+.subway-map[data-map-theme="light"] .map-interchange-key::before { background: radial-gradient(circle, #fffdf3 0 42%, transparent 45%), conic-gradient(#00A84D 0 120deg, #0052A4 120deg 240deg, #EF7C1C 240deg 360deg); }
+.subway-map[data-map-theme="light"] .line-badge { background: color-mix(in srgb, var(--line-color, #476055) 13%, var(--map-control-bg)); border-color: color-mix(in srgb, var(--line-color, #476055) 60%, transparent); }
+.subway-map[data-map-theme="light"] .line-badge[data-kind="rail"] { --line-color: #a34c05; color: #a34c05; background: color-mix(in srgb, #a34c05 10%, var(--map-control-bg)); }
+.subway-map[data-map-theme="light"] .line-badge-action:hover { background: color-mix(in srgb, var(--line-color, #476055) 24%, var(--map-control-bg)); }
 .subway-theme-switch > .subway-theme-options button { min-height: 34px; padding-inline: 8px; gap: 6px; }
 .subway-theme-switch > .subway-theme-options small { color: var(--map-control-muted); font-weight: 500; }
 /* 좁은 폰에서는 자동 모드의 낮/밤 표시를 빼서 상단 컨트롤이 한 줄에 들어가게 한다. */

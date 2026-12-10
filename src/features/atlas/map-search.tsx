@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { capitalStations } from "../subway/capital-network";
 import { findMapEntries, type AtlasSelection } from "./map-search-data";
 import { guideStations, photographedStations } from "../subway/station-photographs";
@@ -16,7 +16,12 @@ const imageGroups=[
   {label:"안내도만",ids:new Set([...guideStations].filter(id=>!photos.has(id)))},
   {label:"이미지 미확보",ids:new Set(capitalStations.filter(s=>!photos.has(s.id) && !guideStations.has(s.id)).map(s=>s.id))},
 ];
-export default function MapSearch({choose,overview,openXray,openOverview,vehicles,toggleVehicles}: {choose:(s:AtlasSelection)=>void;overview:()=>void;openXray?:()=>void;openOverview?:()=>void;vehicles?:boolean;toggleVehicles?:()=>void}) {
+const badgeStyle = (color?: string) => (color ? ({ "--line-color": color } as CSSProperties) : undefined);
+
+export default function MapSearch({choose,overview,openXray,openOverview,vehicles,toggleVehicles,plans,togglePlans}: {
+  choose:(s:AtlasSelection)=>void;overview:()=>void;openXray?:()=>void;openOverview?:()=>void;
+  vehicles?:boolean;toggleVehicles?:()=>void;plans?:boolean;togglePlans?:()=>void;
+}) {
   const [query,setQuery]=useState("");
   const [group,setGroup]=useState("");
   const [imageGroup,setImageGroup]=useState("");
@@ -35,10 +40,14 @@ export default function MapSearch({choose,overview,openXray,openOverview,vehicle
         <option value="">모든 자료</option>{imageGroups.map(f=><option key={f.label} value={f.label}>{f.label} · {f.ids.size}</option>)}</select>}
       <small>{results.length.toLocaleString("ko-KR")}건</small></div>
     <div className="map-search-results">{results.slice(0,limit).map(e=><button key={e.kind+e.id} type="button" onClick={()=>choose(e)}>
-      <span>{e.name}</span><small>{e.detail}</small></button>)}
+      {e.kind==="operating"
+        ? <><span className="line-badge" style={badgeStyle(e.color)}>{e.name}</span><small>{e.detail}</small></>
+        : <><span>{e.name}</span><span className="line-badge" data-kind={e.kind==="rail" ? "rail" : undefined} style={badgeStyle(e.color)}>{e.detail}</span></>}
+    </button>)}
       {!results.length && <p role="status">검색 결과가 없습니다.</p>}
       {results.length>limit && <button type="button" onClick={()=>setLimit(limit+20)}>더 보기</button>}</div>
     {toggleVehicles && <button type="button" className="vehicle-toggle" aria-pressed={vehicles} onClick={toggleVehicles}>버스·열차 운행 <b>{vehicles ? "켜짐" : "꺼짐"}</b></button>}
+    {togglePlans && <button type="button" className="vehicle-toggle" aria-pressed={plans} onClick={togglePlans}>장래 철도 계획선 <b>{plans ? "켜짐" : "꺼짐"}</b></button>}
     <div className="map-search-actions"><button type="button" onClick={overview}>수도권 전체 지도</button>{openXray && <button type="button" onClick={openXray}>지하 엑스레이</button>}{openOverview && <button type="button" onClick={openOverview}>지하 전체 보기</button>}</div>
   </>;
 }

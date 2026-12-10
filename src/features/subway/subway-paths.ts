@@ -262,10 +262,17 @@ function createSubwayRoutePathLayers(
   });
 }
 
-const stationDotColors: Partial<Record<keyof SubwayStationCircleVisualStyle, SubwayStationCircle["color"]>> = {
-  gap: [3, 16, 10],
-  core: [245, 255, 249],
-  highlight: [255, 255, 255],
+const stationDotColorsByTheme: Record<MapTheme, Partial<Record<keyof SubwayStationCircleVisualStyle, SubwayStationCircle["color"]>>> = {
+  dark: {
+    gap: [17, 27, 22],
+    core: [17, 27, 22],
+    highlight: [232, 245, 238],
+  },
+  light: {
+    gap: [255, 253, 247],
+    core: [255, 253, 247],
+    highlight: [32, 53, 42],
+  },
 };
 
 function createSubwayStationCircleLayers(
@@ -275,6 +282,7 @@ function createSubwayStationCircleLayers(
   theme?: MapTheme,
 ): LayersList {
   if (!visualStyle.isVisible) return [];
+  const stationDotColors = stationDotColorsByTheme[theme ?? "dark"];
 
   return (["glow", "border", "gap", "core", "highlight"] as const).map(part => {
     const style = visualStyle[part];
@@ -636,15 +644,15 @@ function createSubwayVisualStyle(
         },
         stationCircle: {
           isVisible: true,
-          glow: { radius: 5.7, minRadius: 2.8, maxRadius: 6.4, alpha: 28 },
-          border: { radius: 4.4, minRadius: 2.4, maxRadius: 5, alpha: 235 },
-          gap: { radius: 3.35, minRadius: 1.8, maxRadius: 3.85, alpha: 248 },
-          core: { radius: 2.2, minRadius: 1.1, maxRadius: 2.65, alpha: 252 },
+          glow: { radius: 5.8, minRadius: 3, maxRadius: 6.4, alpha: 22 },
+          border: { radius: 4.5, minRadius: 2.5, maxRadius: 5.1, alpha: 245 },
+          gap: { radius: 3.1, minRadius: 1.6, maxRadius: 3.6, alpha: 255 },
+          core: { radius: 2.6, minRadius: 1.3, maxRadius: 3.1, alpha: 255 },
           highlight: {
-            radius: 0.85,
-            minRadius: 0.42,
-            maxRadius: 1.05,
-            alpha: 220,
+            radius: 0.9,
+            minRadius: 0.4,
+            maxRadius: 1.1,
+            alpha: 36,
           },
         },
       };
@@ -664,15 +672,15 @@ function createSubwayVisualStyle(
         },
         stationCircle: {
           isVisible: true,
-          glow: { radius: 6.3, minRadius: 3.6, maxRadius: 7, alpha: 18 },
-          border: { radius: 5.4, minRadius: 3, maxRadius: 6.1, alpha: 238 },
-          gap: { radius: 4.25, minRadius: 2.4, maxRadius: 4.85, alpha: 250 },
-          core: { radius: 2.65, minRadius: 1.45, maxRadius: 3.15, alpha: 252 },
+          glow: { radius: 6.4, minRadius: 3.8, maxRadius: 7.2, alpha: 16 },
+          border: { radius: 5.2, minRadius: 3, maxRadius: 5.9, alpha: 245 },
+          gap: { radius: 3.6, minRadius: 2, maxRadius: 4.2, alpha: 255 },
+          core: { radius: 3.1, minRadius: 1.7, maxRadius: 3.6, alpha: 255 },
           highlight: {
-            radius: 0.95,
-            minRadius: 0.5,
-            maxRadius: 1.15,
-            alpha: 218,
+            radius: 1,
+            minRadius: 0.45,
+            maxRadius: 1.2,
+            alpha: 32,
           },
         },
       };
