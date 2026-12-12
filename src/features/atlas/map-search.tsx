@@ -18,9 +18,9 @@ const imageGroups=[
 ];
 const badgeStyle = (color?: string) => (color ? ({ "--line-color": color } as CSSProperties) : undefined);
 
-export default function MapSearch({choose,overview,openXray,openOverview,vehicles,toggleVehicles,plans,togglePlans}: {
+export default function MapSearch({choose,overview,openXray,openOverview,trains,toggleTrains,vehicles,toggleVehicles,plans,togglePlans}: {
   choose:(s:AtlasSelection)=>void;overview:()=>void;openXray?:()=>void;openOverview?:()=>void;
-  vehicles?:boolean;toggleVehicles?:()=>void;plans?:boolean;togglePlans?:()=>void;
+  trains?:boolean;toggleTrains?:()=>void;vehicles?:boolean;toggleVehicles?:()=>void;plans?:boolean;togglePlans?:()=>void;
 }) {
   const [query,setQuery]=useState("");
   const [group,setGroup]=useState("");
@@ -47,7 +47,8 @@ export default function MapSearch({choose,overview,openXray,openOverview,vehicle
       {!results.length && <p role="status">검색 결과가 없습니다.</p>}</div>
     {/* 스크롤 목록 안에 두면 목록 높이 제한에 잘려 끝까지 내려야만 보이므로 목록 바로 아래에 고정한다. */}
     {results.length>limit && <button type="button" className="map-search-more" onClick={()=>setLimit(limit+20)}>더 보기</button>}
-    {toggleVehicles && <button type="button" className="vehicle-toggle" aria-pressed={vehicles} onClick={toggleVehicles}>버스·열차 운행 <b>{vehicles ? "켜짐" : "꺼짐"}</b></button>}
+    {toggleTrains && <button type="button" className="vehicle-toggle" aria-pressed={trains} onClick={toggleTrains}>열차 운행 <b>{trains ? "켜짐" : "꺼짐"}</b></button>}
+    {toggleVehicles && <button type="button" className="vehicle-toggle" aria-pressed={vehicles} onClick={toggleVehicles}>버스 운행 <b>{vehicles ? "켜짐" : "꺼짐"}</b></button>}
     {togglePlans && <button type="button" className="vehicle-toggle" aria-pressed={plans} onClick={togglePlans}>장래 철도 계획선 <b>{plans ? "켜짐" : "꺼짐"}</b></button>}
     <div className="map-search-actions"><button type="button" onClick={overview}>수도권 전체 지도</button>{openXray && <button type="button" onClick={openXray}>지하 엑스레이</button>}{openOverview && <button type="button" onClick={openOverview}>지하 전체 보기</button>}</div>
   </>;

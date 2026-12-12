@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # pnpm 11은 승인하지 않은 설치 스크립트(esbuild)가 있으면 설치를 실패로 끝낸다.
+      # pnpm exec·pnpm run도 실행 전에 설치 상태를 다시 확인하므로 job 전체에 둔다.
+      pnpm_config_strict_dep_builds: "false"
+    steps:
+      - uses: actions/checkout@v6
+      # pnpm 버전은 package.json의 packageManager를 따른다.
+      - uses: pnpm/action-setup@v6
+        with:
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: pnpm install --frozen-lockfile
+      - name: 타입 검사
+        run: pnpm exec tsc -b
+      - name: 린트
+        run: pnpm lint
+      - name: 테스트
+        run: pnpm test

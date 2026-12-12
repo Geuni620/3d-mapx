@@ -226,6 +226,15 @@
 .subway-pulse-toggle:focus-visible { outline: 2px solid var(--map-control-accent); }
 
 .subway-travel-toggle[aria-pressed="true"] { box-shadow: inset 0 0 0 1px var(--map-control-accent); }
+/* 상단의 주인공은 소요시간과 탐색이다. 테마는 아이콘 하나로 줄여 앞에 둔다. */
+.subway-theme-switch { gap: 4px; }
+.subway-theme-switch > .subway-pulse-toggle { padding-inline: 12px; color: var(--map-control-ink); font-size: 13px; }
+.subway-theme-switch > .subway-pulse-toggle[aria-pressed="true"] { color: var(--map-control-accent); }
+.subway-theme-switch > .subway-theme-options .subway-theme-cycle { min-width: 34px; padding-inline: 0; }
+@media (hover: hover) {
+  .subway-theme-switch > .subway-pulse-toggle:not([aria-pressed="true"]):hover,
+  .subway-theme-switch > .subway-theme-options .subway-theme-cycle:hover { background: var(--map-control-surface); color: var(--map-control-ink); }
+}
 .station-inspect-button { margin: 8px 0; padding: 5px 9px; border: 1px solid var(--map-control-edge); border-radius: 6px; color: var(--map-control-accent); font-size: 12px; cursor: pointer; }
 /* 소요시간 토글이 들어간 상단 컨트롤이 좁은 폰에서 줄바꿈되지 않게 한다. */
 .subway-theme-options button { white-space: nowrap; }
