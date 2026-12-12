@@ -61,10 +61,22 @@
     },
     "GTXC": {
       "opening": {"year": 2031, "kind": "'31년 잠정(국토부 2026-10-30 설명자료, 창동역)", "confidence": "B"},
-      "conflicts": ["국토부 설명자료 첨부 표에 기재된 창동역 잠정 연도다."],
+      "conflicts": [
+        "국토부 설명자료 첨부 표에 기재된 창동역 잠정 연도다.",
+        "원본 조사 자료의 과천정보타운(OSM node 7880645333)은 한국철도공사 과천선 공사 역 노드다. 국토부 2023-07-19 자료의 GTX-C 정차역은 정부과천청사라서 2026-12-12에 바로잡았다.",
+        "상록수는 금정에서 갈라지는 지선이라 경로 계산에서 뺐다. 지선 운행 계통과 배차는 확인 불가다."
+      ],
       "sources": [
         {"org": "국토교통부", "title": "설명자료 첨부 표 · GTX-C 창동역 2031년 잠정", "date": "2026-10-30", "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148974690", "tier": "1차"},
-        {"org": "국토교통부", "title": "GTX-C 착공 · 공사기간 착공 후 60개월", "date": "2026-09-14", "url": "https://www.korea.kr/briefing/pressReleaseView.do?newsId=156781510", "tier": "1차"}
+        {"org": "국토교통부", "title": "GTX-C 착공 · 공사기간 착공 후 60개월", "date": "2026-09-14", "url": "https://www.korea.kr/briefing/pressReleaseView.do?newsId=156781510", "tier": "1차"},
+        {"org": "국토교통부", "title": "GTX-C 실시협약안 통과 보도참고자료 · 덕정~수원 14개 정거장, 창동~정부과천청사 대심도(첨부 노선도)", "date": "2023-07-19", "url": "https://www.molit.go.kr/USR/NEWS/m_72/dtl.jsp?id=95088601", "tier": "1차"}
+      ]
+    },
+    "GTXB": {
+      "sources": [
+        {"org": "국토교통부", "title": "GTX-B 민자구간 착공보고서 제출 · 인천대입구~용산 40km, 상봉~마석 23km(첨부 노선도 정거장 14곳)", "date": "2025-04-01", "url": "https://www.molit.go.kr/USR/NEWS/m_71/dtl.jsp?id=95090830", "tier": "1차"},
+        {"org": "기재부·국토부(정책브리핑)", "title": "GTX-B 2030년 개통 목표 · 마석–청량리 23분", "date": "2024-02-28", "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148926423", "tier": "1차"},
+        {"org": "국토교통부", "title": "GTX-B 용산~상봉 기본계획 고시 · 정거장 용산·서울역·청량리·상봉", "date": "2022-03-22", "url": "https://www.korea.kr/briefing/policyBriefingView.do?newsId=148900078", "tier": "1차"}
       ]
     },
     "DAEJANG": {
