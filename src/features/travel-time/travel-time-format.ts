@@ -3,9 +3,24 @@ import type { TravelNetwork } from "./travel-network";
 import type { TravelEndpoint, TravelRoute } from "./travel-route";
 import { nearbyComplexes } from "./travel-route";
 
-export function minutesText(seconds: number) {
-  const minutes = seconds / 60;
-  return minutes < 10 && minutes % 1 !== 0 ? minutes.toFixed(1).replace(/\.0$/, "") : String(Math.round(minutes));
+// 걸리는 시간은 정수 분으로만 보인다. 0분으로 반올림되는 짧은 구간은 사라져 보이지 않게 "<1"로 둔다.
+export function minutesText(seconds: number, minutes = Math.round(seconds / 60)) {
+  return minutes === 0 && seconds > 0 ? "<1" : String(minutes);
+}
+
+// 구성 요소를 각자 반올림하면 합이 반올림한 합계와 1~2분 어긋난다.
+// 내림한 뒤 남은 분을 소수부가 큰 순서로 나눠(최대 잔여법) 합계 표시와 맞춘다.
+export function partMinutes(seconds: number[]) {
+  const exact = seconds.map(value => value / 60);
+  const minutes = exact.map(Math.floor);
+  let rest = Math.round(exact.reduce((sum, value) => sum + value, 0)) - minutes.reduce((sum, value) => sum + value, 0);
+  const order = exact.map((_, i) => i).sort((a, b) => (exact[b] - minutes[b]) - (exact[a] - minutes[a]));
+  for (const i of order) {
+    if (rest <= 0) break;
+    minutes[i] += 1;
+    rest -= 1;
+  }
+  return minutes;
 }
 
 export function deltaText(seconds: number) {

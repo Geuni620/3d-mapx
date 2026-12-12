@@ -116,19 +116,24 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
   it.each([
     { od: "@37.60684_126.96920,@37.56077_126.98925", number: "1711", type: "서울 지선", color: "#21783d",
       board: "평창동주민센터", alight: "경복궁역2번출구", start: [126.96957, 37.60661], end: [126.9722, 37.57704],
-      count: 11, times: "10개 정류장 · 대기 3.5분 · 탑승 15분 · 배차 7분" },
+      count: 11, times: "10개 정류장 · 대기 4분 · 탑승 15분 · 배차 7분" },
     { od: "@37.64000_127.30000,@37.55700_126.97270", number: "M2316", type: "경기 광역급행", color: "#b52f3d",
       board: "이안.청구아파트", alight: "마석가구공단.천마산스키장입구", start: [127.30348, 37.64125], end: [127.28343, 37.65717],
-      count: 5, times: "4개 정류장 · 대기 8.8분 · 탑승 7.3분 · 배차 17.5분" },
+      count: 5, times: "4개 정류장 · 대기 9분 · 탑승 7분 · 배차 17.5분" },
     { od: "@37.55566_126.91065,@37.55062_126.91500", number: "271", type: "서울 간선", color: "#2668ab",
       board: "기업은행서교동지점(최규하대통령가옥)", alight: "합정역4번출구", start: [126.9109, 37.55487], end: [126.91531, 37.55022],
-      count: 4, times: "3개 정류장 · 대기 3분 · 탑승 2.5분 · 배차 6분" },
+      count: 4, times: "3개 정류장 · 대기 3분 · 탑승 2분 · 배차 6분" },
   ])("$number 실제 노선의 배지·시간·승하차 마커와 탑승·보행 좌표를 표시한다", trip => {
     openTrip(trip.od, "bus");
     const list = within(legs());
     expect(list.getByText(trip.number).className).toBe("travel-bus-number");
     expect(list.getByText(trip.type)).toBeTruthy();
     expect(list.getByText(trip.times)).toBeTruthy();
+    // 걸리는 시간은 정수 분이고, 세부 시간의 합은 구간 시간과 같다.
+    const busLeg = legs().querySelector('.travel-leg[data-mode="bus"]')!;
+    const parts = [...busLeg.querySelectorAll(".travel-leg-parts li span:last-child")].map(item => item.textContent!);
+    expect(parts.every(text => /^\d+분$/.test(text))).toBe(true);
+    expect(parts.reduce((sum, text) => sum + parseInt(text), 0)).toBe(parseInt(busLeg.querySelector(".travel-leg-time")!.textContent!));
     expect(list.getByText("정류장 연결 근사")).toBeTruthy();
     expect(list.getAllByText("앱 추정").length).toBeGreaterThan(0);
     expect(busStops.map(stop => [stop.properties.role, stop.properties.name, stop.geometry.coordinates])).toEqual([
@@ -215,14 +220,17 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
     expect(screen.getByRole("radio",{name:/2040.*30분/})).toBeTruthy();
   });
 
-  it("2040년 계산 근거의 장래선 가정값은 출처값이 겹쳐도 한 번만 나열한다", () => {
+  it("2040년 계산 근거의 장래선 운행 가정은 출처값이 겹쳐도 한 번만 나열하고 내부 분류 가정값은 앱 추정으로 보인다", () => {
     const error = vi.spyOn(console, "error");
     openTrip("상계,삼성");
     fireEvent.click(screen.getByRole("radio", { name: /2040/ }));
     fireEvent.click(screen.getByRole("tab", { name: "계산 근거" }));
     const basis = screen.getByRole("tabpanel", { name: "계산 근거" });
-    fireEvent.click(within(basis).getByText("계산식과 가정값"));
+    fireEvent.click(within(basis).getByText("계산식과 기준값"));
     expect(within(basis).getAllByText("동북선 표정속도")).toHaveLength(1);
+    const badges = [...basis.querySelectorAll(".travel-badge")].map(badge => badge.textContent);
+    expect(badges).toContain("앱 추정");
+    expect(badges).not.toContain("가정값");
     expect(error.mock.calls.some(call => String(call[0]).includes("same key"))).toBe(false);
   });
 
