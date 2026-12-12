@@ -3,7 +3,7 @@ import { loadTestBuses } from "./bus-test-fixture";
 import { BASE_GRAPH, FUTURE_LINES, type BaseGraph } from "./travel-time-data";
 import { REGIONAL_LINES, REGIONAL_TIMINGS } from "./travel-regional";
 import { buildTravelNetwork, TIME_BANDS } from "./travel-network";
-import { BREAKDOWN_KEYS, compareAccessModes, findTravelRoute, nearbyComplexes, waitSeconds, type TravelEndpoint } from "./travel-route";
+import { BREAKDOWN_KEYS, compareAccessModes, findTravelRoute, nearbyComplexes, waitSeconds, type TravelEndpoint, type TravelRoute } from "./travel-route";
 import { TRAVEL_PARAMETERS } from "./travel-time-parameters";
 import { TRAVEL_PRESETS } from "./travel-time-format";
 import { TRAVEL_YEARS } from "./travel-years";
@@ -267,10 +267,13 @@ describe("실데이터 연도별 경로", () => {
     }
   });
 
-  it("진접→서울역은 확정 사업 기준으로 연도가 바뀌어도 4호선 그대로다", () => {
+  it("진접→서울역은 2030까지 4호선, 2035부터 창동·청량리에서 GTX-C·B로 갈아타는 경로가 더 짧다", () => {
     const totals = networks.map(network => findTravelRoute(network, station("진접"), station("서울역"))!);
-    expect(new Set(totals.map(route => Math.round(route.totalSeconds))).size).toBe(1);
-    expect(totals[0].legs.filter(leg => leg.kind === "ride").map(leg => leg.kind === "ride" && leg.service)).toEqual(["4"]);
+    const rides = (route: (typeof totals)[number]) => route.legs.flatMap(leg => leg.kind === "ride" ? [leg.service] : []);
+    expect(rides(totals[0])).toEqual(["4"]);
+    expect(Math.round(totals[1].totalSeconds)).toBe(Math.round(totals[0].totalSeconds));
+    expect(rides(totals[2])).toEqual(["4", "GTXC", "GTXB"]);
+    expect(totals[2].totalSeconds).toBeLessThan(totals[0].totalSeconds);
   });
 
   it("환승은 서울교통공사 환승거리 ÷ 1.2m/s, 자료가 없는 장래 환승은 150초 가정값이다", () => {
@@ -313,6 +316,16 @@ describe("실데이터 연도별 경로", () => {
       expect(route?.legs).toContainEqual(expect.objectContaining({
         kind: "transfer", at: "고덕", fromPlatform: "L9EXT:941", toPlatform: "5:고덕",
       }));
+    }
+  });
+
+  it("2035년 청량리→삼성은 GTX-C 한 번, 부평→서울역은 GTX-B 한 번으로 간다", () => {
+    const rides = (route: TravelRoute) => route.legs.flatMap(leg => leg.kind === "ride" ? [[leg.service, leg.fromPlatform, leg.toPlatform]] : []);
+    expect(rides(findTravelRoute(networks[2], station("청량리"), station("삼성"))!)).toEqual([["GTXC", "GTXC:청량리", "GTXC:삼성"]]);
+    expect(rides(findTravelRoute(networks[2], station("부평"), station("서울역"))!)).toEqual([["GTXB", "GTXB:부평", "GTXB:서울역"]]);
+    for (const [from, to] of [["청량리", "삼성"], ["부평", "서울역"]]) {
+      expect(findTravelRoute(networks[2], station(from), station(to))!.totalSeconds)
+        .toBeLessThan(findTravelRoute(networks[0], station(from), station(to))!.totalSeconds);
     }
   });
 
