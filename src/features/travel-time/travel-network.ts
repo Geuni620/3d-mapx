@@ -448,7 +448,10 @@ export function buildTravelNetwork(
     });
   }
 
-  /** 직결 장래선이 물려받는 이어지는 노선의 표정속도·배차 */
+  /**
+   * 직결 장래선이 물려받는 이어지는 노선의 표정속도·배차.
+   * 값은 공표 시간표에서 오지만 운행계획이 없는 연장 구간에 그대로 적용한 것은 앱의 판단이라 가정값(화면의 앱 추정)으로 둔다.
+   */
   function inheritedBasis(service: string, junctions: string[], lineName: string) {
     const serviceLabel = services.get(service)?.label ?? service;
     const groups = groupBasis.get(service)?.filter(group => junctions.some(junction => group.stops.has(junction)));
@@ -457,8 +460,8 @@ export function buildTravelNetwork(
       const speed = groups.map(group => group.speed).reduce((a, b) => (b.value < a.value ? b : a));
       const headway = groups.map(group => group.headway).reduce((a, b) => (b.value > a.value ? b : a));
       return {
-        speed: { ...speed, label: `${lineName} 표정속도 (${serviceLabel} 승계)`, note: `${speed.label} ${speed.value}km/h. ${THROUGH_INHERITANCE_NOTE}` },
-        headway: { ...headway, label: `${lineName} 배차간격 (${serviceLabel} 승계)`, note: `${headway.label}. ${THROUGH_INHERITANCE_NOTE}` },
+        speed: { ...speed, status: "가정값" as const, label: `${lineName} 표정속도 (${serviceLabel} 승계)`, note: `${speed.label} ${speed.value}km/h. ${THROUGH_INHERITANCE_NOTE}` },
+        headway: { ...headway, status: "가정값" as const, label: `${lineName} 배차간격 (${serviceLabel} 승계)`, note: `${headway.label}. ${THROUGH_INHERITANCE_NOTE}` },
       };
     }
     let meters = 0;
@@ -491,11 +494,11 @@ export function buildTravelNetwork(
     const junctionNames = junctions.map(junction => junction.split(":").at(-1)).join("·");
     return {
       speed: {
-        label: `${lineName} 표정속도 (${serviceLabel} 승계)`, value: kmh(meters / seconds), unit: "km/h", status: "출처" as const, ...source,
+        label: `${lineName} 표정속도 (${serviceLabel} 승계)`, value: kmh(meters / seconds), unit: "km/h", status: "가정값" as const, ...source,
         note: `${serviceLabel} 시간표의 이웃 역 사이 구간 전체 표정속도(정차 포함). ${THROUGH_INHERITANCE_NOTE}`,
       },
       headway: {
-        label: `${lineName} 배차간격 (${serviceLabel} 승계)`, value: Math.round(Math.min(...junctionHeadways) / 6) / 10, unit: "분", status: "출처" as const, ...source,
+        label: `${lineName} 배차간격 (${serviceLabel} 승계)`, value: Math.round(Math.min(...junctionHeadways) / 6) / 10, unit: "분", status: "가정값" as const, ...source,
         note: `같은 시간대 ${junctionNames}을 드나드는 ${serviceLabel} 한 구간의 가장 짧은 배차. ${THROUGH_INHERITANCE_NOTE}`,
       },
     };
