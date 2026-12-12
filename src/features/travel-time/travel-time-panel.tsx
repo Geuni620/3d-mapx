@@ -474,14 +474,15 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
   const openLines = FUTURE_LINES.lines.filter(line => isLineOpen(line, year));
   const usedFuture = futureServicesUsed(route, network);
   const parameters = Object.values(TRAVEL_PARAMETERS) as TravelParameter[];
-  const futureParameters: TravelParameter[] = [
+  // 출처값 override의 speed는 개통 노선의 futureSpeeds에도 그대로 들어가므로 이름(행 key) 기준으로 한 번만 남긴다.
+  const futureParameters = [...new Map([
     FUTURE_SERVICE.gtx.speed,
     FUTURE_SERVICE.gtx.headway as TravelParameter,
     network.assumptions.metroSpeed,
     network.assumptions.metroHeadway,
     ...Object.values(FUTURE_SERVICE_OVERRIDES).flatMap(override => [override.speed, override.timing?.parameter].filter((row): row is TravelParameter => Boolean(row))),
     ...[...network.futureSpeeds.values()].filter(speed => speed.status !== "가정값"),
-  ];
+  ].map(parameter => [parameter.label, parameter] as const)).values()];
 
   return <>
     {route && <ul className="travel-assumptions">
