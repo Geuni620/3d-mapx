@@ -1,0 +1,28 @@
+/* 첫 화면 안내. 지도 조작을 막지 않도록 포인터를 통과시킨다. */
+.map-intro {
+  position: absolute;
+  z-index: 5;
+  left: 14px;
+  bottom: 40px;
+  max-width: min(440px, calc(100% - 28px));
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--map-control-edge);
+  border-radius: 9px;
+  background: var(--map-control-bg);
+  color: var(--map-control-ink);
+  box-shadow: var(--map-control-shadow);
+  font: 500 13px/1.5 system-ui, sans-serif;
+  text-wrap: pretty;
+  word-break: keep-all;
+  pointer-events: none;
+}
+
+/* 좁은 화면에서는 MapLibre 출처 표기가 처음에 두 줄로 펼쳐져 있으므로 그 위에 둔다. */
+@media (max-width: 640px) {
+  .map-intro { bottom: 64px; }
+}
+
+@media (max-width: 420px) {
+  .map-intro { left: 10px; max-width: calc(100% - 20px); }
+}
