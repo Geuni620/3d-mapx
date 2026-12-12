@@ -10,6 +10,7 @@ import { buildTravelNetwork, TIME_BANDS, type TimeBand, type TravelNetwork } fro
 import { TravelTimePanel, type YearResult } from "./travel-time-panel";
 import { compareAccessModes, type TravelEndpoint } from "./travel-route";
 import { readTravelUrl, writeTravelUrl } from "./travel-url";
+import { defaultMode, modeApplies } from "./travel-mode-display";
 import { TRAVEL_YEARS } from "./travel-years";
 import { getBusNetwork, loadBusNetwork, loadBusShapes } from "./load-bus-network";
 import BusVehicles from "./bus-vehicles";
@@ -60,13 +61,13 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
     const { origin, destination } = od;
     return origin && destination && busStatus !== "loading" ? compareAccessModes(network, origin, destination, getBusNetwork(), streets) : [];
   }), [networks, od, busStatus, streets]);
-  const baseline = comparisons[0];
-  const stationPair = od.origin?.kind==="station" && od.destination?.kind==="station";
-  const mode = selectedMode ?? (stationPair || baseline.some(c=>c.mode==="walk" && c.route) ? "walk" : "auto");
+  // 출발·도착 종류상 해당 없는 수단은 결과에서 빼고, 명시적인 선택도 해당될 때만 따른다.
+  const explicitMode = selectedMode && modeApplies(selectedMode, od.origin, od.destination) ? selectedMode : null;
+  const mode = explicitMode ?? defaultMode(od.origin, od.destination);
   const results = useMemo<YearResult[]>(() => networks.map((network, i) => ({
-    year: network.year, network, choices: comparisons[i],
+    year: network.year, network, choices: comparisons[i].filter(choice => modeApplies(choice.mode, od.origin, od.destination)),
     route: comparisons[i].find(choice => choice.mode === mode)?.route ?? null,
-  })), [networks, comparisons, mode]);
+  })), [networks, comparisons, mode, od]);
   const current = results.find(result => result.year === year)!;
   const parts = useMemo(()=>journeyParts(current.route,current.network,theme),[current.route,current.network,theme]);
   useEffect(()=>{
@@ -102,11 +103,11 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
   const failedStreets = parts.filter(p=>p.street && streets[p.street.key]===null).length;
 
   useEffect(() => {
-    const url = new URL(writeTravelUrl(location.href, { active: true, ...od, year, band, mode: selectedMode }));
+    const url = new URL(writeTravelUrl(location.href, { active: true, ...od, year, band, mode: explicitMode }));
     if (timeline.auto.current || timeline.playing) url.searchParams.set("timeline", "play");
     else url.searchParams.delete("timeline");
     history.replaceState(history.state, "", url);
-  }, [od, year, band, selectedMode, timeline.playing, timeline.auto]);
+  }, [od, year, band, explicitMode, timeline.playing, timeline.auto]);
   useEffect(() => () => {
     history.replaceState(history.state, "", writeTravelUrl(location.href, {
       active: false, origin: null, destination: null, year: TRAVEL_YEARS[0], band: TIME_BANDS[0],
