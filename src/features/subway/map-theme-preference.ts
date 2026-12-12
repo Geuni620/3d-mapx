@@ -30,3 +30,9 @@ export function saveThemePreference(storage: Pick<Storage, "setItem"> | undefine
 export function resolveMapTheme(preference: MapThemePreference, clockTime: number): MapTheme {
   return preference === "auto" ? getSeoulDaylightTheme(clockTime) : preference;
 }
+
+/** 상단의 테마 버튼 하나가 자동 → 낮 → 밤 순서로 돈다. */
+export function nextThemePreference(preference: MapThemePreference): MapThemePreference {
+  const index = THEME_OPTIONS.findIndex(option => option.value === preference);
+  return THEME_OPTIONS[(index + 1) % THEME_OPTIONS.length].value;
+}

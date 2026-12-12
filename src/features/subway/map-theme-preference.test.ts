@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseReplayTime } from "../night-pulse/train-clock";
-import { readThemePreference, resolveMapTheme, saveThemePreference, THEME_STORAGE_KEY } from "./map-theme-preference";
+import { nextThemePreference, readThemePreference, resolveMapTheme, saveThemePreference, THEME_STORAGE_KEY } from "./map-theme-preference";
 
 const at = (value: string) => parseReplayTime(value, Date.now(), "2026-11-23")!;
 
@@ -26,5 +26,11 @@ describe("지도 테마 선택", () => {
     expect(readThemePreference({ getItem: () => { throw new Error("blocked"); } })).toBe("auto");
     expect(readThemePreference(undefined)).toBe("auto");
     expect(() => saveThemePreference({ setItem: () => { throw new Error("full"); } }, "dark")).not.toThrow();
+  });
+
+  it("테마 버튼은 자동 → 낮 → 밤 → 자동 순서로 돈다", () => {
+    expect(nextThemePreference("auto")).toBe("light");
+    expect(nextThemePreference("light")).toBe("dark");
+    expect(nextThemePreference("dark")).toBe("auto");
   });
 });

@@ -53,10 +53,10 @@ const visibility={isRouteLayerVisible:true,isStationCircleLayerVisible:true,isTr
 const blank:LayersList=[];
 type FacilityModule=typeof import("../features/subway/station-facilities");
 
-export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,vehicles,plans,menuOpen,closeTravel,theme,lighting,inspection,inspect}:{
+export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,vehicles,trains=true,plans,menuOpen,closeTravel,theme,lighting,inspection,inspect,onUserMove}:{
   inspection: {request: InspectionRequest | "url" | null; key: number}; inspect: (request: InspectionRequest | null) => void;
   mapRef:RefObject<MapRef|null>;entry:ReturnType<typeof mapEntry>;select:(s:AtlasSelection|null,boarding?:boolean)=>void;
-  changeReference:(key:string,close:boolean)=>void;travel:boolean;vehicles?:boolean;plans?:boolean;menuOpen:boolean;closeTravel:()=>void;theme:MapTheme;lighting?:LightingTime;
+  changeReference:(key:string,close:boolean)=>void;travel:boolean;vehicles?:boolean;trains?:boolean;onUserMove?:()=>void;plans?:boolean;menuOpen:boolean;closeTravel:()=>void;theme:MapTheme;lighting?:LightingTime;
 }) {
   // 스타일을 통째로 바꾸면 React로 붙인 소스·레이어가 지워지므로 첫 스타일만 쓰고 색은 MapThemeColors가 바꾼다.
   const [initialStyle]=useState(()=>SEOUL_TRANSIT_STYLES[theme]);
@@ -71,6 +71,10 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,vehic
   const trainLines=useMemo(()=>mapTrainLines(overview ? undefined : focusedLineId),[focusedLineId,overview]);
   const [zoom,setZoom]=useState(INITIAL_VIEW_STATE.zoom);
   const [phase,setPhase]=useState("");
+  // 광역 열차 점은 2MB대 시간표를 읽으므로 첫 화면 타일이 그려진 뒤에 붙인다.
+  // 라벨 정렬이 매 프레임 스타일을 바꿔 load 이벤트가 오지 않으므로 render에서 직접 확인한다.
+  const [loaded,setLoaded]=useState(false);
+  const showTrains=trains || travel;
   const [railBounds,setRailBounds]=useState<RailBounds|null>(null);
   const boundsRef=useRef<RailBounds|null>(null);
   const filterTracks=Boolean((vehicles || travel) && !inspection.request && !closeup);
@@ -117,6 +121,9 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,vehic
   return <MapView ref={mapRef} initialViewState={{...INITIAL_VIEW_STATE,zoom:9,pitch:0}} mapStyle={initialStyle}
     transformRequest={transformJayangTile} centerClampedToGround={false} maxPitch={75} maxZoom={24} style={{width:"100%",height:"100%"}}
     onMove={e=>syncRailBounds(e.target)} onResize={e=>syncRailBounds(e.target)}
+    // 휠 확대의 movestart에는 originalEvent가 없어 입력 이벤트로 직접 조작을 감지한다.
+    onMouseDown={onUserMove} onTouchStart={onUserMove} onWheel={onUserMove}
+    onRender={loaded ? undefined : e=>{if(e.target.isStyleLoaded() && e.target.areTilesLoaded()) setLoaded(true);}}
     onLoad={e=>{syncRailBounds(e.target);if(!selection && !travel && !inspection.request) {
       if (entry.camera) e.target.jumpTo(entry.camera);
       else e.target.fitBounds(capitalBounds,{duration:0,padding:38});
@@ -158,8 +165,8 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,vehic
     <DeckRouteOverlay layers={overview ? blank : decks}/>
     {!overview && zoom>=14.3 && <Suspense fallback={null}><Volumes theme={theme} selected={selectedStation} reference={reference} closeup={closeup} onFacilities={setNearby} onPhase={setPhase}/></Suspense>}
     {vehicles && !travel && !inspection.request && <Suspense fallback={null}><BusVehicles theme={theme}/></Suspense>}
-    {(vehicles || travel) && !inspection.request && zoom < 13 && <Suspense fallback={null}><RegionalTrains lines={trainLines}/></Suspense>}
-    {reference!=="boarding" && (inspection.request || zoom>=13 && trainLines.length>0) && <Suspense fallback={null}>
+    {showTrains && loaded && !inspection.request && zoom < 13 && <Suspense fallback={null}><RegionalTrains lines={trainLines}/></Suspense>}
+    {reference!=="boarding" && (inspection.request || showTrains && zoom>=13 && trainLines.length>0) && <Suspense fallback={null}>
       <MapTrains zoom={zoom} lines={trainLines} inspection={inspection} inspect={inspect} interactive={!travel} stationId={selectedStation} theme={theme}/>
     </Suspense>}
     {selection && !overview && <Suspense fallback={null}><Focus selection={selection} reference={reference} closeup={closeup} phase={phase} restore={entry.camera}
