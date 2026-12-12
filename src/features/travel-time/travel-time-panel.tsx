@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { BASE_GRAPH, FUTURE_LINES, type FutureLine } from "./travel-time-data";
 import {
   TRAVEL_PRESETS,
-  deltaText,
   endpointLabel,
   futureServicesUsed,
   minutesText,
   partMinutes,
   platformName,
   routeFailure,
+  yearChange,
+  type YearChange,
 } from "./travel-time-format";
 import { TIME_BANDS, type TimeBand, type TransferRule, type TravelNetwork } from "./travel-network";
 import { BREAKDOWN_KEYS, BREAKDOWN_LABELS, type AccessComparison, type BreakdownKey, type TravelEndpoint, type TravelRoute } from "./travel-route";
@@ -29,6 +30,7 @@ import {
 import { describeOpening, isLineOpen, TRAVEL_YEARS, type TravelYear } from "./travel-years";
 import { REGIONAL_CSV_NAMES } from "./travel-regional";
 import { TravelPlaceSearch } from "./travel-place-search";
+import { usedBasis, type UsedNote } from "./travel-basis-used";
 
 
 export interface YearResult {
@@ -117,6 +119,23 @@ function RegionalLineBasis({ network, id }: { network: TravelNetwork; id: string
   );
 }
 
+// 1~8호선은 노선마다 같은 시간표 자료를 쓰므로 탄 노선을 한 행에 모은다.
+function TimetableRow({ labels }: { labels: string[] }) {
+  return (
+    <li>
+      <div className="travel-basis-head">
+        <span>{labels.join("·")} 탑승 시간·배차</span>
+        <b>공표 시간표</b>
+        <StatusBadge status="출처" />
+      </div>
+      <p>
+        <a href={BASE_GRAPH.source} target="_blank" rel="noreferrer">서울교통공사 운행시각표 {BASE_GRAPH.edition}</a>
+        {" "}— 역간 시간 중앙값, 시간대별 배차간격
+      </p>
+    </li>
+  );
+}
+
 function StatusBadge({ status }: { status: ParameterStatus | "보도 기준" | "개통연도 미정" | "목표" }) {
   return <span className="travel-badge" data-status={status}>{statusText(status)}</span>;
 }
@@ -185,6 +204,20 @@ function YearSegments({ year, onYear, results }: {
         );
       })}
     </div>
+  );
+}
+
+// 줄여 쓴 노선 목록은 화면에 한 줄로 두고, 전체 이름은 title과 스크린리더 문구로 준다.
+function YearChangeLine({ change }: { change: YearChange }) {
+  return (
+    <span className="travel-delta">
+      {change.lead}
+      {change.value && <b>{change.value}</b>}
+      {change.note && <span className="travel-delta-note" title={change.noteFull}>
+        <span aria-hidden={change.noteFull ? true : undefined}>· {change.note}</span>
+        {change.noteFull && <span className="sr-only">· {change.noteFull}</span>}
+      </span>}
+    </span>
   );
 }
 
@@ -429,7 +462,7 @@ export function TravelTimePanel({
             <div>
               <b>{year}년 예상 · {modeLabel}</b>
               <small>{journeyModes(route, network)}</small>
-              {year !== 2026 && <span className="travel-delta">2026 대비 <b>{baseline.route ? deltaText(total - baseline.route.totalSeconds) : "비교 불가"}</b></span>}
+              <YearChangeLine change={yearChange(current, baseline, mode)} />
             </div>
           </div>
         ) : origin && destination && busStatus !== "loading" && !(mode === "bus" && busStatus === "error") ? (
@@ -502,23 +535,41 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
     ...Object.values(FUTURE_SERVICE_OVERRIDES).flatMap(override => [override.speed, override.timing?.parameter].filter((row): row is TravelParameter => Boolean(row))),
     ...[...network.futureSpeeds.values()].filter(speed => speed.status !== "가정값"),
   ].map(parameter => [parameter.label, parameter] as const)).values()];
+  // 경로가 쓴 값은 맨 위에 한 번만 보이고, 접힌 목록에서는 뺀다.
+  const used = usedBasis(route, network);
+  const usedLabels = new Set(used.flatMap(item => item.kind === "parameter" ? [item.parameter.label] : []));
+  const usedRegional = new Set(used.flatMap(item => item.kind === "regional" ? [item.line] : []));
+  const usedNotes = new Set(used.flatMap(item => item.kind === "note" ? [item.note] : []));
+  const notes: Record<UsedNote, ReactNode> = {
+    dock: <p key="dock">따릉이는 대여·반납이 가능한 것으로 가정합니다. <a href={DOCK_SOURCE.sourceUrl} target="_blank" rel="noreferrer">{DOCK_SOURCE.sourceLabel}</a> (확인 {DOCK_SOURCE.checkedAt})</p>,
+    street: <p key="street">2026·2030·2035·2040년 비교에는 현재 도로망을 사용합니다. 보행·승용차는 연결된 도로 거리로 시간을 추정합니다. 단지와 역의 대표점에서 도로까지는 짧은 연결선으로 표시합니다.
+      {" "}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap 기여자 · ODbL</a></p>,
+    bus: <p key="bus">버스는 모든 비교 연도에 현재 노선을 사용합니다. 공식 도로 형상이 정류장 순서와 맞는 구간은 도로를 따라 표시합니다.
+      그 밖의 구간은 정류장을 직선으로 잇습니다. 보행·대기·탑승 시간은 앱 추정이며, 탑승 거리는 정류장 사이 거리로 계산합니다.
+      {" "}<a href="https://data.seoul.go.kr/dataList/OA-1095/S/1/datasetView.do" target="_blank" rel="noreferrer">서울 열린데이터광장</a>
+      {" · "}<a href="https://gbis.go.kr/" target="_blank" rel="noreferrer">경기버스정보</a></p>,
+    "bus-shape": <p key="bus-shape">도로 형상 출처는 공공데이터포털의{" "}
+      <a href="https://www.data.go.kr/data/15000193/openapi.do" target="_blank" rel="noreferrer">서울특별시_노선정보조회 (getRoutePath, 15000193)</a>
+      {" "}(이용허락 제1유형 · 출처표시)와{" "}
+      <a href="https://www.data.go.kr/data/15080658/openapi.do" target="_blank" rel="noreferrer">경기도_기반정보 관리 (15080658)</a>입니다.</p>,
+  };
+  const restFuture = futureParameters.filter(parameter => !usedLabels.has(parameter.label));
 
   return <>
-    {route && <ul className="travel-assumptions">
-      {route.legs.flatMap((leg, i) => {
-        let note: string | undefined;
-        if (leg.kind === "access") {
-          const minutes = partMinutes(leg.parts.map(part => part.seconds));
-          return [<li key={i}>{ACCESS_MODE_LABELS[leg.mode]} · 앱 추정 · {leg.parts.map((part, j) => `${part.label} ${minutesText(part.seconds, minutes[j])}분`).join(" + ")}</li>];
-        }
-        if (leg.kind === "ride" && (leg.assumedRide || leg.assumedWait)) {
-          const parts = [leg.assumedRide && "탑승 시간", leg.assumedWait && "대기 시간"].filter(Boolean).join("·");
-          note = `${network.services.get(leg.service)!.label} ${parts}`;
-        } else if (leg.kind === "transfer" && assumedTransfer(leg.rule)) note = `${leg.at} 환승 시간`;
-        return note ? [<li key={i}>{note} · 앱 추정</li>] : [];
-      })}
-    </ul>}
-    <p>출발지에서 목적지까지의 예상 시간입니다. 철도와 버스의 평균 대기는 배차 간격의 절반으로 계산합니다.</p>
+    {used.length > 0 && <section className="travel-used" aria-label="이 경로가 쓴 값">
+      <h4>이 경로가 쓴 값</h4>
+      <ul className="travel-basis-list">
+        {used.map(item => {
+          switch (item.kind) {
+            case "parameter": return <ParameterRow key={item.parameter.label} parameter={item.parameter} />;
+            case "regional": return <RegionalLineBasis key={item.line} network={network} id={item.line} />;
+            case "timetable": return <TimetableRow key="timetable" labels={item.services.map(service => network.services.get(service)!.label)} />;
+            case "note": return null;
+          }
+        })}
+      </ul>
+      {used.flatMap(item => item.kind === "note" ? [notes[item.note]] : [])}
+    </section>}
     <label className="travel-reference-toggle">
       <input type="checkbox" checked={showReference} onChange={event => onShowReference(event.target.checked)} />
       착공 전 노선도 지도에 표시
@@ -556,37 +607,32 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
     <details>
       <summary>계산식과 기준값</summary>
       <p className="travel-formula">지하철 경유 = 출발지 접근 + 진입 + 대기 + 탑승 + 환승 + 진출 + 도착지 이동</p>
-      <p>따릉이는 대여·반납이 가능한 것으로 가정합니다. <a href={DOCK_SOURCE.sourceUrl} target="_blank" rel="noreferrer">{DOCK_SOURCE.sourceLabel}</a> (확인 {DOCK_SOURCE.checkedAt})</p>
-      <p>2026·2030·2035·2040년 비교에는 현재 도로망을 사용합니다. 보행·승용차는 연결된 도로 거리로 시간을 추정합니다. 단지와 역의 대표점에서 도로까지는 짧은 연결선으로 표시합니다.
-        {" "}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap 기여자 · ODbL</a></p>
+      {!usedNotes.has("dock") && notes.dock}
+      {!usedNotes.has("street") && notes.street}
       <p>제5차 국가철도망 구축계획 공청회안의 계획기간은 2026~2035년입니다. 각 연도에는 앱에 개통 근거와 경로 자료가 있는 사업을 반영합니다.
         {" "}<a href="https://www.korea.kr/news/policyNewsView.do?newsId=148977224" target="_blank" rel="noreferrer">국토교통부 · 2026.12.04</a></p>
-      <p>버스는 모든 비교 연도에 현재 노선을 사용합니다. 공식 도로 형상이 정류장 순서와 맞는 구간은 도로를 따라 표시합니다.
-        그 밖의 구간은 정류장을 직선으로 잇습니다. 보행·대기·탑승 시간은 앱 추정이며, 탑승 거리는 정류장 사이 거리로 계산합니다.
-        {" "}<a href="https://data.seoul.go.kr/dataList/OA-1095/S/1/datasetView.do" target="_blank" rel="noreferrer">서울 열린데이터광장</a>
-        {" · "}<a href="https://gbis.go.kr/" target="_blank" rel="noreferrer">경기버스정보</a></p>
-      <p>도로 형상 출처는 공공데이터포털의{" "}
-        <a href="https://www.data.go.kr/data/15000193/openapi.do" target="_blank" rel="noreferrer">서울특별시_노선정보조회 (getRoutePath, 15000193)</a>
-        {" "}(이용허락 제1유형 · 출처표시)와{" "}
-        <a href="https://www.data.go.kr/data/15080658/openapi.do" target="_blank" rel="noreferrer">경기도_기반정보 관리 (15080658)</a>입니다.</p>
+      {!usedNotes.has("bus") && notes.bus}
+      {!usedNotes.has("bus-shape") && notes["bus-shape"]}
       <p>
         경로는 연도별 그래프(역·승강장·구간)에서 총 시간이 가장 짧은 것을 고릅니다. 기존선 탑승 시간은
         서울교통공사 운행시각표({BASE_GRAPH.edition}) 역간 시간의 중앙값, 대기는 선택한 시간대 배차간격의 절반입니다.
         장래선 탑승 시간은 선형 길이 ÷ 표정속도입니다.
       </p>
       <ul className="travel-basis-list">
-        {parameters.map(parameter => <ParameterRow key={parameter.label} parameter={parameter} />)}
+        {parameters.filter(parameter => !usedLabels.has(parameter.label)).map(parameter => <ParameterRow key={parameter.label} parameter={parameter} />)}
       </ul>
-      <h4>장래선 운행 가정 <small>{band.label}</small></h4>
-      <ul className="travel-basis-list">
-        {futureParameters.map(parameter => <ParameterRow key={parameter.label} parameter={parameter} />)}
-      </ul>
+      {restFuture.length > 0 && <>
+        <h4>장래선 운행 가정 <small>{band.label}</small></h4>
+        <ul className="travel-basis-list">
+          {restFuture.map(parameter => <ParameterRow key={parameter.label} parameter={parameter} />)}
+        </ul>
+      </>}
     </details>
     <details>
       <summary>현재 노선의 자료와 출처</summary>
       <p>1~8호선은 서울교통공사 운행시각표({BASE_GRAPH.edition})를 사용합니다. 광역·도시철도의 자료는 노선별로 확인할 수 있습니다.</p>
       <ul className="travel-basis-list">
-        {network.regionalLines.map(line => <RegionalLineBasis key={line.id} network={network} id={line.id} />)}
+        {network.regionalLines.filter(line => !usedRegional.has(line.id)).map(line => <RegionalLineBasis key={line.id} network={network} id={line.id} />)}
       </ul>
       <h4>보행속도 민감도 (참고)</h4>
       <ul className="travel-basis-list">

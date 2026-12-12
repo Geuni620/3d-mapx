@@ -477,7 +477,8 @@
 
 .travel-play {display:flex;align-items:center;gap:7px;margin:7px 0;padding:6px 9px;border:1px solid var(--map-control-edge);border-radius:6px;color:var(--map-control-ink);font:600 12px/1.3 system-ui;cursor:pointer;}
 .travel-play span,.travel-delta b {color:var(--map-control-accent);}
-.travel-delta {display:flex;align-items:baseline;gap:6px;font-size:11px;}
+.travel-delta {display:flex;align-items:baseline;gap:6px;min-width:0;font-size:11px;white-space:nowrap;}
+.travel-delta-note {min-width:0;overflow:hidden;text-overflow:ellipsis;font-weight:650;}
 .travel-delta b {font-size:20px;font-variant-numeric:tabular-nums;letter-spacing:-.04em;}
 .travel-opening-badge {display:grid;gap:2px;padding:5px 8px;border-radius:5px;border-left:4px solid;background:var(--map-control-bg);color:var(--map-control-ink);box-shadow:var(--map-control-shadow);font:600 12px/1.25 system-ui;pointer-events:none;}
 .travel-opening-badge small {font-size:10px;color:var(--map-control-muted);}

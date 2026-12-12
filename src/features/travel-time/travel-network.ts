@@ -98,6 +98,8 @@ export interface TravelNetwork {
   regionalParameters: Map<string, RegionalBasis>;
   /** 이 해에 계산에 쓴 장래선 표정속도. 구간 근거가 여럿이면 `노선:출발–도착` 키로 따로 둔다. */
   futureSpeeds: Map<string, TravelParameter>;
+  /** 장래선 구간(routing.segments 순서)마다 쓴 표정속도. 탄 구간의 근거만 고를 때 쓴다. */
+  futureSegmentSpeeds: Map<string, TravelParameter[]>;
   /** 이 해에 계산에 쓴 장래선 배차 */
   futureHeadways: Map<string, TravelParameter>;
   assumptions: { metroSpeed: TravelParameter; metroHeadway: TravelParameter };
@@ -501,6 +503,7 @@ export function buildTravelNetwork(
 
   const openFutureLines = futureLines.filter(line => line.routing.enabled && isLineOpen(line, year));
   const futureSpeeds = new Map<string, TravelParameter>();
+  const futureSegmentSpeeds = new Map<string, TravelParameter[]>();
   const futureHeadways = new Map<string, TravelParameter>();
   for (const line of openFutureLines) {
     if (!line.routing.enabled) continue;
@@ -516,6 +519,7 @@ export function buildTravelNetwork(
     // 출처 구간이 선 전체를 덮지 않으면 나머지 구간의 속도도 기록한다.
     if (segmentTimes.speeds.includes(baseSpeed)) futureSpeeds.set(segmentTimes.used.length ? `${line.id}:나머지` : line.id, baseSpeed);
     const headway = inherited?.headway ?? kindHeadway;
+    futureSegmentSpeeds.set(line.id, segmentTimes.speeds);
     futureHeadways.set(line.id, headway);
     services.set(line.id, { id: line.id, label: line.shortName, color: line.color, future: true });
 
@@ -618,6 +622,7 @@ export function buildTravelNetwork(
     regionalLines,
     regionalParameters,
     futureSpeeds,
+    futureSegmentSpeeds,
     futureHeadways,
     assumptions: { metroSpeed, metroHeadway },
   };
