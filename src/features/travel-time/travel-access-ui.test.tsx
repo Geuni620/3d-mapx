@@ -250,7 +250,7 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
     expect(screen.getByRole("radio",{name:/2040.*30분/})).toBeTruthy();
   });
 
-  it("2040년 계산 근거는 이 경로가 쓴 값만 이름·값·상태 한 줄로 보이고 내부 분류 가정값은 앱 추정으로 보인다", () => {
+  it("2040년 계산 근거는 이 경로가 쓴 값을 상태별 소제목 아래 이름·값 한 줄로 보이고 내부 분류 가정값은 앱 추정으로 보인다", () => {
     const error = vi.spyOn(console, "error");
     openTrip("상계,삼성");
     fireEvent.click(screen.getByRole("radio", { name: /2040/ }));
@@ -259,26 +259,27 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
     const used = within(basis).getByRole("region", { name: "이 경로가 쓴 값" });
     expect(used.closest("details")).toBeNull();
     expect(basis.firstElementChild).toBe(used);
-    const rows = [...used.querySelectorAll(".travel-basis-list > li")];
-    expect(rows.length).toBeGreaterThan(0);
-    // 한 행은 (노선 점) 이름·값·배지뿐이고 인용 문단과 출처 링크는 없다.
+    // 상태는 행마다 배지로 반복하지 않고 소제목 한 번으로 알린다. 소제목은 목록의 이름이 된다.
+    const titles = ["공표 자료", "논문 가정", "앱 추정"];
+    const lists = within(used).getAllByRole("list");
+    expect(lists).toEqual(titles.map(name => within(used).getByRole("list", { name })));
+    expect(within(used).queryByText("가정값")).toBeNull();
+    expect(basis.querySelector(".travel-badge")).toBeNull();
+    const rows = lists.flatMap(list => within(list).getAllByRole("listitem"));
+    // 한 행은 이름과 값뿐이고 인용 문단과 출처 링크는 없다.
     for (const row of rows) {
-      expect([...row.children].filter(child => !child.classList.contains("travel-line-dot")).map(child => child.tagName)).toEqual(["SPAN", "B", "SPAN"]);
-      expect(row.querySelector(".travel-badge")).not.toBeNull();
+      expect([...row.children].map(child => child.tagName)).toEqual(["SPAN", "B"]);
       expect(row.querySelector("p, a")).toBeNull();
     }
-    const usedLabels = rows.map(row => row.querySelector(".travel-basis-name")!.textContent);
+    const usedLabels = rows.map(row => row.querySelector("span")!.textContent);
     // 탄 장래선(GTX-C)의 값은 보이고, 타지 않은 장래선(동북선)의 값은 탭 어디에도 없다.
     expect(usedLabels.some(label => label?.startsWith("GTX"))).toBe(true);
     basis.querySelectorAll("details").forEach(details => { details.open = true; });
     expect(within(basis).queryByText("동북선 표정속도")).toBeNull();
-    const badges = [...basis.querySelectorAll(".travel-badge")].map(badge => badge.textContent);
-    expect(badges).toContain("앱 추정");
-    expect(badges).not.toContain("가정값");
     expect(error.mock.calls.some(call => String(call[0]).includes("same key"))).toBe(false);
   });
 
-  it("계산 근거 탭은 출처·인용·기준값 표 대신 저장소 문서 링크 하나와 반영 노선 칩만 둔다", () => {
+  it("계산 근거 탭은 저장소 문서 링크 하나와 그해까지 더해진 노선을 개통 연도별로 두고 운행 중인 노선은 한 줄로 줄인다", () => {
     openTrip("상계,삼성");
     fireEvent.click(screen.getByRole("radio", { name: /2040/ }));
     fireEvent.click(screen.getByRole("tab", { name: "계산 근거" }));
@@ -286,13 +287,29 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
     basis.querySelectorAll("details").forEach(details => { details.open = true; });
     const links = [...basis.querySelectorAll("a")];
     expect(links).toHaveLength(1);
-    expect(links[0].textContent).toBe("계산 방법과 출처 보기");
+    expect(within(basis).getByRole("link", { name: /^계산 방법과 출처.*새 탭/ })).toBe(links[0]);
     expect(links[0].getAttribute("href")).toMatch(/\/docs\/travel-time-model\.md$/);
     expect(links[0].getAttribute("target")).toBe("_blank");
     expect(basis.lastElementChild).toBe(links[0]);
     expect([...basis.querySelectorAll("summary")].map(summary => summary.textContent)).toEqual(["2040년 반영 노선"]);
     expect(within(basis).getByRole("checkbox", { name: "착공 전 노선도 지도에 표시" })).toBeTruthy();
-    expect(basis.querySelector(".travel-included li[data-used]")?.textContent).toContain("GTX-C");
+    const included = basis.querySelector(".travel-included")!;
+    expect(included.querySelector("[data-used]")?.textContent).toContain("GTX-C");
+    // 더해진 노선이 개통 연도 순으로 먼저 오고, 운행 중인 노선은 개별 이름 없이 한 줄, 계산 제외 노선이 마지막이다.
+    const terms = [...included.querySelectorAll("dt")].map(term => term.firstChild!.textContent);
+    const years = terms.slice(0, terms.indexOf("운행 중")).map(Number);
+    expect(years.length).toBeGreaterThan(0);
+    expect(years).toEqual([...years].sort((a, b) => a - b));
+    expect(terms.slice(terms.indexOf("운행 중"))).toEqual(["운행 중", "계산 제외"]);
+    expect(within(included as HTMLElement).queryByText("1호선")).toBeNull();
+    // 같은 해 노선이 모두 지연 위험이면 그 해에 한 번만 적는다.
+    const risks = [...included.querySelectorAll(".travel-delay-risk")];
+    expect(risks.length).toBeGreaterThan(0);
+    for (const risk of risks) expect(risk.closest("dt")).not.toBeNull();
+    // 2026년은 더해진 노선이 없어 운행 중인 노선 한 줄만 남는다.
+    fireEvent.click(screen.getByRole("radio", { name: /2026/ }));
+    basis.querySelectorAll("details").forEach(details => { details.open = true; });
+    expect([...basis.querySelectorAll(".travel-included dt")].map(term => term.textContent)).toEqual(["운행 중"]);
   });
 
   it("역과 역을 지정하면 철도가 기본이고 해당 없는 수단은 그리지 않으며 명시적인 선택은 URL에 보존한다", () => {

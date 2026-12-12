@@ -6,11 +6,7 @@
   --travel-transfer: #b57ce0;
   --travel-transfer-wait: #d9843a;
   --travel-row: #ffffff0d;
-  --travel-badge-source: #3ccf8e;
-  --travel-badge-literature: #74a9ff;
   --travel-badge-assumed: #f0b54a;
-  --travel-badge-reported: #ff9a5c;
-  --travel-badge-unknown: #a7b3ae;
   /* 재생 도크가 빠진 뒤에도 패널 테두리가 사라지지 않게 같은 값을 직접 둔다. */
   --replay-border: #63857966;
 }
@@ -23,11 +19,7 @@
   --travel-transfer: #8c4fbd;
   --travel-transfer-wait: #b8651d;
   --travel-row: #1d3a2f0a;
-  --travel-badge-source: #12834f;
-  --travel-badge-literature: #2f68c8;
   --travel-badge-assumed: #9c6a06;
-  --travel-badge-reported: #b14f17;
-  --travel-badge-unknown: #5d6b66;
   --replay-border: #52776b66;
 }
 
@@ -323,34 +315,6 @@
 .travel-examples[open] summary, .travel-breakdown[open] summary { margin-bottom: 8px; }
 .travel-breakdown .travel-bar-legend { margin: 6px 0 0; }
 
-.travel-included h3, .travel-basis h4 { margin-bottom: 7px; color: var(--replay-muted); font-size: 11px; font-weight: 750; }
-.travel-included h3 small { margin-left: 4px; font-weight: 650; }
-.travel-included ul { display: flex; flex-wrap: wrap; gap: 5px; margin: 0 0 8px; padding: 0; list-style: none; }
-.travel-included li {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-height: 22px;
-  padding: 0 8px 0 6px;
-  border: 1px solid var(--replay-border);
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 650;
-}
-.travel-included li::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--leg-color); }
-.travel-included li[data-future]::before { box-shadow: 0 0 0 2px color-mix(in srgb, var(--leg-color) 35%, transparent); }
-.travel-included li[data-unrouted] { border-style: dashed; color: var(--replay-muted); }
-.travel-included li[data-used] { border-color: var(--leg-color); }
-.travel-included li[data-assumed]::after { content: "앱 추정"; margin-left: 2px; color: var(--travel-badge-assumed); font-size: 9.5px; font-weight: 750; }
-.travel-limit {
-  padding: 8px 10px;
-  border-left: 3px solid var(--travel-badge-assumed);
-  border-radius: 4px;
-  background: var(--travel-row);
-  color: var(--replay-muted);
-  font-size: 11px;
-}
-
 .travel-badge {
   display: inline-flex;
   align-items: center;
@@ -362,29 +326,36 @@
   font-weight: 750;
   white-space: nowrap;
 }
-.travel-badge[data-status="출처"], .travel-badge[data-status="목표"] { color: var(--travel-badge-source); }
-.travel-badge[data-status="문헌 가정"] { color: var(--travel-badge-literature); }
 .travel-badge[data-status="가정값"], .travel-delay-risk { color: var(--travel-badge-assumed); }
-.travel-badge[data-status="보도 기준"] { color: var(--travel-badge-reported); }
-.travel-badge[data-status="개통연도 미정"] { color: var(--travel-badge-unknown); }
 
+/* 계산 근거: 카드·배지 대신 소제목, 글자 굵기, 여백으로 위계를 만든다.
+   --replay-muted는 재생 도크 CSS가 없으면 정의되지 않아 테마 변수를 쓴다. */
 .travel-basis { gap: 12px; font-size: 12px; }
-.travel-basis summary { display: flex; align-items: center; gap: 6px; font-weight: 750; cursor: pointer; list-style: none; }
-.travel-basis summary::-webkit-details-marker { display: none; }
-.travel-basis summary::after { content: "+"; margin-left: auto; color: var(--replay-muted); font-size: 16px; }
-.travel-basis details[open] > summary::after { content: "−"; }
-.travel-basis details > * + * { margin-top: 10px; }
-.travel-basis p { color: var(--replay-muted); font-size: 11.5px; }
-.travel-basis-list { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
-.travel-basis-list li { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 10px; border-radius: 7px; background: var(--travel-row); }
-.travel-basis-name { flex: 1; min-width: 0; overflow: hidden; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
-.travel-basis-list b { font-weight: 760; white-space: nowrap; }
-.travel-line-dot { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; background: var(--leg-color); }
-.travel-credit { font-size: 10.5px !important; }
-.travel-basis-doc { justify-self: start; color: var(--map-control-accent); font-size: 11.5px; font-weight: 650; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
-.travel-basis-doc::after { content: " ↗"; text-decoration: none; }
+.travel-used { display: grid; gap: 8px; }
+.travel-basis h4 { margin-bottom: 1px; color: var(--map-control-muted); font-size: 11px; font-weight: 700; }
+.travel-basis-group[data-status="가정값"] h4 { color: var(--travel-badge-assumed); }
+.travel-basis-list { margin: 0; padding: 0; list-style: none; }
+.travel-basis-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-block: 2px; line-height: 1.5; }
+.travel-basis-list span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.travel-basis-list b { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-.travel-reference-toggle { display: inline-flex; align-items: center; gap: 6px; justify-self: start; color: var(--replay-muted); font-size: 11px; cursor: pointer; }
+.travel-included summary { width: fit-content; color: var(--map-control-muted); cursor: pointer; }
+.travel-included[open] summary { margin-bottom: 8px; }
+.travel-included dl { display: grid; gap: 4px; margin: 0; }
+.travel-included dl > div { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 8px; align-items: baseline; }
+.travel-included dt { color: var(--map-control-muted); font-size: 11px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.travel-included dd { margin: 0; line-height: 1.6; }
+.travel-included [data-unrouted] dd { color: var(--map-control-muted); }
+.travel-line-name { margin-right: 6px; white-space: nowrap; }
+.travel-line-name::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; background: var(--leg-color); vertical-align: 1px; }
+.travel-line-name[data-used] { font-weight: 750; }
+.travel-included .travel-delay-risk { font-size: 11px; font-weight: 700; }
+.travel-included dt .travel-delay-risk { display: block; }
+
+.travel-credit { color: var(--map-control-muted); font-size: 10.5px; }
+.travel-basis-doc { justify-self: start; color: var(--map-control-muted); font-size: 11.5px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+
+.travel-reference-toggle { display: inline-flex; align-items: center; gap: 6px; justify-self: start; color: var(--map-control-muted); font-size: 11px; cursor: pointer; }
 .travel-reference-toggle input { accent-color: var(--map-control-accent); }
 
 .travel-pin {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 import { FUTURE_LINES, type FutureLine } from "./travel-time-data";
 import {
   TRAVEL_PRESETS,
@@ -64,57 +64,44 @@ const TRANSFER_RULE_LABELS: Record<TransferRule, string> = {
   fallback: "환승 · 앱 추정(코레일 구간 등 거리 미확보)",
 };
 
-// 내부 분류 "가정값"(출처 미확인, 앱이 정한 값)은 경로 탭·엑스레이와 같은 말인 "앱 추정"으로 보인다.
-function statusText(status: string) {
-  return status === "가정값" ? "앱 추정" : status;
+// 상태별로 묶어 소제목 하나로 상태를 알린다. 내부 분류 "가정값"은 경로 탭·엑스레이와 같은 말인 "앱 추정"으로 보인다.
+const BASIS_GROUPS: { status: ParameterStatus; id: string; title: string }[] = [
+  { status: "출처", id: "source", title: "공표 자료" },
+  { status: "문헌 가정", id: "literature", title: "논문 가정" },
+  { status: "가정값", id: "assumed", title: "앱 추정" },
+];
+
+function durationText(seconds: number) {
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  if (!minutes) return `${rest}초`;
+  return rest ? `${minutes}분 ${rest}초` : `${minutes}분`;
 }
 
-function limitNote(network: TravelNetwork) {
-  const byKind = (status: string) => network.regionalLines
-    .filter(line => network.regionalParameters.get(line.id)?.status === status)
-    .map(line => line.shortName);
-  const assumed = byKind("가정값");
-  return [
-    `기준망은 1~8호선과 수도권 광역·도시철도 ${network.regionalLines.length}개 노선입니다. GTX-A·에버라인을 뺀 노선은 공표 시간표로 역간 시간과 배차를 계산합니다.`,
-    assumed.length ? `${assumed.join("·")}은 시간표가 없어 일부 값이 앱 추정입니다.` : "",
-    "광역철도끼리 실측 거리가 없는 환승은 150초(앱 추정)를 사용합니다.",
-  ].filter(Boolean).join(" ");
+function parameterValue({ value, unit }: TravelParameter) {
+  if (unit === "초") return durationText(value);
+  if (unit === "분") return `${value}분`;
+  if (unit === "m") return value >= 1000 ? `${value / 1000}km` : `${value}m`;
+  if (unit.startsWith("× ")) {
+    const base = unit.slice(2);
+    return value === 0.5 ? `${base}의 절반` : `${base}의 ${value}배`;
+  }
+  return `${value} ${unit}`;
 }
 
-// 계산 근거의 한 행은 이름·값·상태 한 줄이다. 긴 이름은 말줄임하고 전체는 title로 준다.
-function BasisRow({ name, value, status, color }: { name: string; value: string; status: ParameterStatus; color?: string }) {
-  return (
-    <li style={color ? { "--leg-color": color } as CSSProperties : undefined}>
-      {color && <span className="travel-line-dot" aria-hidden="true" />}
-      <span className="travel-basis-name" title={name}>{name}</span>
-      <b>{value}</b>
-      <StatusBadge status={status} />
-    </li>
-  );
-}
-
-function parameterValue(parameter: TravelParameter) {
-  return `${parameter.value}${parameter.unit === "초" || parameter.unit === "분" ? "" : " "}${parameter.unit}`;
-}
-
-function UsedRow({ item, network }: { item: UsedBasisItem; network: TravelNetwork }) {
+function basisRow(item: UsedBasisItem, network: TravelNetwork) {
   switch (item.kind) {
     case "parameter":
-      return <BasisRow name={item.parameter.label} value={parameterValue(item.parameter)} status={item.parameter.status} />;
+      return { key: item.parameter.label, name: item.parameter.label, value: parameterValue(item.parameter), status: item.parameter.status };
     case "timetable":
-      return <BasisRow name={`${item.services.map(service => network.services.get(service)!.label).join("·")} 탑승 시간·배차`}
-        value="공표 시간표" status="출처" />;
+      return { key: "timetable", name: `${item.services.map(service => network.services.get(service)!.label).join("·")} 운행`, value: "공표 시간표", status: "출처" as const };
     case "regional": {
       const line = network.regionalLines.find(entry => entry.id === item.line)!;
       const basis = network.regionalParameters.get(item.line)!;
-      return <BasisRow name={line.name} value={basis.kind === "timetable" ? "공표 시간표" : "구간 소요시간"}
-        status={basis.status} color={line.color} />;
+      const value = basis.kind === "timetable" ? "공표 시간표" : basis.status === "출처" ? "공표 소요시간" : "일부 추정";
+      return { key: item.line, name: `${line.name} 운행`, value, status: basis.status };
     }
   }
-}
-
-function StatusBadge({ status }: { status: ParameterStatus }) {
-  return <span className="travel-badge" data-status={status}>{statusText(status)}</span>;
 }
 
 function AnimatedMinutes({ seconds }: { seconds: number }) {
@@ -296,10 +283,6 @@ function BreakdownDetails({ route }: { route: TravelRoute }) {
   );
 }
 
-function DelayRiskBadge({ risk }: { risk: FutureLine["delayRisk"] }) {
-  return risk && <span className="travel-badge travel-delay-risk" title={risk.note}>{risk.label}</span>;
-}
-
 export function TravelTimePanel({
   results, year, onYear, playing, onPlay, band, onBand, origin, destination, onPreset, onSwap, onReset, onClose, picking,
   showReference, onShowReference, mode, onMode, busStatus, onRetryBus, onChoose, streetStatus,
@@ -443,55 +426,89 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
   showReference: boolean;
   onShowReference: (show: boolean) => void;
 }) {
-  const { year } = network;
-  const openLines = FUTURE_LINES.lines.filter(line => isLineOpen(line, year));
-  const usedFuture = futureServicesUsed(route, network);
-  const used = usedBasis(route, network);
+  const rows = usedBasis(route, network).map(item => basisRow(item, network));
   // 서울 노선정보조회 형상은 공공누리 제1유형이라 이 형상을 그린 경로에는 출처를 화면에 남긴다.
   const busShape = route?.legs.some(leg => leg.kind === "access" && leg.bus?.some(ride => ride.shape === "line"));
 
   return <>
-    {used.length > 0 && <section className="travel-used" aria-label="이 경로가 쓴 값">
-      <h4>이 경로가 쓴 값</h4>
-      <ul className="travel-basis-list">
-        {used.map(item => <UsedRow key={item.kind === "parameter" ? item.parameter.label : item.kind === "regional" ? item.line : "timetable"}
-          item={item} network={network} />)}
-      </ul>
+    {rows.length > 0 && <section className="travel-used" aria-label="이 경로가 쓴 값">
+      {BASIS_GROUPS.map(({ status, id, title }) => {
+        const group = rows.filter(row => row.status === status);
+        return group.length > 0 && (
+          <div key={status} className="travel-basis-group" data-status={status}>
+            <h4 id={`travel-basis-${id}`}>{title}</h4>
+            <ul className="travel-basis-list" aria-labelledby={`travel-basis-${id}`}>
+              {group.map(row => <li key={row.key}><span title={row.name}>{row.name}</span><b>{row.value}</b></li>)}
+            </ul>
+          </div>
+        );
+      })}
     </section>}
+    <IncludedLines network={network} route={route} />
     <label className="travel-reference-toggle">
       <input type="checkbox" checked={showReference} onChange={event => onShowReference(event.target.checked)} />
       착공 전 노선도 지도에 표시
     </label>
+    {busShape && <p className="travel-credit">버스 도로 형상: 서울특별시_노선정보조회(공공누리 제1유형) · 경기도_기반정보 관리</p>}
+    <a className="travel-basis-doc" href={BASIS_DOC_URL} target="_blank" rel="noreferrer">계산 방법과 출처<span className="sr-only"> (새 탭)</span></a>
+  </>;
+}
+
+/**
+ * 연도마다 달라지는 것은 장래선뿐이라 2026년 이후 더해진 노선을 개통 목표 연도별로 먼저 두고,
+ * 지금 운행 중인 노선은 한 줄로 줄인다. 계산에 넣지 않는 노선은 맨 아래에 따로 둔다.
+ */
+function IncludedLines({ network, route }: { network: TravelNetwork; route: TravelRoute | null }) {
+  const open = FUTURE_LINES.lines.filter(line => isLineOpen(line, network.year));
+  const used = futureServicesUsed(route, network);
+  const byYear = new Map<number | null, FutureLine[]>();
+  for (const line of open.filter(line => line.routing.enabled)) {
+    const key = line.opening.year ?? line.opening.reportedYear ?? null;
+    byYear.set(key, [...byYear.get(key) ?? [], line]);
+  }
+  const unrouted = open.filter(line => !line.routing.enabled);
+
+  return (
     <details className="travel-included">
-      <summary>{year}년 반영 노선</summary>
-      <ul>
-        {[1, 2, 3, 4, 5, 6, 7, 8].map(line => {
-          const service = network.services.get(String(line))!;
-          return <li key={line} style={{ "--leg-color": service.color } as CSSProperties}>{service.label}</li>;
-        })}
-        {network.regionalLines.map(line => {
-          const basis = network.regionalParameters.get(line.id)!;
+      <summary>{network.year}년 반영 노선</summary>
+      <dl>
+        {[...byYear].sort(([a], [b]) => (a ?? Infinity) - (b ?? Infinity)).map(([opening, lines]) => {
+          // 같은 해 노선이 모두 지연 위험이면 한 번만 적는다.
+          const shared = lines.every(line => line.delayRisk);
           return (
-            <li key={line.id} style={{ "--leg-color": line.color } as CSSProperties}
-              data-assumed={basis.status === "가정값" ? "" : undefined}
-              title={basis.kind === "timetable" ? `공표 시간표 ${basis.timing.source.dataDate}` : `노선별 출처값 · ${statusText(basis.status)}`}>
-              {line.shortName}
-            </li>
+            <div key={opening ?? "unknown"}>
+              <dt>
+                {opening ?? "미정"}
+                {shared && <small className="travel-delay-risk" title={lines.map(line => `${line.shortName}: ${line.delayRisk!.note}`).join("\n")}> 지연 위험</small>}
+              </dt>
+              <dd><LineNames lines={lines} used={used} risk={!shared} /></dd>
+            </div>
           );
         })}
-        {openLines.map(line => (
-          <li key={line.id} style={{ "--leg-color": line.color } as CSSProperties}
-            data-future="" data-unrouted={line.routing.enabled ? undefined : ""}
-            data-used={usedFuture.includes(line.id) ? "" : undefined}
-            title={line.routing.enabled ? describeOpening(line).label : `지도 표시만 — ${line.routing.reason}`}>
-            {line.shortName} · {describeOpening(line).label}{line.routing.enabled ? "" : " (표시만)"}
-            <DelayRiskBadge risk={line.delayRisk} />
-          </li>
-        ))}
-      </ul>
-      <p className="travel-limit">{limitNote(network)}</p>
+        <div>
+          <dt>운행 중</dt>
+          <dd>1~8호선 외 {network.regionalLines.length}개 노선</dd>
+        </div>
+        {unrouted.length > 0 && <div data-unrouted="">
+          <dt>계산 제외</dt>
+          <dd><LineNames lines={unrouted} used={used} risk /></dd>
+        </div>}
+      </dl>
     </details>
-    {busShape && <p className="travel-credit">버스 도로 형상: 서울특별시_노선정보조회(공공누리 제1유형) · 경기도_기반정보 관리</p>}
-    <a className="travel-basis-doc" href={BASIS_DOC_URL} target="_blank" rel="noreferrer">계산 방법과 출처 보기</a>
-  </>;
+  );
+}
+
+function LineNames({ lines, used, risk }: { lines: FutureLine[]; used: string[]; risk: boolean }) {
+  // 이름 사이 공백은 span 밖에 두어야 줄바꿈된다.
+  return lines.map((line, i) => (
+    <Fragment key={line.id}>
+      <span className="travel-line-name" style={{ "--leg-color": line.color } as CSSProperties}
+        data-used={used.includes(line.id) ? "" : undefined}
+        title={line.routing.enabled ? describeOpening(line).label : `${describeOpening(line).label} · ${line.routing.reason}`}>
+        {line.shortName}
+        {risk && line.delayRisk && <small className="travel-delay-risk" title={line.delayRisk.note}> 지연 위험</small>}
+      </span>
+      {i < lines.length - 1 && " "}
+    </Fragment>
+  ));
 }

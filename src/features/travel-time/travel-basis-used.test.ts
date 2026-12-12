@@ -3,7 +3,7 @@ import { BASE_GRAPH, FUTURE_LINES } from "./travel-time-data";
 import { REGIONAL_LINES, REGIONAL_TIMINGS } from "./travel-regional";
 import { buildTravelNetwork, TIME_BANDS } from "./travel-network";
 import { findTravelRoute, type TravelEndpoint } from "./travel-route";
-import { TRAVEL_PARAMETERS } from "./travel-time-parameters";
+import { FUTURE_SERVICE_OVERRIDES, TRAVEL_PARAMETERS } from "./travel-time-parameters";
 import { futureServicesUsed } from "./travel-time-format";
 import { usedBasis, type UsedBasisItem } from "./travel-basis-used";
 
@@ -12,6 +12,10 @@ const station = (complex: string): TravelEndpoint => ({ kind: "station", complex
 const network = (year: 2026 | 2040) =>
   buildTravelNetwork(BASE_GRAPH, FUTURE_LINES.lines, year, TIME_BANDS[0], REGIONAL_LINES, REGIONAL_TIMINGS);
 const labels = (items: UsedBasisItem[]) => items.flatMap(item => item.kind === "parameter" ? [item.parameter.label] : []);
+const sourceTimings = (id: string) => {
+  const override = FUTURE_SERVICE_OVERRIDES[id];
+  return override?.timings ?? (override?.timing ? [override.timing] : []);
+};
 
 describe("계산 근거의 이 경로가 쓴 값", () => {
   it("경로가 없으면 쓴 값도 없다", () => {
@@ -24,11 +28,14 @@ describe("계산 근거의 이 경로가 쓴 값", () => {
     const items = usedBasis(route, net);
     const used = futureServicesUsed(route, net);
     expect(used.length).toBeGreaterThan(0);
-    // 탄 장래선마다 구간 속도 가운데 하나 이상과 그 노선의 배차가 들어간다.
+    // 탄 장래선마다 구간 근거(출처 소요시간 또는 표정속도) 가운데 하나 이상과 그 노선의 배차가 들어간다.
     for (const id of used) {
-      expect(net.futureSegmentSpeeds.get(id)!.some(speed => labels(items).includes(speed.label))).toBe(true);
+      const basis = [...sourceTimings(id).map(timing => timing.parameter.label), ...net.futureSegmentSpeeds.get(id)!.map(speed => speed.label)];
+      expect(basis.some(label => labels(items).includes(label))).toBe(true);
       expect(labels(items)).toContain(net.futureHeadways.get(id)!.label);
     }
+    // 출처 소요시간에서 나눠 구한 표정속도는 출처의 분으로 보인다.
+    for (const item of items) if (item.kind === "parameter" && item.parameter.status === "출처") expect(item.parameter.unit).not.toBe("km/h");
     const usedSpeeds = new Set(used.flatMap(id => net.futureSegmentSpeeds.get(id)!.map(speed => speed.label)));
     const unused = [...net.futureSpeeds.values()].filter(speed => !usedSpeeds.has(speed.label));
     expect(unused.length).toBeGreaterThan(0);
@@ -40,15 +47,15 @@ describe("계산 근거의 이 경로가 쓴 값", () => {
     expect(labels(items).at(-1)).toBe(TRAVEL_PARAMETERS.exit.label);
   });
 
-  it("구간마다 근거가 다른 장래선은 탄 구간의 속도만 고른다", () => {
+  it("구간마다 근거가 다른 장래선은 탄 구간의 출처만 고른다", () => {
     const net = network(2040);
-    const speeds = [...new Set(net.futureSegmentSpeeds.get("GTXC")!.map(speed => speed.label))];
-    expect(speeds.length).toBeGreaterThan(1);
-    // 창동–삼성은 덕정–삼성 근거 구간 안이라 수원 쪽 구간의 속도는 쓰지 않는다.
+    const timings = sourceTimings("GTXC");
+    expect(timings.length).toBeGreaterThan(1);
+    // 창동–삼성은 덕정–삼성 근거 구간 안이라 수원 쪽 근거는 쓰지 않는다.
     const route = findTravelRoute(net, station("창동"), station("삼성"))!;
     expect(futureServicesUsed(route, net)).toEqual(["GTXC"]);
-    const picked = speeds.filter(label => labels(usedBasis(route, net)).includes(label));
-    expect(picked).toEqual([net.futureSegmentSpeeds.get("GTXC")![0].label]);
+    const picked = timings.filter(timing => labels(usedBasis(route, net)).includes(timing.parameter.label));
+    expect(picked).toEqual([timings.find(timing => timing.from === "덕정")]);
   });
 
   it("같은 값은 한 번만 고르고 1~8호선 시간표는 탄 노선을 한 행에 모은다", () => {

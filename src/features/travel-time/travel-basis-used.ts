@@ -1,8 +1,10 @@
 import type { BusRide } from "./travel-access";
 import type { TransferRule, TravelNetwork } from "./travel-network";
 import type { RouteLeg, TravelRoute } from "./travel-route";
+import type { FutureLine } from "./travel-time-data";
 import {
   BUS_HEADWAYS,
+  FUTURE_SERVICE_OVERRIDES,
   TRAVEL_PARAMETERS as P,
   type TravelParameter,
 } from "./travel-time-parameters";
@@ -80,7 +82,17 @@ function serviceItems(service: string, leg: RideLeg, network: TravelNetwork): Us
   const from = line.routing.order.indexOf(leg.fromPlatform);
   const to = line.routing.order.indexOf(leg.toPlatform);
   const ridden = from < 0 || to < 0 ? speeds : speeds.slice(Math.min(from, to), Math.max(from, to));
-  return [...new Set(ridden), headway].map(parameter => ({ kind: "parameter", parameter }));
+  return [...new Set(ridden.map(speed => sourceTiming(line, speed))), headway].map(parameter => ({ kind: "parameter", parameter }));
+}
+
+/**
+ * 구간 소요시간 출처에서 앱이 나눠 구한 표정속도 대신 출처의 소요시간("덕정–삼성 29분")을 보인다.
+ * 방문자에게는 공표된 분이 계산한 km/h보다 읽기 쉽다. 표정속도 이름은 travel-network.ts의 futureSegmentTimes와 같아야 한다.
+ */
+function sourceTiming(line: FutureLine, speed: TravelParameter) {
+  const override = FUTURE_SERVICE_OVERRIDES[line.id];
+  const timings = override?.timings ?? (override?.timing ? [override.timing] : []);
+  return timings.find(timing => `${line.shortName} ${timing.from}–${timing.to} 표정속도` === speed.label)?.parameter ?? speed;
 }
 
 // 1~8호선은 모두 같은 시간표가 근거라 탄 노선을 한 행에 모은다.
