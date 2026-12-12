@@ -16,6 +16,10 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # pnpm 11은 승인하지 않은 설치 스크립트(esbuild)가 있으면 설치를 실패로 끝낸다.
+      # pnpm exec·pnpm run도 실행 전에 설치 상태를 다시 확인하므로 job 전체에 둔다.
+      pnpm_config_strict_dep_builds: "false"
     steps:
       - uses: actions/checkout@v6
       # pnpm 버전은 package.json의 packageManager를 따른다.
@@ -25,11 +29,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      # pnpm 11은 승인하지 않은 설치 스크립트(esbuild)가 있으면 설치를 실패로 끝낸다.
-      # 검사에는 그 스크립트가 필요 없어 건너뛴 채 진행한다.
       - run: pnpm install --frozen-lockfile
-        env:
-          pnpm_config_strict_dep_builds: "false"
       - name: 타입 검사
         run: pnpm exec tsc -b
       - name: 린트
