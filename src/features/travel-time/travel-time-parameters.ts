@@ -189,24 +189,101 @@ export const WALK_SENSITIVITY = [
 
 export type FutureServiceKind = "gtx" | "metro";
 
-// 노선별로 1차 출처 값이 있으면 유형 기본값보다 먼저 쓴다.
+/** 1차 출처의 두 역 사이 소요시간(분). 앱이 선형 거리로 나눠 표정속도를 구한다. */
+export interface FutureTiming { parameter: TravelParameter; from: string; to: string }
+
+const FUTURE_CHECKED_AT = "2026-12-12";
+const MOLIT_GTXB_2022 = {
+  sourceLabel: "국토교통부 정책브리핑 2022-03-22 「GTX-B 사업 속도 낸다…용산~상봉 구간 기본계획 고시」",
+  sourceUrl: "https://www.korea.kr/news/policyNewsView.do?newsId=148900078",
+  checkedAt: FUTURE_CHECKED_AT,
+};
+const MOLIT_GTXC_2024 = {
+  sourceLabel: "국토교통부 보도참고자료 2024-01-25 「GTX-C, '28년말 개통 목표로 첫 삽 뜬다」",
+  sourceUrl: "https://www.molit.go.kr/USR/NEWS/m_71/dtl.jsp?id=95089350",
+  checkedAt: FUTURE_CHECKED_AT,
+};
+
+/**
+ * 노선별로 1차 출처 값이 있으면 유형 기본값보다 먼저 쓴다.
+ * - speed: 출처의 표정속도를 전 구간에 쓴다.
+ * - timing / timings: 출처의 구간 소요시간. 여러 개면 적은 순서대로 적용하고, 앞 근거가 이미 정한 구간 시간을 뺀 나머지를
+ *   아직 정하지 않은 구간 거리로 나눈다. 어느 근거에도 들지 않은 구간은 직결 승계값이나 유형 기본값을 쓴다.
+ */
 export const FUTURE_SERVICE_OVERRIDES: Record<string, {
   speed?: TravelParameter;
-  /** 1차 출처의 두 역 사이 소요시간(분). 선형 거리로 나눠 표정속도를 구한다. */
-  timing?: { parameter: TravelParameter; from: string; to: string };
+  timing?: FutureTiming;
+  timings?: FutureTiming[];
 }> = {
   GTXB: {
+    timings: [
+      {
+        // 가장 최근 발표라 먼저 적용한다. 2022년 자료의 마석–서울역 약 27분과는 맞지 않는다.
+        from: "마석", to: "청량리",
+        parameter: {
+          label: "GTX-B 마석–청량리 소요시간",
+          value: 23,
+          unit: "분",
+          status: "출처",
+          sourceLabel: "국토교통부 정책브리핑 2024-02-28",
+          sourceUrl: "https://www.korea.kr/news/policyNewsView.do?newsId=148926423",
+          note: "\"남양주 마석에서 청량리까지는 45분 이상에서 23분으로\"",
+        },
+      },
+      {
+        from: "인천대입구", to: "서울역",
+        parameter: { label: "GTX-B 인천대입구–서울역 소요시간", value: 30, unit: "분", status: "출처", ...MOLIT_GTXB_2022,
+          note: "\"인천대입구역에서 서울역까지 약 30분, 마석역에서 서울역까지 약 27분\"" },
+      },
+      {
+        // 앞의 두 근거가 용산–서울역, 청량리–상봉을 정하므로 남은 서울역–청량리 시간을 정한다.
+        from: "용산", to: "상봉",
+        parameter: { label: "GTX-B 용산–상봉 소요시간", value: 15, unit: "분", status: "출처", ...MOLIT_GTXB_2022,
+          note: "\"용산∼상봉 구간은 기존 선로 대비 소요 시간이 33분에서 15분으로\"" },
+      },
+    ],
+  },
+  GTXC: {
+    timings: [
+      {
+        from: "덕정", to: "삼성",
+        parameter: { label: "GTX-C 덕정–삼성 소요시간", value: 29, unit: "분", status: "출처", ...MOLIT_GTXC_2024,
+          note: "\"덕정~삼성역 29분, 수원~삼성역 27분 등 수도권 남북부 출퇴근 30분 시대\". 2026-09-14 착공 발표(정책브리핑)는 \"덕정역에서 삼성역까지는 약 80분에서 약 30분으로\"" },
+      },
+      {
+        from: "수원", to: "삼성",
+        parameter: { label: "GTX-C 수원–삼성 소요시간", value: 27, unit: "분", status: "출처", ...MOLIT_GTXC_2024,
+          note: "같은 자료. 2026-09-14 발표의 수원–청량리 \"약 75분에서 약 30분으로\"와 비교하면 계산값(약 33분)이 조금 길다" },
+      },
+    ],
+  },
+  SINAN: {
     timing: {
-      from: "마석",
-      to: "청량리",
+      from: "한양대에리카", to: "여의도",
       parameter: {
-        label: "GTX-B 마석–청량리 소요시간",
-        value: 23,
+        label: "신안산선 한양대–여의도 소요시간 (급행)",
+        value: 25,
         unit: "분",
         status: "출처",
-        sourceLabel: "국토교통부 정책브리핑 2024-02-28",
-        sourceUrl: "https://www.korea.kr/news/policyNewsView.do?newsId=148926423",
-        note: "\"남양주 마석에서 청량리까지는 45분 이상에서 23분으로\"",
+        sourceLabel: "국토교통부 보도자료 2019-08-22 「안산·시흥서 여의도까지 25분, 신안산선 8월말 첫 삽」(첨부 hwp)",
+        sourceUrl: "https://www.molit.go.kr/USR/NEWS/m_71/dtl.jsp?id=95082698",
+        checkedAt: FUTURE_CHECKED_AT,
+        note: "\"한양대~여의도(지하철 100분→25분, 급행), 원시~여의도(지하철 69분→36분)\". 완행 소요시간과 급행 정차역은 공표되지 않아 급행 표정속도를 모든 정차역 사이에 쓴다. 완행역끼리의 이동은 짧게 잡힐 수 있다",
+      },
+    },
+  },
+  INDONG: {
+    timing: {
+      from: "동탄", to: "인덕원",
+      parameter: {
+        label: "인덕원–동탄선 인덕원–동탄 소요시간",
+        value: 45,
+        unit: "분",
+        status: "출처",
+        sourceLabel: "수원시 「동탄인덕원선 복선전철 건설사업」 추진현황 자료 (2025-09 게시)",
+        sourceUrl: "https://www.suwon.go.kr/webcontent/ckeditor/2025/9/8/5f9e65af-fca2-4a7b-8369-cb7178b91958.pdf",
+        checkedAt: FUTURE_CHECKED_AT,
+        note: "기대효과 \"인덕원↔동탄 이동시간 45분 소요[버스 이용 보다 약 45분 단축 ( 1:30 → 45분 )]\". 계산망의 동탄은 SRT 동탄역이다",
       },
     },
   },
@@ -223,6 +300,14 @@ export const FUTURE_SERVICE_OVERRIDES: Record<string, {
   },
 };
 
+/**
+ * 기존 노선에 직결하는 장래선(future-lines.json의 routing.through)은 이어지는 노선의 공표 값을 물려받는다.
+ * - 표정속도: 그 노선의 이웃한 두 역 사이 시간표 구간 전체(정차 포함, 운행 표본 가중). 시간표가 없는 GTX-A는 접속역 계통의 출처값.
+ * - 배차: 같은 시간대에 접속역을 드나드는 한 구간의 가장 짧은 배차. 9호선처럼 급행·일반이 함께 끝나는 역에서도 한 계통만 연장 구간으로 넘어간다고 본다.
+ * 연장 구간 자체의 운행계획은 확인하지 못했다.
+ */
+export const THROUGH_INHERITANCE_NOTE = "직결 연장 구간의 운행계획은 미확인. 이어지는 노선의 공표 값을 그대로 쓴다";
+
 // 장래선 운행 파라미터. 기준망 평균값을 쓰는 항목은 앱이 시간표 그래프에서 계산해 채운다.
 export const FUTURE_SERVICE: Record<FutureServiceKind, {
   speed: TravelParameter;
@@ -236,14 +321,14 @@ export const FUTURE_SERVICE: Record<FutureServiceKind, {
       status: "가정값",
       sourceLabel: "파이낸셜뉴스 2022-07-06 보도(2차 출처): GTX-B 민자구간 표정속도 '80㎞/h 이상'",
       sourceUrl: "https://www.fnnews.com/news/202207061257255965",
-      note: "1차 원문(국토부 고시·공단 사업내역서) 미대조. 하한값을 GTX 노선 전체에 적용",
+      note: "1차 원문(국토부 고시·공단 사업내역서) 미대조. GTX-B·C는 구간 소요시간 출처가 있어 이 값을 쓰는 구간이 없다",
     },
     headway: {
       label: "GTX 배차간격",
       value: 10,
       unit: "분",
       status: "가정값",
-      note: "공식 계획 배차를 확인하지 못해 둔 값",
+      note: "GTX-B·C의 계획 배차를 국토부·정책브리핑 자료에서 찾지 못해 둔 값(2026-12-12 확인)",
     },
   },
   metro: {
@@ -252,7 +337,7 @@ export const FUTURE_SERVICE: Record<FutureServiceKind, {
       value: 0,
       unit: "km/h",
       status: "가정값",
-      note: "1~8호선 공표 시간표의 표정속도(정차 포함)를 신설선에 그대로 적용",
+      note: "1~8호선 공표 시간표의 표정속도(정차 포함). 직결 승계값과 구간 소요시간 출처가 없는 노선(월곶판교선)에만 쓴다",
     },
     headway: "base-median",
   },
@@ -266,7 +351,7 @@ export const BASE_HEADWAY_ASSUMPTION: Omit<TravelParameter, "value"> = {
   label: "신설 도시·광역철도 배차간격",
   unit: "분",
   status: "가정값",
-  note: "같은 시간대 1~8호선 구간별 배차의 중앙값을 적용",
+  note: "같은 시간대 1~8호선 구간별 배차의 중앙값. 직결 승계값이 없는 독립 노선(신안산선·월곶판교선·동북선·인덕원–동탄선)에 쓴다",
 };
 
 /**

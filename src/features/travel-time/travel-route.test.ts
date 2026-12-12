@@ -243,8 +243,9 @@ describe("실데이터 연도별 경로", () => {
   });
 
   it("역↔역 기본값은 기준 커밋의 시간·노선을 보존하고 단독 운전은 별도로 비교한다", () => {
-    // d6d0900에서 같은 평일 08시 입력으로 계산한 값.
-    const totals = [1230, 1230, 879.8111587982833, 879.8111587982833];
+    // d6d0900에서 같은 평일 08시 입력으로 계산한 값. 2035부터는 GTX-B 마석–청량리 23분을 반올림한 표정속도(69.9km/h) 대신
+    // 반올림 전 속도로 차내시간을 구해 0.2초 줄었다.
+    const totals = [1230, 1230, 879.6083696990041, 879.6083696990041];
     for (const [index, network] of networks.entries()) {
       const from = station("별내"), to = station("상봉");
       const route = findTravelRoute(network, from, to)!;
@@ -267,13 +268,15 @@ describe("실데이터 연도별 경로", () => {
     }
   });
 
-  it("진접→서울역은 2030까지 4호선, 2035부터 창동·청량리에서 GTX-C·B로 갈아타는 경로가 더 짧다", () => {
-    const totals = networks.map(network => findTravelRoute(network, station("진접"), station("서울역"))!);
-    const rides = (route: (typeof totals)[number]) => route.legs.flatMap(leg => leg.kind === "ride" ? [leg.service] : []);
-    expect(rides(totals[0])).toEqual(["4"]);
-    expect(Math.round(totals[1].totalSeconds)).toBe(Math.round(totals[0].totalSeconds));
-    expect(rides(totals[2])).toEqual(["4", "GTXC", "GTXB"]);
-    expect(totals[2].totalSeconds).toBeLessThan(totals[0].totalSeconds);
+  it("진접→청량리는 2035부터 창동에서 GTX-C로 갈아타 짧아지고, 진접→서울역은 4호선 직행을 유지한다", () => {
+    const rides = (route: TravelRoute) => route.legs.flatMap(leg => leg.kind === "ride" ? [leg.service] : []);
+    const toCheongnyangni = networks.map(network => findTravelRoute(network, station("진접"), station("청량리"))!);
+    expect(rides(toCheongnyangni[0])).toEqual(["4", "1"]);
+    expect(rides(toCheongnyangni[2])).toEqual(["4", "GTXC"]);
+    expect(toCheongnyangni[2].totalSeconds).toBeLessThan(toCheongnyangni[0].totalSeconds);
+    // GTX-B 서울역–청량리는 용산–상봉 15분 근거에서 남은 시간이라 길어져, 두 번 갈아타는 GTX 경로가 4호선보다 늦다.
+    const toSeoul = networks.map(network => findTravelRoute(network, station("진접"), station("서울역"))!);
+    for (const route of toSeoul) expect(rides(route)).toEqual(["4"]);
   });
 
   it("환승은 서울교통공사 환승거리 ÷ 1.2m/s, 자료가 없는 장래 환승은 150초 가정값이다", () => {
