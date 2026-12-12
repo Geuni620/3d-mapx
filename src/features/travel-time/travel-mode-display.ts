@@ -2,7 +2,7 @@ import type { AccessComparison, AccessMode } from "./travel-route";
 
 export type ComparisonMode = AccessComparison["mode"];
 export const MODE_LABELS: Record<ComparisonMode, string> = {
-  auto: "자동 최적", walk: "도보", bike: "자전거", ddareungi: "따릉이", bus: "버스", car: "승용차 P&R", "car-only": "승용차 단독",
+  auto: "자동 최적", walk: "도보", bike: "자전거", ddareungi: "따릉이", bus: "버스", car: "환승주차", "car-only": "승용차 단독",
 };
 export function comparisonLabel(mode: ComparisonMode, stationPair: boolean) {
   return mode === "walk" ? (stationPair ? "역 간 철도" : "도보·대중교통") : MODE_LABELS[mode];

@@ -2,7 +2,7 @@
 
 English · [한국어](docs/readme-ko.md)
 
-This started as a small side project to explore the buses and trains of the Seoul Capital Area in 3D. Follow a bus on its route, look beneath a subway interchange, or see how a planned railway could change your commute.
+3d-mapx is a 3D map of the buses and trains of the Seoul Capital Area, and a tool for seeing how planned railways will change a journey. Follow a bus on its route, look beneath a subway interchange, or compare the same trip in 2026, 2030, 2035 and 2040.
 
 ![Seoul’s bus and rail network on both sides of the Han River](docs/transit-motion/wide-day.webp)
 
@@ -119,7 +119,7 @@ pnpm install
 pnpm dev
 ```
 
-Open the local address printed in the terminal. Append `/?timeline=play` to replay the Sanggye–Samseong commute across the scenarios. The map and timetable replay work without an API key. Optional live corrections for Line 2 use a [Seoul Open Data API key](VISION.md#2호선-실시간-위치-연동).
+Open the local address printed in the terminal. Append `/?timeline=play` to replay the Sanggye–Samseong commute across the scenarios. The map and timetable replay work without an API key. Optional live corrections for Line 2 use a [Seoul Open Data API key](docs/train-operations.md#2호선-실시간-위치-연동).
 
 To build the production bundle in `dist/` and preview it locally, run the following commands.
 

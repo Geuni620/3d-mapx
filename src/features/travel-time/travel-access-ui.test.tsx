@@ -75,7 +75,7 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
   it("파주의 일곱 총시간을 표시하고 버스·GTX-A·도보 구간에 아이콘, 시간, 추정 근거를 붙인다", () => {
     openTrip(paju);
     expect(choices().getAllByRole("button").map(item => item.textContent)).toEqual([
-      "자동 최적60분", "도보·대중교통이용 불가", "자전거이용 불가", "따릉이이용 불가", "버스173분", "승용차 P&R60분", "승용차 단독69분",
+      "자동 최적60분", "도보·대중교통이용 불가", "자전거이용 불가", "따릉이이용 불가", "버스173분", "환승주차60분", "승용차 단독69분",
     ]);
     expect(modes()).toEqual(["rail"]);
     fireEvent.click(button("버스 173분"));
@@ -88,7 +88,7 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
     fireEvent.click(summary);
     const details = summary.closest("details")!;
     expect(details.open).toBe(true);
-    expect(details.textContent).toContain("77-2번 차내");
+    expect(details.textContent).toContain("77-2번 탑승");
     expect(details.textContent).toContain("버스 대기70분");
     expect(busStops.map(stop => stop.properties.name)).toEqual(["송촌리종점", "순달교"]);
   });
@@ -116,13 +116,13 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
   it.each([
     { od: "@37.60684_126.96920,@37.56077_126.98925", number: "1711", type: "서울 지선", color: "#21783d",
       board: "평창동주민센터", alight: "경복궁역2번출구", start: [126.96957, 37.60661], end: [126.9722, 37.57704],
-      count: 11, times: "10개 정류장 · 대기 3.5분 · 차내 15분 · 배차 7분" },
+      count: 11, times: "10개 정류장 · 대기 3.5분 · 탑승 15분 · 배차 7분" },
     { od: "@37.64000_127.30000,@37.55700_126.97270", number: "M2316", type: "경기 광역급행", color: "#b52f3d",
       board: "이안.청구아파트", alight: "마석가구공단.천마산스키장입구", start: [127.30348, 37.64125], end: [127.28343, 37.65717],
-      count: 5, times: "4개 정류장 · 대기 8.8분 · 차내 7.3분 · 배차 17.5분" },
+      count: 5, times: "4개 정류장 · 대기 8.8분 · 탑승 7.3분 · 배차 17.5분" },
     { od: "@37.55566_126.91065,@37.55062_126.91500", number: "271", type: "서울 간선", color: "#2668ab",
       board: "기업은행서교동지점(최규하대통령가옥)", alight: "합정역4번출구", start: [126.9109, 37.55487], end: [126.91531, 37.55022],
-      count: 4, times: "3개 정류장 · 대기 3분 · 차내 2.5분 · 배차 6분" },
+      count: 4, times: "3개 정류장 · 대기 3분 · 탑승 2.5분 · 배차 6분" },
   ])("$number 실제 노선의 배지·시간·승하차 마커와 탑승·보행 좌표를 표시한다", trip => {
     openTrip(trip.od, "bus");
     const list = within(legs());

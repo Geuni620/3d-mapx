@@ -28,7 +28,7 @@ export const BREAKDOWN_LABELS: Record<BreakdownKey, string> = {
   walkAccess: "출발지 이동",
   entry: "진입",
   wait: "대기",
-  ride: "차내",
+  ride: "탑승",
   transferWalk: "환승보행",
   transferWait: "환승대기",
   exit: "진출",

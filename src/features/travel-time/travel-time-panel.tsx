@@ -96,7 +96,7 @@ function RegionalLineBasis({ network, id }: { network: TravelNetwork; id: string
       </p>
       {basis.kind === "timetable" ? (
         <p>
-          차내시간·배차: <a href={basis.timing.source.url} target="_blank" rel="noreferrer">{basis.timing.source.title}</a> (기준일 {basis.timing.source.dataDate})
+          탑승 시간·배차: <a href={basis.timing.source.url} target="_blank" rel="noreferrer">{basis.timing.source.title}</a> (기준일 {basis.timing.source.dataDate})
           {" "}— 역간 시간 중앙값, 시간대별 출발 열차 수{basis.timing.source.satFromHoliday ? " · 토요일은 휴일 시간표" : ""}
         </p>
       ) : basis.groups.map(group => [group.timing, group.speed, group.headway].filter((row): row is TravelParameter => Boolean(row)).map(row => (
@@ -208,7 +208,7 @@ function BusRideDetails({ ride }: { ride: BusRide }) {
       <span>{ride.region === "seoul" ? "서울" : "경기"} {ride.routeType}</span>
     </div>
     <b><span className="travel-stop-role">승차</span> {ride.board.name} → <span className="travel-stop-role">하차</span> {ride.alight.name}</b>
-    <small>{ride.stopCount}개 정류장 · 대기 {minutesText(ride.waitSeconds)}분 · 차내 {minutesText(ride.rideSeconds)}분
+    <small>{ride.stopCount}개 정류장 · 대기 {minutesText(ride.waitSeconds)}분 · 탑승 {minutesText(ride.rideSeconds)}분
       {" · "}{ride.headwayMinutes === null ? "배차 정보 없음" : `배차 ${ride.headwayMinutes}분`}</small>
     <small>{ride.shape === "line" ? "도로 형상" : "정류장 연결 근사"}</small>
   </div>;
@@ -256,7 +256,7 @@ function LegList({ route, network, start, end }: { route: TravelRoute; network: 
             <div>
               <b>{platformName(network, leg.fromPlatform)} 승차 → {platformName(network, leg.toPlatform)} 하차</b>
               <small>
-                {leg.stops}개 구간 · 대기 {minutesText(leg.waitSeconds)}분
+                {leg.stops}개 역 이동 · 대기 {minutesText(leg.waitSeconds)}분
                 {service.future && " · 장래선"}
                 {leg.approxMeters > 0 && ` · 개략선형 ${(leg.approxMeters / 1000).toFixed(1)}km`}
               </small>
@@ -489,7 +489,7 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
         let note: string | undefined;
         if (leg.kind === "access") return [<li key={i}>{ACCESS_MODE_LABELS[leg.mode]} · 앱 추정 · {leg.parts.map(part => `${part.label} ${minutesText(part.seconds)}분`).join(" + ")}</li>];
         if (leg.kind === "ride" && (leg.assumedRide || leg.assumedWait)) {
-          const parts = [leg.assumedRide && "승차 시간", leg.assumedWait && "대기 시간"].filter(Boolean).join("·");
+          const parts = [leg.assumedRide && "탑승 시간", leg.assumedWait && "대기 시간"].filter(Boolean).join("·");
           note = `${network.services.get(leg.service)!.label} ${parts}`;
         } else if (leg.kind === "transfer" && assumedTransfer(leg.rule)) note = `${leg.at} 환승 시간`;
         return note ? [<li key={i}>{note} · 가정값</li>] : [];
@@ -498,7 +498,7 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
     <p>출발지에서 목적지까지의 예상 시간입니다. 철도와 버스의 평균 대기는 배차 간격의 절반으로 계산합니다.</p>
     <label className="travel-reference-toggle">
       <input type="checkbox" checked={showReference} onChange={event => onShowReference(event.target.checked)} />
-      조건부 시나리오를 지도에 표시
+      착공 전 노선도 지도에 표시
     </label>
     <details className="travel-included">
       <summary>{year}년 반영 노선</summary>
@@ -532,14 +532,14 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
 
     <details>
       <summary>계산식과 가정값</summary>
-      <p className="travel-formula">지하철 경유 = 출발지 접근 + 진입 + 대기 + 차내 + 환승 + 진출 + 도착지 이동</p>
+      <p className="travel-formula">지하철 경유 = 출발지 접근 + 진입 + 대기 + 탑승 + 환승 + 진출 + 도착지 이동</p>
       <p>따릉이는 대여·반납이 가능한 것으로 가정합니다. <a href={DOCK_SOURCE.sourceUrl} target="_blank" rel="noreferrer">{DOCK_SOURCE.sourceLabel}</a> (확인 {DOCK_SOURCE.checkedAt})</p>
       <p>2026·2030·2035·2040년 비교에는 현재 도로망을 사용합니다. 보행·승용차는 연결된 도로 거리로 시간을 추정합니다. 단지와 역의 대표점에서 도로까지는 짧은 연결선으로 표시합니다.
         {" "}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap 기여자 · ODbL</a></p>
       <p>제5차 국가철도망 구축계획 공청회안의 계획기간은 2026~2035년입니다. 각 연도에는 앱에 개통 근거와 경로 자료가 있는 사업을 반영합니다.
         {" "}<a href="https://www.korea.kr/news/policyNewsView.do?newsId=148977224" target="_blank" rel="noreferrer">국토교통부 · 2026.12.04</a></p>
       <p>버스는 모든 비교 연도에 현재 노선을 사용합니다. 공식 도로 형상이 정류장 순서와 맞는 구간은 도로를 따라 표시합니다.
-        그 밖의 구간은 정류장을 직선으로 잇습니다. 보행·대기·차내 시간은 앱 추정이며, 차내 거리는 정류장 사이 거리로 계산합니다.
+        그 밖의 구간은 정류장을 직선으로 잇습니다. 보행·대기·탑승 시간은 앱 추정이며, 탑승 거리는 정류장 사이 거리로 계산합니다.
         {" "}<a href="https://data.seoul.go.kr/dataList/OA-1095/S/1/datasetView.do" target="_blank" rel="noreferrer">서울 열린데이터광장</a>
         {" · "}<a href="https://gbis.go.kr/" target="_blank" rel="noreferrer">경기버스정보</a></p>
       <p>도로 형상 출처는 공공데이터포털의{" "}
@@ -547,9 +547,9 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
         {" "}(이용허락 제1유형 · 출처표시)와{" "}
         <a href="https://www.data.go.kr/data/15080658/openapi.do" target="_blank" rel="noreferrer">경기도_기반정보 관리 (15080658)</a>입니다.</p>
       <p>
-        경로는 연도별 그래프(역·승강장·구간)에서 총 시간이 가장 짧은 것을 고릅니다. 기존선 차내시간은
+        경로는 연도별 그래프(역·승강장·구간)에서 총 시간이 가장 짧은 것을 고릅니다. 기존선 탑승 시간은
         서울교통공사 운행시각표({BASE_GRAPH.edition}) 역간 시간의 중앙값, 대기는 선택한 시간대 배차간격의 절반입니다.
-        장래선 차내시간은 선형 길이 ÷ 표정속도입니다.
+        장래선 탑승 시간은 선형 길이 ÷ 표정속도입니다.
       </p>
       <ul className="travel-basis-list">
         {parameters.map(parameter => <ParameterRow key={parameter.label} parameter={parameter} />)}
@@ -577,7 +577,7 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
       <p>
         실시계획(철도)·사업계획(도시철도) 승인·고시 이후 단계인 <b>착공</b> 사업을 대상으로 합니다.
         2030·2035년은 각 시점까지의 목표·보도 연도를 적용합니다. 2040년은 개통연도 미정인 대상 사업도 포함하는 시나리오입니다.
-        기본계획·예타 단계는 지도에서 조건부 시나리오로 표시합니다.
+        착공 전 단계의 노선은 계산에 넣지 않으며, 선택하면 지도에만 표시합니다.
         {" "}2029년 말 목표 노선은 개통이 지연되면 2030년 반영 대상에서 빠질 수 있습니다.
       </p>
       {FUTURE_LINES.pending.displayOnlyStations.map(station => (
