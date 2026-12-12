@@ -6,6 +6,7 @@ import {
   endpointLabel,
   futureServicesUsed,
   minutesText,
+  partMinutes,
   platformName,
   routeFailure,
 } from "./travel-time-format";
@@ -63,9 +64,14 @@ const TRANSFER_RULE_LABELS: Record<TransferRule, string> = {
   "csv-reverse": "서울교통공사 환승거리(반대 방향 값)",
   "same-csv": "같은 역 계통 변경 · 서울교통공사 환승거리",
   same: "같은 역 계통 변경 · 보행 가정 0",
-  future: "장래 환승 가정값",
-  fallback: "환승 가정값(코레일 구간 등 거리 미확보)",
+  future: "장래 환승 · 앱 추정",
+  fallback: "환승 · 앱 추정(코레일 구간 등 거리 미확보)",
 };
+
+// 내부 분류 "가정값"(출처 미확인, 앱이 정한 값)은 경로 탭·엑스레이와 같은 말인 "앱 추정"으로 보인다.
+function statusText(status: string) {
+  return status === "가정값" ? "앱 추정" : status;
+}
 
 function limitNote(network: TravelNetwork) {
   const byKind = (status: string) => network.regionalLines
@@ -74,8 +80,8 @@ function limitNote(network: TravelNetwork) {
   const assumed = byKind("가정값");
   return [
     `기준망은 1~8호선과 수도권 광역·도시철도 ${network.regionalLines.length}개 노선입니다. GTX-A·에버라인을 뺀 노선은 공표 시간표로 역간 시간과 배차를 계산합니다.`,
-    assumed.length ? `${assumed.join("·")}은 시간표가 없어 일부 값이 가정값입니다.` : "",
-    "광역철도끼리 실측 거리가 없는 환승은 150초 가정값을 사용합니다.",
+    assumed.length ? `${assumed.join("·")}은 시간표가 없어 일부 값이 앱 추정입니다.` : "",
+    "광역철도끼리 실측 거리가 없는 환승은 150초(앱 추정)를 사용합니다.",
   ].filter(Boolean).join(" ");
 }
 
@@ -101,18 +107,18 @@ function RegionalLineBasis({ network, id }: { network: TravelNetwork; id: string
         </p>
       ) : basis.groups.map(group => [group.timing, group.speed, group.headway].filter((row): row is TravelParameter => Boolean(row)).map(row => (
         <p key={`${group.label}-${row.label}`}>
-          {row.label} <b>{row.value}{row.unit === "분" ? "" : " "}{row.unit}</b> · {row.status}
+          {row.label} <b>{row.value}{row.unit === "분" ? "" : " "}{row.unit}</b> · {statusText(row.status)}
           {row.sourceLabel ? <> · {row.sourceUrl ? <a href={row.sourceUrl} target="_blank" rel="noreferrer">{row.sourceLabel}</a> : row.sourceLabel}</> : null}
           {row.note ? ` — ${row.note}` : ""}
         </p>
       )))}
-      <p>환승: {REGIONAL_CSV_NAMES[id] ? "1~8호선과는 서울교통공사 환승역거리, 그 밖은 150초 가정값" : "150초 가정값"}</p>
+      <p>환승: {REGIONAL_CSV_NAMES[id] ? "1~8호선과는 서울교통공사 환승역거리, 그 밖은 150초(앱 추정)" : "150초(앱 추정)"}</p>
     </li>
   );
 }
 
 function StatusBadge({ status }: { status: ParameterStatus | "보도 기준" | "개통연도 미정" | "목표" }) {
-  return <span className="travel-badge" data-status={status}>{status}</span>;
+  return <span className="travel-badge" data-status={status}>{statusText(status)}</span>;
 }
 
 function AnimatedMinutes({ seconds }: { seconds: number }) {
@@ -200,7 +206,7 @@ function EstimateBadge() {
   return <span className="travel-badge" data-status="가정값">앱 추정</span>;
 }
 
-function BusRideDetails({ ride }: { ride: BusRide }) {
+function BusRideDetails({ ride, minutes }: { ride: BusRide; minutes: (seconds: number) => string }) {
   const color = busColor(ride);
   return <div className="travel-bus-ride">
     <div className="travel-bus-heading">
@@ -208,7 +214,7 @@ function BusRideDetails({ ride }: { ride: BusRide }) {
       <span>{ride.region === "seoul" ? "서울" : "경기"} {ride.routeType}</span>
     </div>
     <b><span className="travel-stop-role">승차</span> {ride.board.name} → <span className="travel-stop-role">하차</span> {ride.alight.name}</b>
-    <small>{ride.stopCount}개 정류장 · 대기 {minutesText(ride.waitSeconds)}분 · 탑승 {minutesText(ride.rideSeconds)}분
+    <small>{ride.stopCount}개 정류장 · 대기 {minutes(ride.waitSeconds)}분 · 탑승 {minutes(ride.rideSeconds)}분
       {" · "}{ride.headwayMinutes === null ? "배차 정보 없음" : `배차 ${ride.headwayMinutes}분`}</small>
     <small>{ride.shape === "line" ? "도로 형상" : "정류장 연결 근사"}</small>
   </div>;
@@ -222,17 +228,23 @@ function LegList({ route, network, start, end }: { route: TravelRoute; network: 
           const { mode } = leg;
           const station = leg.name.endsWith("역") ? leg.name : `${leg.name}역`;
           const color = leg.bus?.length ? busColor(leg.bus[0]) : ACCESS_COLORS[mode];
+          // 세부 시간 합이 구간 시간과 같도록 나눈 분을 버스 요약 줄에도 그대로 쓴다.
+          const minutes = partMinutes(leg.parts.map(part => part.seconds));
+          const partText = (seconds: number) => {
+            const i = leg.parts.findIndex(part => part.seconds === seconds);
+            return minutesText(seconds, i < 0 ? undefined : minutes[i]);
+          };
           return <li key={index} className="travel-leg" data-mode={mode} style={{ "--leg-color": `light-dark(${color.light}, ${color.dark})` } as CSSProperties}>
             <span className="travel-leg-chip"><TravelModeIcon mode={mode} />
               {ACCESS_MODE_LABELS[mode]} <EstimateBadge /></span>
             <div>
-              {mode === "bus" ? leg.bus.map((ride, i) => <BusRideDetails key={i} ride={ride} />) :
+              {mode === "bus" ? leg.bus.map((ride, i) => <BusRideDetails key={i} ride={ride} minutes={partText} />) :
                 <b>{leg.role === "access" ? `${start} → ${station}` : leg.role === "egress" ? `${station} → ${end}` : `${start} → ${end}`}
                   {mode === "car" && leg.role === "access" && " · 환승주차"}</b>}
               <small>{leg.streetMeters === undefined ? "예상 이동거리" : "도로망 기준 거리"} {leg.meters < 1000 ? `${Math.round(leg.meters)}m` : `${(leg.meters / 1000).toFixed(1)}km`}</small>
               {leg.parts.length > 0 && <details className="travel-leg-parts">
                 <summary>세부 시간</summary>
-                <ul>{leg.parts.map((part, i) => <li key={i}><span>{part.label}</span><span>{minutesText(part.seconds)}분</span></li>)}</ul>
+                <ul>{leg.parts.map((part, i) => <li key={i}><span>{part.label}</span><span>{minutesText(part.seconds, minutes[i])}분</span></li>)}</ul>
               </details>}
             </div>
             <span className="travel-leg-time">{minutesText(leg.seconds)}분</span>
@@ -266,6 +278,30 @@ function LegList({ route, network, start, end }: { route: TravelRoute; network: 
         );
       })}
     </ol>
+  );
+}
+
+function BreakdownDetails({ route }: { route: TravelRoute }) {
+  const keys = BREAKDOWN_KEYS.filter(key => route.breakdown[key] > 0);
+  // 범례 합이 위의 대표 소요시간과 같도록 분을 함께 나눈다.
+  const minutes = partMinutes(keys.map(key => route.breakdown[key]));
+  const text = (i: number) => minutesText(route.breakdown[keys[i]], minutes[i]);
+  return (
+    <details className="travel-breakdown">
+      <summary>시간 구성</summary>
+      <div className="travel-bar" role="img" aria-label={keys.map((key, i) => `${BREAKDOWN_LABELS[key]} ${text(i)}분`).join(", ")}>
+        {keys.map((key, i) => (
+          <span key={key} data-tone={BREAKDOWN_TONES[key]} style={{ flexGrow: route.breakdown[key] }} title={`${BREAKDOWN_LABELS[key]} ${text(i)}분`} />
+        ))}
+      </div>
+      <ul className="travel-bar-legend">
+        {keys.map((key, i) => (
+          <li key={key} data-tone={BREAKDOWN_TONES[key]}>
+            <span aria-hidden="true" />{BREAKDOWN_LABELS[key]}<b>{text(i)}</b>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -427,24 +463,7 @@ export function TravelTimePanel({
           {streetStatus && <p className="travel-bus-status" role="status">{streetStatus}</p>}
         </>}
         {current.choices.length > 0 && <TravelModeComparison choices={current.choices} mode={mode} stationPair={stationPair} onMode={onMode} />}
-        {route && <>
-          <details className="travel-breakdown">
-            <summary>시간 구성</summary>
-            <div className="travel-bar" role="img" aria-label={BREAKDOWN_KEYS.filter(key => route.breakdown[key] > 0)
-              .map(key => `${BREAKDOWN_LABELS[key]} ${minutesText(route.breakdown[key])}분`).join(", ")}>
-              {BREAKDOWN_KEYS.filter(key => route.breakdown[key] > 0).map(key => (
-                <span key={key} data-tone={BREAKDOWN_TONES[key]} style={{ flexGrow: route.breakdown[key] }} title={`${BREAKDOWN_LABELS[key]} ${minutesText(route.breakdown[key])}분`} />
-              ))}
-            </div>
-            <ul className="travel-bar-legend">
-              {BREAKDOWN_KEYS.filter(key => route.breakdown[key] > 0).map(key => (
-                <li key={key} data-tone={BREAKDOWN_TONES[key]}>
-                  <span aria-hidden="true" />{BREAKDOWN_LABELS[key]}<b>{minutesText(route.breakdown[key])}</b>
-                </li>
-              ))}
-            </ul>
-          </details>
-        </>}
+        {route && <BreakdownDetails route={route} />}
         <details className="travel-examples" open={!origin && !destination}>
           <summary>예시 구간</summary>
           <div className="travel-presets" aria-label="예시 구간">
@@ -474,25 +493,29 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
   const openLines = FUTURE_LINES.lines.filter(line => isLineOpen(line, year));
   const usedFuture = futureServicesUsed(route, network);
   const parameters = Object.values(TRAVEL_PARAMETERS) as TravelParameter[];
-  const futureParameters: TravelParameter[] = [
+  // 출처값 override의 speed는 개통 노선의 futureSpeeds에도 그대로 들어가므로 이름(행 key) 기준으로 한 번만 남긴다.
+  const futureParameters = [...new Map([
     FUTURE_SERVICE.gtx.speed,
     FUTURE_SERVICE.gtx.headway as TravelParameter,
     network.assumptions.metroSpeed,
     network.assumptions.metroHeadway,
     ...Object.values(FUTURE_SERVICE_OVERRIDES).flatMap(override => [override.speed, override.timing?.parameter].filter((row): row is TravelParameter => Boolean(row))),
     ...[...network.futureSpeeds.values()].filter(speed => speed.status !== "가정값"),
-  ];
+  ].map(parameter => [parameter.label, parameter] as const)).values()];
 
   return <>
     {route && <ul className="travel-assumptions">
       {route.legs.flatMap((leg, i) => {
         let note: string | undefined;
-        if (leg.kind === "access") return [<li key={i}>{ACCESS_MODE_LABELS[leg.mode]} · 앱 추정 · {leg.parts.map(part => `${part.label} ${minutesText(part.seconds)}분`).join(" + ")}</li>];
+        if (leg.kind === "access") {
+          const minutes = partMinutes(leg.parts.map(part => part.seconds));
+          return [<li key={i}>{ACCESS_MODE_LABELS[leg.mode]} · 앱 추정 · {leg.parts.map((part, j) => `${part.label} ${minutesText(part.seconds, minutes[j])}분`).join(" + ")}</li>];
+        }
         if (leg.kind === "ride" && (leg.assumedRide || leg.assumedWait)) {
           const parts = [leg.assumedRide && "탑승 시간", leg.assumedWait && "대기 시간"].filter(Boolean).join("·");
           note = `${network.services.get(leg.service)!.label} ${parts}`;
         } else if (leg.kind === "transfer" && assumedTransfer(leg.rule)) note = `${leg.at} 환승 시간`;
-        return note ? [<li key={i}>{note} · 가정값</li>] : [];
+        return note ? [<li key={i}>{note} · 앱 추정</li>] : [];
       })}
     </ul>}
     <p>출발지에서 목적지까지의 예상 시간입니다. 철도와 버스의 평균 대기는 배차 간격의 절반으로 계산합니다.</p>
@@ -512,7 +535,7 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
           return (
             <li key={line.id} style={{ "--leg-color": line.color } as CSSProperties}
               data-assumed={basis.status === "가정값" ? "" : undefined}
-              title={basis.kind === "timetable" ? `공표 시간표 ${basis.timing.source.dataDate}` : `노선별 출처값 · ${basis.status}`}>
+              title={basis.kind === "timetable" ? `공표 시간표 ${basis.timing.source.dataDate}` : `노선별 출처값 · ${statusText(basis.status)}`}>
               {line.shortName}
             </li>
           );
@@ -531,7 +554,7 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
     </details>
 
     <details>
-      <summary>계산식과 가정값</summary>
+      <summary>계산식과 기준값</summary>
       <p className="travel-formula">지하철 경유 = 출발지 접근 + 진입 + 대기 + 탑승 + 환승 + 진출 + 도착지 이동</p>
       <p>따릉이는 대여·반납이 가능한 것으로 가정합니다. <a href={DOCK_SOURCE.sourceUrl} target="_blank" rel="noreferrer">{DOCK_SOURCE.sourceLabel}</a> (확인 {DOCK_SOURCE.checkedAt})</p>
       <p>2026·2030·2035·2040년 비교에는 현재 도로망을 사용합니다. 보행·승용차는 연결된 도로 거리로 시간을 추정합니다. 단지와 역의 대표점에서 도로까지는 짧은 연결선으로 표시합니다.

@@ -132,6 +132,8 @@ it("검색 결과·환승 링·번호/광역 역 라벨에 노선색 뱃지와 �
   const searchHtml = renderToStaticMarkup(<MapSearch choose={()=>{}} overview={()=>{}} plans={false} togglePlans={()=>{}}/>);
   expect(searchHtml).toContain("line-badge");
   expect(searchHtml).toContain("장래 철도 계획선");
+  // 더 보기는 높이 제한이 있는 결과 목록 밖, 목록이 닫힌 바로 뒤에 있어야 잘리지 않는다.
+  expect(searchHtml).toContain('</div><button type="button" class="map-search-more">더 보기</button>');
   expect(findMapEntries("2호선 구의역", "station")[0].color).toBe("#00A84D");
   expect(findMapEntries("GTX-A", "operating")[0].color).toBe("#9A6292");
 

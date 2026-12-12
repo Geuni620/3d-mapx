@@ -188,7 +188,8 @@
 .map-search-scope select {background:var(--map-control-bg);color:inherit;padding:3px;cursor:pointer;}
 .map-search-results {max-height:min(40dvh,320px);overflow:auto;}
 .map-search-results button {text-align:left;width:100%;padding:8px;border-radius:5px;cursor:pointer;}
-.map-search-results button:hover,.map-search-actions button:hover {background:var(--map-control-surface);}
+.map-search-results button:hover,.map-search-actions button:hover,.map-search-more:hover {background:var(--map-control-surface);}
+.map-search-more {width:100%;margin-top:4px;padding:7px 8px;border-radius:5px;color:var(--map-control-accent);cursor:pointer;}
 .map-search-actions {margin-top:8px;padding-top:7px;border-top:1px solid var(--map-control-edge);}
 .map-search-actions button {flex:1;padding:8px;border-radius:5px;cursor:pointer;}
 .map-settings .subway-theme-options button { flex: 1; }
