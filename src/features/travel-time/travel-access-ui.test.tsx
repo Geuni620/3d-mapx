@@ -40,10 +40,18 @@ function openTrip(od: string, mode?: string) {
   return render(<TrainClock.Provider value={clock}><TravelTimeMode theme="light" settingsOpen={false} onClose={() => {}} /></TrainClock.Provider>);
 }
 const choices = () => within(screen.getByRole("region", { name: "수단별 총시간" }));
-const button = (name: string) => choices().getByRole("button", { name });
+const button = (name: string | RegExp) => choices().getByRole("button", { name });
 const legs = () => screen.getByRole("list", { name: "경로 구간" });
 const modes = () => features.map(feature => feature.properties.mode);
 const delta = () => document.querySelector(".travel-delta")!;
+const cards = () => [...document.querySelectorAll<HTMLButtonElement>(".travel-mode-options button")];
+const cardModes = () => cards().map(card => card.dataset.mode!);
+const pressed = () => cards().filter(card => card.getAttribute("aria-pressed") === "true").map(card => card.dataset.mode);
+const cardMinutes = (mode: string) => {
+  const value = cards().find(card => card.dataset.mode === mode)?.querySelector("b")?.textContent?.match(/^(\d+)분$/);
+  return value ? Number(value[1]) : undefined;
+};
+const totalMinutes = () => Number(document.querySelector(".travel-total strong > span")!.textContent);
 
 beforeEach(() => {
   layers.length = 0;
@@ -247,12 +255,66 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
     expect(error.mock.calls.some(call => String(call[0]).includes("same key"))).toBe(false);
   });
 
-  it("역과 역을 지정하면 철도가 기본이며 자동 최적의 명시적인 선택은 URL에 보존한다", () => {
+  it("역과 역을 지정하면 철도가 기본이고 해당 없는 수단은 그리지 않으며 명시적인 선택은 URL에 보존한다", () => {
     openTrip("별내,상봉");
     expect(button("역 간 철도 21분").getAttribute("aria-pressed")).toBe("true");
     expect(modes()).toEqual(["rail"]);
-    fireEvent.click(choices().getByRole("button", { name: /자동 최적/ }));
-    expect(new URL(location.href).searchParams.get("access")).toBe("auto");
+    expect(cardModes()).toEqual(["walk", "bus", "car-only"]);
+    expect(new URL(location.href).searchParams.get("access")).toBeNull();
+    fireEvent.click(choices().getByRole("button", { name: /승용차 단독/ }));
+    expect(new URL(location.href).searchParams.get("access")).toBe("car-only");
+    expect(choices().getByRole("button", { name: /승용차 단독/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByText("2026년 예상 · 승용차 단독")).toBeTruthy();
+  });
+
+  it("역 쌍에서 더 빠른 도로 수단이 있어도 대표는 역 간 철도이고 연도별 값도 철도 경로를 따른다", () => {
+    openTrip("청량리,삼성");
+    for (const year of [2026, 2035]) {
+      fireEvent.click(screen.getByRole("radio", { name: new RegExp(String(year)) }));
+      expect(pressed()).toEqual(["walk"]);
+      expect(screen.getByText(`${year}년 예상 · 역 간 철도`)).toBeTruthy();
+      expect(totalMinutes()).toBe(cardMinutes("walk"));
+      expect(screen.getByRole("radio", { checked: true }).textContent).toBe(`${year}${totalMinutes()}분`);
+    }
+  });
+
+  it("예전 링크의 역 쌍 자동 최적 선택은 역 간 철도로 보이고 URL에서도 뺀다", () => {
+    openTrip("별내,상봉", "auto");
+    expect(pressed()).toEqual(["walk"]);
+    expect(new URL(location.href).searchParams.get("access")).toBeNull();
+  });
+
+  it("지점 쌍의 첫 대표 숫자는 고를 수 있는 수단 중 가장 빠른 값이고 경로·연도 값도 같은 수단을 따른다", () => {
+    openTrip("@37.64400_127.12500,@37.49900_127.03000");
+    expect(cardModes()).toEqual(["auto", "walk", "bike", "ddareungi", "bus", "car", "car-only"]);
+    expect(button(/도보·대중교통 \d+분/).hasAttribute("disabled")).toBe(false);
+    expect(pressed()).toEqual(["auto"]);
+    const fastest = Math.min(...cardModes().flatMap(mode => cardMinutes(mode) ?? []));
+    expect(totalMinutes()).toBe(fastest);
+    expect(cardMinutes("auto")).toBe(fastest);
+    expect(screen.getByText("2026년 예상 · 자동 최적")).toBeTruthy();
+    expect(screen.getByRole("radio", { checked: true }).textContent).toBe(`2026${fastest}분`);
+    expect(legs().textContent!.length).toBeGreaterThan(0);
+    expect(new URL(location.href).searchParams.get("access")).toBeNull();
+  });
+
+  it("지점 쌍에서 수단을 직접 고르면 링크로 다시 열어도 그 수단을 대표로 유지한다", () => {
+    openTrip("@37.64400_127.12500,@37.49900_127.03000");
+    fireEvent.click(button(/도보·대중교통/));
+    const walk = cardMinutes("walk");
+    expect(totalMinutes()).toBe(walk);
+    expect(new URL(location.href).searchParams.get("access")).toBe("walk");
+    cleanup();
+    openTrip("@37.64400_127.12500,@37.49900_127.03000", "walk");
+    expect(pressed()).toEqual(["walk"]);
+    expect(totalMinutes()).toBe(walk);
+    expect(screen.getByText("2026년 예상 · 도보·대중교통")).toBeTruthy();
+  });
+
+  it("역에서 출발하면 출발 쪽에만 붙는 환승주차를 그리지 않고 도착 쪽 수단은 남긴다", () => {
+    openTrip("공덕,@37.57040_126.88000");
+    expect(cardModes()).toEqual(["auto", "walk", "bike", "ddareungi", "bus", "car-only"]);
+    expect(pressed()).toEqual(["auto"]);
   });
 
   it("선택한 경로의 출발색과 도착색을 MapLibre 선형 진행률로 연결한다", () => {
