@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { BASE_GRAPH, FUTURE_LINES, type FutureLine } from "./travel-time-data";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { FUTURE_LINES, type FutureLine } from "./travel-time-data";
 import {
   TRAVEL_PRESETS,
   endpointLabel,
@@ -18,19 +18,13 @@ import { ACCESS_COLORS, comparisonLabel, type ComparisonMode } from "./travel-mo
 import { busColor } from "./bus-ride-display";
 import { TravelModeIcon } from "./travel-mode-icon";
 import { TravelModeComparison } from "./travel-mode-comparison";
-import {
-  FUTURE_SERVICE,
-  DOCK_SOURCE,
-  FUTURE_SERVICE_OVERRIDES,
-  TRAVEL_PARAMETERS,
-  WALK_SENSITIVITY,
-  type ParameterStatus,
-  type TravelParameter,
-} from "./travel-time-parameters";
+import type { ParameterStatus, TravelParameter } from "./travel-time-parameters";
 import { describeOpening, isLineOpen, TRAVEL_YEARS, type TravelYear } from "./travel-years";
-import { REGIONAL_CSV_NAMES } from "./travel-regional";
 import { TravelPlaceSearch } from "./travel-place-search";
-import { usedBasis, type UsedNote } from "./travel-basis-used";
+import { usedBasis, type UsedBasisItem } from "./travel-basis-used";
+
+// 출처·인용·기준값 표는 화면 대신 저장소 문서에서 관리한다(VISION.md 화면 원칙).
+const BASIS_DOC_URL = "https://github.com/Geuni620/3d-mapx/blob/main/docs/travel-time-model.md";
 
 
 export interface YearResult {
@@ -87,56 +81,39 @@ function limitNote(network: TravelNetwork) {
   ].filter(Boolean).join(" ");
 }
 
-function RegionalLineBasis({ network, id }: { network: TravelNetwork; id: string }) {
-  const line = network.regionalLines.find(item => item.id === id)!;
-  const basis = network.regionalParameters.get(id)!;
+// 계산 근거의 한 행은 이름·값·상태 한 줄이다. 긴 이름은 말줄임하고 전체는 title로 준다.
+function BasisRow({ name, value, status, color }: { name: string; value: string; status: ParameterStatus; color?: string }) {
   return (
-    <li className="travel-basis-line" style={{ "--leg-color": line.color } as CSSProperties}>
-      <div className="travel-basis-head">
-        <span className="travel-line-dot" aria-hidden="true" />
-        <span>{line.name}</span>
-        <StatusBadge status={basis.status} />
-      </div>
-      <p>
-        선형·역: <a href={`https://www.openstreetmap.org/relation/${line.osm.routeMasterIds[0]}`} target="_blank" rel="noreferrer">
-          OSM route_master {line.osm.routeMasterIds.join(", ")}</a> ({line.osm.fetchedAt} 수집, 계통 {line.services.length}개 · 역 {line.stations.length}개)
-        {line.operator ? ` · 운영 ${line.operator}` : ""}
-      </p>
-      {basis.kind === "timetable" ? (
-        <p>
-          탑승 시간·배차: <a href={basis.timing.source.url} target="_blank" rel="noreferrer">{basis.timing.source.title}</a> (기준일 {basis.timing.source.dataDate})
-          {" "}— 역간 시간 중앙값, 시간대별 출발 열차 수{basis.timing.source.satFromHoliday ? " · 토요일은 휴일 시간표" : ""}
-        </p>
-      ) : basis.groups.map(group => [group.timing, group.speed, group.headway].filter((row): row is TravelParameter => Boolean(row)).map(row => (
-        <p key={`${group.label}-${row.label}`}>
-          {row.label} <b>{row.value}{row.unit === "분" ? "" : " "}{row.unit}</b> · {statusText(row.status)}
-          {row.sourceLabel ? <> · {row.sourceUrl ? <a href={row.sourceUrl} target="_blank" rel="noreferrer">{row.sourceLabel}</a> : row.sourceLabel}</> : null}
-          {row.note ? ` — ${row.note}` : ""}
-        </p>
-      )))}
-      <p>환승: {REGIONAL_CSV_NAMES[id] ? "1~8호선과는 서울교통공사 환승역거리, 그 밖은 150초(앱 추정)" : "150초(앱 추정)"}</p>
+    <li style={color ? { "--leg-color": color } as CSSProperties : undefined}>
+      {color && <span className="travel-line-dot" aria-hidden="true" />}
+      <span className="travel-basis-name" title={name}>{name}</span>
+      <b>{value}</b>
+      <StatusBadge status={status} />
     </li>
   );
 }
 
-// 1~8호선은 노선마다 같은 시간표 자료를 쓰므로 탄 노선을 한 행에 모은다.
-function TimetableRow({ labels }: { labels: string[] }) {
-  return (
-    <li>
-      <div className="travel-basis-head">
-        <span>{labels.join("·")} 탑승 시간·배차</span>
-        <b>공표 시간표</b>
-        <StatusBadge status="출처" />
-      </div>
-      <p>
-        <a href={BASE_GRAPH.source} target="_blank" rel="noreferrer">서울교통공사 운행시각표 {BASE_GRAPH.edition}</a>
-        {" "}— 역간 시간 중앙값, 시간대별 배차간격
-      </p>
-    </li>
-  );
+function parameterValue(parameter: TravelParameter) {
+  return `${parameter.value}${parameter.unit === "초" || parameter.unit === "분" ? "" : " "}${parameter.unit}`;
 }
 
-function StatusBadge({ status }: { status: ParameterStatus | "보도 기준" | "개통연도 미정" | "목표" }) {
+function UsedRow({ item, network }: { item: UsedBasisItem; network: TravelNetwork }) {
+  switch (item.kind) {
+    case "parameter":
+      return <BasisRow name={item.parameter.label} value={parameterValue(item.parameter)} status={item.parameter.status} />;
+    case "timetable":
+      return <BasisRow name={`${item.services.map(service => network.services.get(service)!.label).join("·")} 탑승 시간·배차`}
+        value="공표 시간표" status="출처" />;
+    case "regional": {
+      const line = network.regionalLines.find(entry => entry.id === item.line)!;
+      const basis = network.regionalParameters.get(item.line)!;
+      return <BasisRow name={line.name} value={basis.kind === "timetable" ? "공표 시간표" : "구간 소요시간"}
+        status={basis.status} color={line.color} />;
+    }
+  }
+}
+
+function StatusBadge({ status }: { status: ParameterStatus }) {
   return <span className="travel-badge" data-status={status}>{statusText(status)}</span>;
 }
 
@@ -166,25 +143,6 @@ function AnimatedMinutes({ seconds }: { seconds: number }) {
     return () => cancelAnimationFrame(frame);
   }, [seconds]);
   return <span ref={ref}>{minutesText(seconds)}</span>;
-}
-
-function ParameterRow({ parameter }: { parameter: TravelParameter }) {
-  return (
-    <li>
-      <div className="travel-basis-head">
-        <span>{parameter.label}</span>
-        <b>{parameter.value}{parameter.unit === "초" || parameter.unit === "분" ? "" : " "}{parameter.unit}</b>
-        <StatusBadge status={parameter.status} />
-      </div>
-      {(parameter.sourceLabel || parameter.note) && (
-        <p>
-          {parameter.sourceUrl ? <a href={parameter.sourceUrl} target="_blank" rel="noreferrer">{parameter.sourceLabel}</a> : parameter.sourceLabel}
-          {parameter.sourceLabel && parameter.note ? " · " : ""}{parameter.note}
-          {parameter.checkedAt && ` (확인 ${parameter.checkedAt})`}
-        </p>
-      )}
-    </li>
-  );
 }
 
 function YearSegments({ year, onYear, results }: {
@@ -342,43 +300,6 @@ function DelayRiskBadge({ risk }: { risk: FutureLine["delayRisk"] }) {
   return risk && <span className="travel-badge travel-delay-risk" title={risk.note}>{risk.label}</span>;
 }
 
-function EvidenceLinks({ sources }: { sources: FutureLine["sources"] }) {
-  return <p className="travel-basis-sources">
-    {sources.map(source => (
-      <a key={source.url + source.title} href={source.url} title={source.title} target="_blank" rel="noreferrer">
-        {source.org} {source.date}<small>{source.tier}</small>
-      </a>
-    ))}
-  </p>;
-}
-
-function FutureLineBasis({ line, open }: { line: FutureLine; open: boolean }) {
-  const opening = describeOpening(line);
-  return (
-    <li className="travel-basis-line" style={{ "--leg-color": line.color } as CSSProperties}>
-      <div className="travel-basis-head">
-        <span className="travel-line-dot" aria-hidden="true" />
-        <span>{line.name}</span>
-        <StatusBadge status={opening.badge} />
-        <DelayRiskBadge risk={line.delayRisk} />
-      </div>
-      <p>
-        {line.stage} · {line.approval.kind}{line.approval.notice ? ` ${line.approval.notice}` : ""}{line.approval.date ? ` (${line.approval.date})` : ""}
-        {line.approval.note ? ` — ${line.approval.note}` : ""}
-      </p>
-      <p>{opening.label} · {line.opening.kind}{open ? "" : " · 이 연도 미반영"}</p>
-      {line.statusNote && <p>{line.statusNote}</p>}
-      {line.delayRisk && <p>{line.delayRisk.note}</p>}
-      {!line.routing.enabled && <p>경로 계산 제외: {line.routing.reason}</p>}
-      {line.routing.enabled && line.routing.excluded.length > 0 && (
-        <p>계산 제외 역: {line.routing.excluded.map(item => `${item.station.split(":").at(-1)}(${item.reason})`).join(", ")}</p>
-      )}
-      {line.conflicts.length > 0 && <p className="travel-basis-conflict">일정·자료 메모 · {line.conflicts.join(" / ")}</p>}
-      <EvidenceLinks sources={line.sources} />
-    </li>
-  );
-}
-
 export function TravelTimePanel({
   results, year, onYear, playing, onPlay, band, onBand, origin, destination, onPreset, onSwap, onReset, onClose, picking,
   showReference, onShowReference, mode, onMode, busStatus, onRetryBus, onChoose, streetStatus,
@@ -522,53 +443,20 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
   showReference: boolean;
   onShowReference: (show: boolean) => void;
 }) {
-  const { year, band } = network;
+  const { year } = network;
   const openLines = FUTURE_LINES.lines.filter(line => isLineOpen(line, year));
   const usedFuture = futureServicesUsed(route, network);
-  const parameters = Object.values(TRAVEL_PARAMETERS) as TravelParameter[];
-  // 출처값 override의 speed는 개통 노선의 futureSpeeds에도 그대로 들어가므로 이름(행 key) 기준으로 한 번만 남긴다.
-  const futureParameters = [...new Map([
-    FUTURE_SERVICE.gtx.speed,
-    FUTURE_SERVICE.gtx.headway as TravelParameter,
-    network.assumptions.metroSpeed,
-    network.assumptions.metroHeadway,
-    ...Object.values(FUTURE_SERVICE_OVERRIDES).flatMap(override => [override.speed, override.timing?.parameter].filter((row): row is TravelParameter => Boolean(row))),
-    ...[...network.futureSpeeds.values()].filter(speed => speed.status !== "가정값"),
-  ].map(parameter => [parameter.label, parameter] as const)).values()];
-  // 경로가 쓴 값은 맨 위에 한 번만 보이고, 접힌 목록에서는 뺀다.
   const used = usedBasis(route, network);
-  const usedLabels = new Set(used.flatMap(item => item.kind === "parameter" ? [item.parameter.label] : []));
-  const usedRegional = new Set(used.flatMap(item => item.kind === "regional" ? [item.line] : []));
-  const usedNotes = new Set(used.flatMap(item => item.kind === "note" ? [item.note] : []));
-  const notes: Record<UsedNote, ReactNode> = {
-    dock: <p key="dock">따릉이는 대여·반납이 가능한 것으로 가정합니다. <a href={DOCK_SOURCE.sourceUrl} target="_blank" rel="noreferrer">{DOCK_SOURCE.sourceLabel}</a> (확인 {DOCK_SOURCE.checkedAt})</p>,
-    street: <p key="street">2026·2030·2035·2040년 비교에는 현재 도로망을 사용합니다. 보행·승용차는 연결된 도로 거리로 시간을 추정합니다. 단지와 역의 대표점에서 도로까지는 짧은 연결선으로 표시합니다.
-      {" "}<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap 기여자 · ODbL</a></p>,
-    bus: <p key="bus">버스는 모든 비교 연도에 현재 노선을 사용합니다. 공식 도로 형상이 정류장 순서와 맞는 구간은 도로를 따라 표시합니다.
-      그 밖의 구간은 정류장을 직선으로 잇습니다. 보행·대기·탑승 시간은 앱 추정이며, 탑승 거리는 정류장 사이 거리로 계산합니다.
-      {" "}<a href="https://data.seoul.go.kr/dataList/OA-1095/S/1/datasetView.do" target="_blank" rel="noreferrer">서울 열린데이터광장</a>
-      {" · "}<a href="https://gbis.go.kr/" target="_blank" rel="noreferrer">경기버스정보</a></p>,
-    "bus-shape": <p key="bus-shape">도로 형상 출처는 공공데이터포털의{" "}
-      <a href="https://www.data.go.kr/data/15000193/openapi.do" target="_blank" rel="noreferrer">서울특별시_노선정보조회 (getRoutePath, 15000193)</a>
-      {" "}(이용허락 제1유형 · 출처표시)와{" "}
-      <a href="https://www.data.go.kr/data/15080658/openapi.do" target="_blank" rel="noreferrer">경기도_기반정보 관리 (15080658)</a>입니다.</p>,
-  };
-  const restFuture = futureParameters.filter(parameter => !usedLabels.has(parameter.label));
+  // 서울 노선정보조회 형상은 공공누리 제1유형이라 이 형상을 그린 경로에는 출처를 화면에 남긴다.
+  const busShape = route?.legs.some(leg => leg.kind === "access" && leg.bus?.some(ride => ride.shape === "line"));
 
   return <>
     {used.length > 0 && <section className="travel-used" aria-label="이 경로가 쓴 값">
       <h4>이 경로가 쓴 값</h4>
       <ul className="travel-basis-list">
-        {used.map(item => {
-          switch (item.kind) {
-            case "parameter": return <ParameterRow key={item.parameter.label} parameter={item.parameter} />;
-            case "regional": return <RegionalLineBasis key={item.line} network={network} id={item.line} />;
-            case "timetable": return <TimetableRow key="timetable" labels={item.services.map(service => network.services.get(service)!.label)} />;
-            case "note": return null;
-          }
-        })}
+        {used.map(item => <UsedRow key={item.kind === "parameter" ? item.parameter.label : item.kind === "regional" ? item.line : "timetable"}
+          item={item} network={network} />)}
       </ul>
-      {used.flatMap(item => item.kind === "note" ? [notes[item.note]] : [])}
     </section>}
     <label className="travel-reference-toggle">
       <input type="checkbox" checked={showReference} onChange={event => onShowReference(event.target.checked)} />
@@ -603,70 +491,7 @@ function TravelBasis({ network, route, showReference, onShowReference }: {
       </ul>
       <p className="travel-limit">{limitNote(network)}</p>
     </details>
-
-    <details>
-      <summary>계산식과 기준값</summary>
-      <p className="travel-formula">지하철 경유 = 출발지 접근 + 진입 + 대기 + 탑승 + 환승 + 진출 + 도착지 이동</p>
-      {!usedNotes.has("dock") && notes.dock}
-      {!usedNotes.has("street") && notes.street}
-      <p>제5차 국가철도망 구축계획 공청회안의 계획기간은 2026~2035년입니다. 각 연도에는 앱에 개통 근거와 경로 자료가 있는 사업을 반영합니다.
-        {" "}<a href="https://www.korea.kr/news/policyNewsView.do?newsId=148977224" target="_blank" rel="noreferrer">국토교통부 · 2026.12.04</a></p>
-      {!usedNotes.has("bus") && notes.bus}
-      {!usedNotes.has("bus-shape") && notes["bus-shape"]}
-      <p>
-        경로는 연도별 그래프(역·승강장·구간)에서 총 시간이 가장 짧은 것을 고릅니다. 기존선 탑승 시간은
-        서울교통공사 운행시각표({BASE_GRAPH.edition}) 역간 시간의 중앙값, 대기는 선택한 시간대 배차간격의 절반입니다.
-        장래선 탑승 시간은 선형 길이 ÷ 표정속도입니다.
-      </p>
-      <ul className="travel-basis-list">
-        {parameters.filter(parameter => !usedLabels.has(parameter.label)).map(parameter => <ParameterRow key={parameter.label} parameter={parameter} />)}
-      </ul>
-      {restFuture.length > 0 && <>
-        <h4>장래선 운행 가정 <small>{band.label}</small></h4>
-        <ul className="travel-basis-list">
-          {restFuture.map(parameter => <ParameterRow key={parameter.label} parameter={parameter} />)}
-        </ul>
-      </>}
-    </details>
-    <details>
-      <summary>현재 노선의 자료와 출처</summary>
-      <p>1~8호선은 서울교통공사 운행시각표({BASE_GRAPH.edition})를 사용합니다. 광역·도시철도의 자료는 노선별로 확인할 수 있습니다.</p>
-      <ul className="travel-basis-list">
-        {network.regionalLines.filter(line => !usedRegional.has(line.id)).map(line => <RegionalLineBasis key={line.id} network={network} id={line.id} />)}
-      </ul>
-      <h4>보행속도 민감도 (참고)</h4>
-      <ul className="travel-basis-list">
-        {WALK_SENSITIVITY.map(item => (
-          <li key={item.value}><div className="travel-basis-head"><span>{item.sourceLabel}</span><b>{item.value} m/s</b><StatusBadge status={item.status} /></div></li>
-        ))}
-      </ul>
-    </details>
-    <details>
-      <summary>장래 노선 반영 기준</summary>
-      <p>
-        실시계획(철도)·사업계획(도시철도) 승인·고시 이후 단계인 <b>착공</b> 사업을 대상으로 합니다.
-        2030·2035년은 각 시점까지의 목표·보도 연도를 적용합니다. 2040년은 개통연도 미정인 대상 사업도 포함하는 시나리오입니다.
-        착공 전 단계의 노선은 계산에 넣지 않으며, 선택하면 지도에만 표시합니다.
-        {" "}2029년 말 목표 노선은 개통이 지연되면 2030년 반영 대상에서 빠질 수 있습니다.
-      </p>
-      {FUTURE_LINES.pending.displayOnlyStations.map(station => (
-        <div key={station.id}>
-          <p><b>{station.name}</b> {station.opening.year}년 {station.opening.kind} · 경로 계산 미반영. {station.note}</p>
-          <EvidenceLinks sources={station.sources} />
-        </div>
-      ))}
-      <ul className="travel-basis-list">
-        {FUTURE_LINES.lines.filter(line => line.included).map(line => (
-          <FutureLineBasis key={line.id} line={line} open={isLineOpen(line, year)} />
-        ))}
-      </ul>
-      <h4>위치 미확정</h4>
-      <p>{FUTURE_LINES.pending.noCoordinates.join(", ")} — 좌표를 확보하지 못해 지도와 계산에서 뺐습니다.</p>
-      <h4>자료</h4>
-      <p>
-        <a href={BASE_GRAPH.source} target="_blank" rel="noreferrer">서울교통공사 운행시각표 {BASE_GRAPH.edition}</a> ·
-        {" "}노선·역 좌표 © OpenStreetMap contributors (ODbL) · 장래 노선 공식 출처 검토 {FUTURE_LINES.sourceGenerated} (선형은 OSM 매핑·개략, 공식 선형 아님)
-      </p>
-    </details>
+    {busShape && <p className="travel-credit">버스 도로 형상: 서울특별시_노선정보조회(공공누리 제1유형) · 경기도_기반정보 관리</p>}
+    <a className="travel-basis-doc" href={BASIS_DOC_URL} target="_blank" rel="noreferrer">계산 방법과 출처 보기</a>
   </>;
 }

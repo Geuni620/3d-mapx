@@ -368,28 +368,21 @@
 .travel-badge[data-status="보도 기준"] { color: var(--travel-badge-reported); }
 .travel-badge[data-status="개통연도 미정"] { color: var(--travel-badge-unknown); }
 
-.travel-basis { font-size: 12px; }
+.travel-basis { gap: 12px; font-size: 12px; }
 .travel-basis summary { display: flex; align-items: center; gap: 6px; font-weight: 750; cursor: pointer; list-style: none; }
 .travel-basis summary::-webkit-details-marker { display: none; }
 .travel-basis summary::after { content: "+"; margin-left: auto; color: var(--replay-muted); font-size: 16px; }
 .travel-basis details[open] > summary::after { content: "−"; }
 .travel-basis details > * + * { margin-top: 10px; }
 .travel-basis p { color: var(--replay-muted); font-size: 11.5px; }
-.travel-basis p b { color: var(--replay-ink); }
-.travel-basis a { color: var(--map-control-accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
-.travel-formula { padding: 8px 10px; border-radius: 8px; background: var(--travel-row); color: var(--replay-ink) !important; font: 650 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
-.travel-basis-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.travel-basis-list li { padding: 8px 10px; border-radius: 9px; background: var(--travel-row); }
-.travel-basis-list li p { margin-top: 3px; }
-.travel-basis-head { display: flex; align-items: center; gap: 8px; }
-.travel-basis-line .travel-basis-head { flex-wrap: wrap; }
-.travel-basis-head span:first-child { flex: 1; min-width: 0; font-weight: 650; }
-.travel-basis-head b { font-weight: 760; white-space: nowrap; }
-.travel-basis-line .travel-basis-head span:nth-child(2) { flex: 1; font-weight: 700; }
-.travel-line-dot { flex: 0 0 auto !important; width: 9px; height: 9px; border-radius: 50%; background: var(--leg-color); }
-.travel-basis-conflict { color: var(--travel-badge-reported) !important; }
-.travel-basis-sources { display: flex; flex-wrap: wrap; gap: 4px 10px; }
-.travel-basis-sources small { margin-left: 4px; color: var(--replay-muted); }
+.travel-basis-list { display: grid; gap: 3px; margin: 0; padding: 0; list-style: none; }
+.travel-basis-list li { display: flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 10px; border-radius: 7px; background: var(--travel-row); }
+.travel-basis-name { flex: 1; min-width: 0; overflow: hidden; font-weight: 650; text-overflow: ellipsis; white-space: nowrap; }
+.travel-basis-list b { font-weight: 760; white-space: nowrap; }
+.travel-line-dot { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 50%; background: var(--leg-color); }
+.travel-credit { font-size: 10.5px !important; }
+.travel-basis-doc { justify-self: start; color: var(--map-control-accent); font-size: 11.5px; font-weight: 650; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.travel-basis-doc::after { content: " ↗"; text-decoration: none; }
 
 .travel-reference-toggle { display: inline-flex; align-items: center; gap: 6px; justify-self: start; color: var(--replay-muted); font-size: 11px; cursor: pointer; }
 .travel-reference-toggle input { accent-color: var(--map-control-accent); }
