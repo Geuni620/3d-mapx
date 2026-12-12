@@ -7,7 +7,10 @@ import { focusedOperatingLine, mapEntry, readMapCamera, selectionUrl, travelEntr
 import type { MapThemePreference } from "../../app/seoul-daylight";
 import { createTrainClock, TrainClock } from "../night-pulse/train-clock";
 import { readLightingPreset } from "../cinematic/lighting-preset";
-import { readThemePreference, resolveMapTheme, saveThemePreference, THEME_OPTIONS } from "./map-theme-preference";
+import { nextThemePreference, readThemePreference, resolveMapTheme, saveThemePreference, THEME_OPTIONS } from "./map-theme-preference";
+import { readTrains, trainsUrl } from "./map-motion-url";
+import { MapIntro } from "./map-intro";
+import { isMapIntroEntry } from "./map-intro-entry";
 import "./subway-map-theme.css";
 
 import type { InspectionRequest } from "./xray/xray-state";
@@ -25,6 +28,11 @@ export function SeoulSubwayExplorer() {
   const [entry,setEntry]=useState(()=>mapEntry(location.search));
   const [vehicles,setVehicles]=useState(()=>new URLSearchParams(location.search).get("vehicles")==="1");
   const [plans,setPlans]=useState(()=>new URLSearchParams(location.search).get("plans")==="1");
+  const [trains,setTrains]=useState(()=>readTrains(location.search));
+  function toggleTrains() {
+    history.replaceState(history.state, "", trainsUrl(location.href, !trains));
+    setTrains(!trains);
+  }
   function toggleVehicles() {
     const url = new URL(location.href);
     if (vehicles) url.searchParams.delete("vehicles");
@@ -90,6 +98,7 @@ export function SeoulSubwayExplorer() {
       setLightingSearch(new URLSearchParams(location.search));
       setVehicles(new URLSearchParams(location.search).get("vehicles")==="1");
       setPlans(new URLSearchParams(location.search).get("plans")==="1");
+      setTrains(readTrains(location.search));
       const restored=mapEntry(location.search);
       setEntry({...restored, camera:e.state?.mapCamera ?? restored.camera, reference:e.state?.mapReference ?? restored.reference,
         closeup:e.state?.mapCloseup ?? restored.closeup});
@@ -136,12 +145,19 @@ export function SeoulSubwayExplorer() {
   }
   const focusedLineId = focusedOperatingLine(entry.selection)?.id;
   const showLineLegend = !travel && !inspection.request && !entry.closeup;
+  // 소개는 처음 연 기본 화면에서만 보이고, 지도를 움직이거나 모드·선택·탐색을 열면 다시 나오지 않는다.
+  const [intro,setIntro]=useState(()=>isMapIntroEntry(location.search));
+  if (intro && (entry.selection || travel || inspection.request || searchOpen || lighting)) setIntro(false);
+  const themeLabel=(value:MapThemePreference)=>THEME_OPTIONS.find(option=>option.value===value)!.label;
+  const autoStatus=lighting==="sunset" ? "석양" : "서울 "+(theme==="light" ? "낮" : "밤");
+  const themeName=themeLabel(selectedTheme)+(selectedTheme==="auto" ? `(${autoStatus})` : "");
 
   return <main className="subway-map relative h-dvh w-full" data-map-theme={theme} data-travel={travel ? "" : undefined}>
     <TrainClock.Provider value={clock}>
       <SeoulSubwayMap mapRef={mapRef} entry={entry} select={select} changeReference={changeReference}
-        inspection={inspection} inspect={inspect} travel={travel} vehicles={vehicles} plans={plans} menuOpen={searchOpen} closeTravel={()=>setTravel(false)} theme={theme} lighting={lighting}/>
+        inspection={inspection} inspect={inspect} travel={travel} vehicles={vehicles} trains={trains} plans={plans} onUserMove={()=>setIntro(false)} menuOpen={searchOpen} closeTravel={()=>setTravel(false)} theme={theme} lighting={lighting}/>
     </TrainClock.Provider>
+    {intro && <MapIntro/>}
     {showLineLegend && (
       <SubwayLineLegend
         theme={theme}
@@ -150,16 +166,17 @@ export function SeoulSubwayExplorer() {
       />
     )}
     <div className="subway-theme-switch">
-      <div className="subway-theme-options" role="group" aria-label="지도 테마">
-        {THEME_OPTIONS.map(({value,label})=><button key={value} type="button" data-mode={value} aria-pressed={selectedTheme===value}
-          title={value==="auto" ? "서울 일출·일몰 기준(재생 시각을 따름)" : undefined} onClick={()=>selectTheme(value)}>{label}
-          {value==="auto" && selectedTheme==="auto" && <small>{lighting==="sunset"?"석양":"서울 "+(theme==="light"?"낮":"밤")}</small>}</button>)}
+      <div className="subway-theme-options">
+        <button type="button" className="subway-theme-cycle" data-mode={selectedTheme}
+          aria-label={`지도 테마: ${themeName}. 누르면 ${themeLabel(nextThemePreference(selectedTheme))}`}
+          title={`지도 테마: ${themeName}${selectedTheme==="auto" ? " · 서울 일출·일몰 기준(재생 시각을 따름)" : ""}`}
+          onClick={()=>selectTheme(nextThemePreference(selectedTheme))}/>
       </div>
       <button type="button" className="subway-pulse-toggle subway-travel-toggle" aria-pressed={travel} onClick={toggleTravel}>소요시간</button>
       <button type="button" className="subway-pulse-toggle map-search-toggle" popoverTarget="map-search" aria-expanded={searchOpen}>탐색</button>
       <div ref={menu} id="map-search" popover="auto" className="map-search-menu" aria-label="지도 탐색"
         onBeforeToggle={ev=>setSearchOpen(ev.newState==="open")}>
-        {searchOpen && <Suspense fallback={<p>검색 준비 중…</p>}><MapSearch choose={select} overview={()=>select(null)} openXray={openXray} openOverview={()=>inspect({mode:"overview",stationId:entry.selection?.kind==="station" ? entry.selection.id : "osm-node-5935738069"})} vehicles={vehicles} toggleVehicles={toggleVehicles} plans={plans} togglePlans={togglePlans}/></Suspense>}
+        {searchOpen && <Suspense fallback={<p>검색 준비 중…</p>}><MapSearch choose={select} overview={()=>select(null)} openXray={openXray} openOverview={()=>inspect({mode:"overview",stationId:entry.selection?.kind==="station" ? entry.selection.id : "osm-node-5935738069"})} trains={trains} toggleTrains={toggleTrains} vehicles={vehicles} toggleVehicles={toggleVehicles} plans={plans} togglePlans={togglePlans}/></Suspense>}
       </div>
     </div>
   </main>;

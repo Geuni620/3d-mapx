@@ -33,7 +33,7 @@ The map controls are in Korean. These labels will help you find each view.
 
 | To… | Use these controls |
 | --- | --- |
-| Follow a bus | Open **탐색** (Explore), turn on **버스·열차 운행**, zoom in and select a bus. Its route and stops appear for the selected direction. |
+| Follow a bus | Open **탐색** (Explore), turn on **버스 운행**, zoom in and select a bus. Its route and stops appear for the selected direction. |
 | Look inside an interchange | Open **탐색 → 지하 전체 보기** and choose **동대문역사문화공원** (Dongdaemun History & Culture Park) to see the tunnels for Lines 2, 4 and 5. Close the view to return to the surface. |
 | Compare a commute | Open **소요시간**, select your origin and destination, then switch between 2026, 2030, 2035 and 2040. **계산 근거** explains the estimate for your route. |
 
