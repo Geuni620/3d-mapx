@@ -43,6 +43,7 @@ const choices = () => within(screen.getByRole("region", { name: "수단별 총�
 const button = (name: string) => choices().getByRole("button", { name });
 const legs = () => screen.getByRole("list", { name: "경로 구간" });
 const modes = () => features.map(feature => feature.properties.mode);
+const delta = () => document.querySelector(".travel-delta")!;
 
 beforeEach(() => {
   layers.length = 0;
@@ -157,6 +158,7 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
     for (const year of [2030, 2035, 2040]) {
       fireEvent.click(screen.getByRole("radio", { name: new RegExp(String(year)) }));
       expect(screen.getByText(`${year}년 예상 · 승용차 단독`)).toBeTruthy();
+      expect(delta().textContent).toBe("2026 대비변화 없음· 철도 개통과 무관");
       expect(button("승용차 단독 69분").getAttribute("aria-pressed")).toBe("true");
       const url = new URL(location.href);
       expect(url.searchParams.get("access")).toBe("car-only");
@@ -210,6 +212,17 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
     expect(screen.getByRole("radio", {name:/2040/}).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByRole("button", {name:"연도 흐름 재생"}).getAttribute("aria-pressed")).toBe("false");
     expect(screen.queryByText(/개통 반영 ·/)).toBeNull();
+  });
+
+  it("결과 한 줄은 줄어든 시간의 원인 노선과 변화 없음의 이유를 연도에 맞춰 보인다", () => {
+    openTrip("상계,삼성");
+    expect(delta().textContent).toBe("비교 기준· 현재 운행 노선");
+    fireEvent.click(screen.getByRole("radio", { name: /2035/ }));
+    expect(delta().textContent).toMatch(/^2026 대비−\d+분· GTX-C 개통$/);
+    cleanup();
+    openTrip("상계,광화문");
+    fireEvent.click(screen.getByRole("radio", { name: /2040/ }));
+    expect(delta().textContent).toBe("2026 대비변화 없음· 개통 노선을 타도 빠르지 않음");
   });
 
   it("상계–삼성 타임라인 눈금은 같은 시간대·수단의 세 경로 결과를 사용한다", () => {
