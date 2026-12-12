@@ -56,6 +56,11 @@ THROUGH_SERVICE = {
 
 # plans.json 정차역 목록에 없지만 근거가 있는 정차역. 기존 역 좌표를 쓰고 그 역과 환승으로 잇는다.
 WOLPAN_STATION_SOURCE = "https://www.siheung.go.kr/portal/contents.do?mId=0517020300"
+# 정거장 목록은 국토부 첨부 노선도(그림)에서 읽었다. 정차 순서는 선형 위 투영으로 정한다.
+GTXB_MAP_SOURCE = "https://www.molit.go.kr/USR/NEWS/m_71/dtl.jsp?id=95090830"
+GTXB_MAP_BASIS = "국토교통부 보도참고자료 2025-04-01 첨부 GTX-B 노선도의 정거장"
+GTXC_MAP_SOURCE = "https://www.molit.go.kr/USR/NEWS/m_72/dtl.jsp?id=95088601"
+GTXC_MAP_BASIS = "국토교통부 보도참고자료 2023-07-19 첨부 GTX-C 노선도의 정거장(본문 \"덕정역부터 수원역까지 14개 정거장\")"
 EXTRA_STOPS = {
     "L9EXT": [
         {"id": "L9EXT:941", "name": "고덕(941)", "at": "5:고덕",
@@ -74,12 +79,27 @@ EXTRA_STOPS = {
         {"name": "인덕원", "at": "4:인덕원", "basis": "노선명의 기점(인덕원∼동탄)"},
     ],
     "GTXB": [
+        *({"name": name, "at": at, "basis": GTXB_MAP_BASIS, "url": GTXB_MAP_SOURCE} for name, at in [
+            ("인천대입구", "IC1:인천대입구"), ("인천시청", "IC1:인천시청"), ("부평", "1:부평"),
+            ("부천종합운동장", "7:부천종합운동장"), ("신도림", "1:신도림"), ("여의도", "5:여의도"), ("용산", "1:용산"),
+        ]),
         {"name": "청량리", "at": "1:청량리", "basis": "국토교통부 정책브리핑 2024-02-28 \"남양주 마석에서 청량리까지 … 23분\"",
          "url": "https://www.korea.kr/news/policyNewsView.do?newsId=148926423"},
         {"name": "서울역", "at": "1:서울역", "basis": "국토교통부 정책브리핑 2022-03-22 \"마석역에서 서울역까지 약 27분\"",
          "url": "https://www.korea.kr/briefing/policyBriefingView.do?newsId=148900078"},
     ],
+    # 상록수는 금정에서 갈라지는 지선이다. 본선 선형에서 멀어 경로 계산 제외 목록에 남는다.
+    "GTXC": [
+        *({"name": name, "at": at, "basis": GTXC_MAP_BASIS, "url": GTXC_MAP_SOURCE} for name, at in [
+            ("광운대", "1:광운대"), ("청량리", "1:청량리"), ("왕십리", "2:왕십리"), ("양재", "3:양재"), ("상록수", "4:상록수"),
+        ]),
+        {"name": "정부과천청사", "at": "4:정부과천청사", "url": GTXC_MAP_SOURCE,
+         "basis": "국토교통부 보도참고자료 2023-07-19 \"창동역부터 정부과천청사역까지 지하 대심도 전용 구간\""},
+    ],
 }
+
+# 원본 조사 자료가 다른 노선의 역을 정차역으로 붙인 경우. 사유는 공식 자료 보정의 conflicts에 남긴다.
+MISASSIGNED_STOPS = {"GTXC": ["과천정보타운"]}
 
 # 화면 칩·범례용 짧은 이름. 9호선 4단계를 "9호선"으로만 쓰면 기존 9호선 전체로 오해된다.
 SHORT_NAMES = {
@@ -328,6 +348,7 @@ def generate(plans_path):
         through = THROUGH_SERVICE.get(cid)
         if through:
             stations = [st for st in stations if st["name"] not in through.get("replaces", [])]
+        stations = [st for st in stations if st["name"] not in MISASSIGNED_STOPS.get(cid, [])]
         for extra in EXTRA_STOPS.get(cid, []):
             at = by_id[extra["at"]]
             stop = {"name": extra["name"], "kind": "환승정차", "coordinates": at["coordinate"]}

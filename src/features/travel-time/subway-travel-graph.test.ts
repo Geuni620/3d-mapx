@@ -93,6 +93,25 @@ describe("장래 노선 데이터", () => {
     expect(gtxb.routing.enabled && gtxb.routing.excluded.map(item => item.reason)).toEqual(["좌표 미확보"]);
   });
 
+  it("GTX-B·C는 국토부 노선도의 정차역을 기존 역 좌표로 잇고, 과천 정차역은 정부과천청사다", () => {
+    const gtxb = FUTURE_LINES.lines.find(line => line.id === "GTXB")!;
+    const gtxc = FUTURE_LINES.lines.find(line => line.id === "GTXC")!;
+    if (!gtxb.routing.enabled || !gtxc.routing.enabled) throw new Error("GTX-B·C 계산망이 비활성 상태입니다.");
+    expect(gtxb.routing.order).toEqual(["인천대입구", "인천시청", "부평", "부천종합운동장", "신도림", "여의도", "용산",
+      "서울역", "청량리", "상봉", "별내", "평내호평", "마석"].map(name => "GTXB:" + name));
+    expect(gtxc.routing.order).toEqual(["덕정", "의정부", "창동", "광운대", "청량리", "왕십리", "삼성", "양재",
+      "정부과천청사", "인덕원", "금정", "의왕", "수원"].map(name => "GTXC:" + name));
+    expect(gtxc.routing.excluded).toEqual([{ station: "GTXC:상록수", reason: expect.stringContaining("지선 선형 미확보") }]);
+    expect(gtxc.stations.some(station => station.name === "과천정보타운")).toBe(false);
+    const gwacheon = gtxc.stations.find(station => station.id === "GTXC:정부과천청사")!;
+    expect(gwacheon.coordinate).toEqual(BASE_GRAPH.stations[stationIndex("4:정부과천청사")].coordinate);
+    expect(gwacheon.transferTo).toEqual(["4:정부과천청사"]);
+    expect(gwacheon.sources?.every(source => source.org === "국토교통부" && source.tier === "1차")).toBe(true);
+    // 인천대입구–용산은 OSM 공사 선형 위에 있어 개략 구간이 없다.
+    const west = gtxb.routing.segments.slice(0, gtxb.routing.order.indexOf("GTXB:서울역"));
+    expect(west.every(segment => segment.approxMeters === 0)).toBe(true);
+  });
+
   it("고덕(941)은 5호선 좌표를 사용해 940과 942 사이에 정차한다", () => {
     const line = FUTURE_LINES.lines.find(line => line.id === "L9EXT")!;
     const godeok = line.stations.find(station => station.id === "L9EXT:941")!;
