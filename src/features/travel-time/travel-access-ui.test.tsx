@@ -215,6 +215,17 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
     expect(screen.getByRole("radio",{name:/2040.*30분/})).toBeTruthy();
   });
 
+  it("2040년 계산 근거의 장래선 가정값은 출처값이 겹쳐도 한 번만 나열한다", () => {
+    const error = vi.spyOn(console, "error");
+    openTrip("상계,삼성");
+    fireEvent.click(screen.getByRole("radio", { name: /2040/ }));
+    fireEvent.click(screen.getByRole("tab", { name: "계산 근거" }));
+    const basis = screen.getByRole("tabpanel", { name: "계산 근거" });
+    fireEvent.click(within(basis).getByText("계산식과 가정값"));
+    expect(within(basis).getAllByText("동북선 표정속도")).toHaveLength(1);
+    expect(error.mock.calls.some(call => String(call[0]).includes("same key"))).toBe(false);
+  });
+
   it("역과 역을 지정하면 철도가 기본이며 자동 최적의 명시적인 선택은 URL에 보존한다", () => {
     openTrip("별내,상봉");
     expect(button("역 간 철도 21분").getAttribute("aria-pressed")).toBe("true");
