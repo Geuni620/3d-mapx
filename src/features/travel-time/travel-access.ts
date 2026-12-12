@@ -90,7 +90,7 @@ function busLeg(trip: BusTrip | null, role: AccessLeg["role"],
   const parts = [
     { label: "정류장까지 보행", seconds: walkSeconds(firstWalk) },
     { label: "버스 대기", seconds: ride.waitSeconds },
-    { label: ride.routeName + "번 차내", seconds: ride.rideSeconds },
+    { label: ride.routeName + "번 탑승", seconds: ride.rideSeconds },
     { label: "하차 후 보행", seconds: walkSeconds(lastWalk) },
   ];
   return { kind: "access", role, mode: "bus", bus: [ride], from, to, name, estimated: true, parts,

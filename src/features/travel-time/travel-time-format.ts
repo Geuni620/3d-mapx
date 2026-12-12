@@ -19,7 +19,9 @@ export function endpointLabel(endpoint: TravelEndpoint | null, network: TravelNe
   if (endpoint.kind === "station") return network.complexes.get(endpoint.complex)?.name ?? endpoint.complex.split(":").at(-1)!;
   if (endpoint.label) return endpoint.label;
   const [nearest] = nearbyComplexes(network, endpoint.coordinate);
-  return nearest ? `지점 · ${nearest.complex.name} ${Math.round(nearest.meters / 10) * 10}m` : "지점 · 주변 1.5km 역 없음";
+  if (!nearest) return "역에서 먼 지점";
+  const name = nearest.complex.name;
+  return `${name.endsWith("역") ? name : `${name}역`} 근처`;
 }
 
 export function platformName(network: TravelNetwork, id: string) {
