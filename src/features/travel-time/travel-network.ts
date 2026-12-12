@@ -4,6 +4,8 @@ import {
   FUTURE_SERVICE,
   FUTURE_SERVICE_OVERRIDES,
   futureServiceKind,
+  type FutureTiming,
+  THROUGH_INHERITANCE_NOTE,
   REGIONAL_SERVICE,
   type ParameterStatus,
   type ServiceGroupParameters,
@@ -94,8 +96,12 @@ export interface TravelNetwork {
   openFutureLines: FutureLine[];
   regionalLines: RegionalLine[];
   regionalParameters: Map<string, RegionalBasis>;
-  /** 이 해에 계산에 쓴 장래선 표정속도 */
+  /** 이 해에 계산에 쓴 장래선 표정속도. 구간 근거가 여럿이면 `노선:출발–도착` 키로 따로 둔다. */
   futureSpeeds: Map<string, TravelParameter>;
+  /** 장래선 구간(routing.segments 순서)마다 쓴 표정속도. 탄 구간의 근거만 고를 때 쓴다. */
+  futureSegmentSpeeds: Map<string, TravelParameter[]>;
+  /** 이 해에 계산에 쓴 장래선 배차 */
+  futureHeadways: Map<string, TravelParameter>;
   assumptions: { metroSpeed: TravelParameter; metroHeadway: TravelParameter };
 }
 
@@ -186,21 +192,53 @@ function worstStatus(statuses: ParameterStatus[]) {
   return statuses.reduce((worst, status) => STATUS_ORDER.indexOf(status) > STATUS_ORDER.indexOf(worst) ? status : worst, "출처" as ParameterStatus);
 }
 
-/** 장래선 출처 소요시간(두 역 사이)을 선형 거리로 나눈 표정속도 */
-function futureTimingSpeed(line: FutureLine, timing: { parameter: TravelParameter; from: string; to: string } | undefined): TravelParameter | undefined {
-  if (!timing || !line.routing.enabled) return undefined;
+function kmh(metersPerSecond: number) {
+  return Math.round(metersPerSecond * 3.6 * 10) / 10;
+}
+
+/**
+ * 장래선 구간별 차내시간. 출처 소요시간을 적힌 순서대로 적용해 각 근거의 두 역 사이 합이 출처값과 같게 한다.
+ * 앞 근거가 정한 구간 시간을 빼고 남은 시간을 아직 정하지 않은 구간 거리로 나눈다. 남은 시간이 없으면 그 근거는 버린다.
+ */
+export function futureSegmentTimes(line: FutureLine, timings: FutureTiming[], fallback: TravelParameter) {
+  if (!line.routing.enabled) return { seconds: [], speeds: [], used: [] };
+  const { segments } = line.routing;
   const order = line.routing.order.map(id => id.split(":").at(-1));
-  const start = order.indexOf(timing.from);
-  const end = order.indexOf(timing.to);
-  if (start < 0 || end < 0) return undefined;
-  const [lo, hi] = start < end ? [start, end] : [end, start];
-  const meters = line.routing.segments.slice(lo, hi).reduce((sum, segment) => sum + segment.meters, 0);
+  const seconds: (number | undefined)[] = segments.map(() => undefined);
+  const speeds: (TravelParameter | undefined)[] = segments.map(() => undefined);
+  const used: { key: string; speed: TravelParameter }[] = [];
+  for (const timing of timings) {
+    const start = order.indexOf(timing.from);
+    const end = order.indexOf(timing.to);
+    if (start < 0 || end < 0 || start === end) continue;
+    const [lo, hi] = start < end ? [start, end] : [end, start];
+    const span = segments.slice(lo, hi).map((segment, i) => ({ segment, index: lo + i }));
+    const fixed = span.reduce((sum, { index }) => sum + (seconds[index] ?? 0), 0);
+    const free = span.filter(({ index }) => seconds[index] === undefined);
+    const freeMeters = free.reduce((sum, { segment }) => sum + segment.meters, 0);
+    const remaining = timing.parameter.value * 60 - fixed;
+    if (freeMeters === 0 || remaining <= 0) continue;
+    // 표시값은 0.1km/h로 반올림하지만 차내시간은 반올림 전 속도로 구해 출처 분과 정확히 맞춘다.
+    const metersPerSecond = freeMeters / remaining;
+    const speed: TravelParameter = {
+      ...timing.parameter,
+      label: `${line.shortName} ${timing.from}–${timing.to} 표정속도`,
+      value: kmh(metersPerSecond),
+      unit: "km/h",
+      note: fixed > 0
+        ? `${timing.from}–${timing.to} ${timing.parameter.value}분에서 앞 근거로 정한 구간 ${(fixed / 60).toFixed(1)}분을 빼고 남은 선형 ${(freeMeters / 1000).toFixed(1)}km로 산출`
+        : `${timing.from}–${timing.to} ${timing.parameter.value}분 ÷ 선형 ${(freeMeters / 1000).toFixed(1)}km로 산출`,
+    };
+    for (const { segment, index } of free) {
+      seconds[index] = segment.meters / metersPerSecond;
+      speeds[index] = speed;
+    }
+    used.push({ key: `${line.id}:${timing.from}–${timing.to}`, speed });
+  }
   return {
-    ...timing.parameter,
-    label: `${line.shortName} 표정속도`,
-    value: Math.round((meters / (timing.parameter.value * 60)) * 3.6 * 10) / 10,
-    unit: "km/h",
-    note: `${timing.from}–${timing.to} ${timing.parameter.value}분 ÷ 선형 ${(meters / 1000).toFixed(1)}km로 산출`,
+    seconds: segments.map((segment, i) => seconds[i] ?? segment.meters / (fallback.value / 3.6)),
+    speeds: speeds.map(speed => speed ?? fallback),
+    used,
   };
 }
 
@@ -307,6 +345,8 @@ export function buildTravelNetwork(
 
   // 1~8호선 밖 기준망 노선(2026 현재 운행)
   const regionalParameters = new Map<string, RegionalBasis>();
+  // 직결 승계용: 시간표가 없는 노선의 계통별 근거와 그 계통이 서는 역
+  const groupBasis = new Map<string, { stops: Set<string>; speed: TravelParameter; headway: TravelParameter }[]>();
   const externalCsvMeters = new Map(graph.externalTransfers.map(([station, line, meters]) => [
     `${graph.stations[station].id}>${line}`, meters,
   ]));
@@ -403,19 +443,84 @@ export function buildTravelNetwork(
           if (previous !== undefined && run !== undefined && !(continuations.get(previous) ?? []).includes(run)) addContinuation(previous, run);
         });
       }
+      groupBasis.set(line.id, [...groupBasis.get(line.id) ?? [], { stops: new Set(group.services.flatMap(service => service.stops)), speed: resolved.speed, headway }]);
       return { label: group.label, speed: resolved.speed, headway, timing: resolved.timing };
     });
   }
 
+  /** 직결 장래선이 물려받는 이어지는 노선의 표정속도·배차 */
+  function inheritedBasis(service: string, junctions: string[], lineName: string) {
+    const serviceLabel = services.get(service)?.label ?? service;
+    const groups = groupBasis.get(service)?.filter(group => junctions.some(junction => group.stops.has(junction)));
+    if (groups?.length) {
+      // GTX-A 삼성 연결처럼 접속역마다 계통 값이 다르면 느린 속도·긴 배차를 쓴다.
+      const speed = groups.map(group => group.speed).reduce((a, b) => (b.value < a.value ? b : a));
+      const headway = groups.map(group => group.headway).reduce((a, b) => (b.value > a.value ? b : a));
+      return {
+        speed: { ...speed, label: `${lineName} 표정속도 (${serviceLabel} 승계)`, note: `${speed.label} ${speed.value}km/h. ${THROUGH_INHERITANCE_NOTE}` },
+        headway: { ...headway, label: `${lineName} 배차간격 (${serviceLabel} 승계)`, note: `${headway.label}. ${THROUGH_INHERITANCE_NOTE}` },
+      };
+    }
+    let meters = 0;
+    let seconds = 0;
+    let source: Pick<TravelParameter, "sourceLabel" | "sourceUrl" | "checkedAt">;
+    const timetable = regionalTimings[service];
+    if (timetable) {
+      const line = regionalLines.find(item => item.id === service)!;
+      const runMeters = new Map(line.runs.map(run => [`${run.from}>${run.to}`, run.meters]));
+      for (const [from, to, runSeconds, dwellSeconds, samples] of timetable.runs) {
+        // 급행처럼 역을 건너뛰는 시간표 구간은 뺀다.
+        const runLength = runMeters.get(`${from}>${to}`);
+        if (runLength === undefined) continue;
+        meters += runLength * samples;
+        seconds += (runSeconds + dwellSeconds) * samples;
+      }
+      source = { sourceLabel: `${timetable.source.title} (${timetable.source.dataDate})`, sourceUrl: timetable.source.url };
+    } else {
+      for (const [line, , , runSeconds, dwellSeconds, samples, segment] of graph.runs) {
+        if (String(line) !== service) continue;
+        meters += graph.segmentMeters[segment] * samples;
+        seconds += (runSeconds + dwellSeconds) * samples;
+      }
+      source = { sourceLabel: `서울교통공사 운행시각표 (${graph.edition})`, sourceUrl: graph.source };
+    }
+    const junctionHeadways = runs
+      .filter(run => run.service === service && (junctions.includes(run.from) || junctions.includes(run.to)))
+      .map(run => run.headwaySeconds);
+    if (!seconds || !junctionHeadways.length) return undefined;
+    const junctionNames = junctions.map(junction => junction.split(":").at(-1)).join("·");
+    return {
+      speed: {
+        label: `${lineName} 표정속도 (${serviceLabel} 승계)`, value: kmh(meters / seconds), unit: "km/h", status: "출처" as const, ...source,
+        note: `${serviceLabel} 시간표의 이웃 역 사이 구간 전체 표정속도(정차 포함). ${THROUGH_INHERITANCE_NOTE}`,
+      },
+      headway: {
+        label: `${lineName} 배차간격 (${serviceLabel} 승계)`, value: Math.round(Math.min(...junctionHeadways) / 6) / 10, unit: "분", status: "출처" as const, ...source,
+        note: `같은 시간대 ${junctionNames}을 드나드는 ${serviceLabel} 한 구간의 가장 짧은 배차. ${THROUGH_INHERITANCE_NOTE}`,
+      },
+    };
+  }
+
   const openFutureLines = futureLines.filter(line => line.routing.enabled && isLineOpen(line, year));
   const futureSpeeds = new Map<string, TravelParameter>();
+  const futureSegmentSpeeds = new Map<string, TravelParameter[]>();
+  const futureHeadways = new Map<string, TravelParameter>();
   for (const line of openFutureLines) {
     if (!line.routing.enabled) continue;
     const kind = futureServiceKind(line.lineType);
     const override = FUTURE_SERVICE_OVERRIDES[line.id];
-    const speed = override?.speed ?? futureTimingSpeed(line, override?.timing) ?? (kind === "gtx" ? FUTURE_SERVICE.gtx.speed : metroSpeed);
-    futureSpeeds.set(line.id, speed);
-    const headway = FUTURE_SERVICE[kind].headway === "base-median" ? metroHeadway : FUTURE_SERVICE[kind].headway as TravelParameter;
+    const through = line.routing.through;
+    const inherited = through ? inheritedBasis(through.service, through.junctions, line.shortName) : undefined;
+    const kindHeadway = FUTURE_SERVICE[kind].headway === "base-median" ? metroHeadway : FUTURE_SERVICE[kind].headway as TravelParameter;
+    const baseSpeed = override?.speed ?? inherited?.speed ?? (kind === "gtx" ? FUTURE_SERVICE.gtx.speed : metroSpeed);
+    const timings = override?.timings ?? (override?.timing ? [override.timing] : []);
+    const segmentTimes = futureSegmentTimes(line, timings, baseSpeed);
+    for (const { key, speed } of segmentTimes.used) futureSpeeds.set(timings.length > 1 ? key : line.id, speed);
+    // 출처 구간이 선 전체를 덮지 않으면 나머지 구간의 속도도 기록한다.
+    if (segmentTimes.speeds.includes(baseSpeed)) futureSpeeds.set(segmentTimes.used.length ? `${line.id}:나머지` : line.id, baseSpeed);
+    const headway = inherited?.headway ?? kindHeadway;
+    futureSegmentSpeeds.set(line.id, segmentTimes.speeds);
+    futureHeadways.set(line.id, headway);
     services.set(line.id, { id: line.id, label: line.shortName, color: line.color, future: true });
 
     for (const station of line.stations) {
@@ -447,10 +552,9 @@ export function buildTravelNetwork(
 
     const forward: number[] = [];
     const backward: number[] = [];
-    for (const segment of line.routing.segments) {
-      const seconds = segment.meters / (speed.value / 3.6);
-      const common = { service: line.id, seconds, dwellSeconds: 0, headwaySeconds: headway.value * 60,
-        assumedSpeed: speed.status === "가정값", assumedHeadway: headway.status === "가정값",
+    for (const [i, segment] of line.routing.segments.entries()) {
+      const common = { service: line.id, seconds: segmentTimes.seconds[i], dwellSeconds: 0, headwaySeconds: headway.value * 60,
+        assumedSpeed: segmentTimes.speeds[i].status === "가정값", assumedHeadway: headway.status === "가정값",
         meters: segment.meters, approxMeters: segment.approxMeters };
       forward.push(addRun({ ...common, from: segment.from, to: segment.to, path: segment.path }));
       backward.unshift(addRun({ ...common, from: segment.to, to: segment.from, path: segment.path.toReversed() }));
@@ -458,7 +562,6 @@ export function buildTravelNetwork(
     for (const chain of [forward, backward]) {
       chain.slice(1).forEach((run, i) => addContinuation(chain[i], run));
     }
-    const through = line.routing.through;
     // 직결 운행: 기존 노선의 끝 역(junction)을 갈아타지 않고 지난다. 되돌아가는 조합은 막는다.
     for (const junction of through?.junctions ?? []) {
       const own = [...forward, ...backward];
@@ -519,6 +622,8 @@ export function buildTravelNetwork(
     regionalLines,
     regionalParameters,
     futureSpeeds,
+    futureSegmentSpeeds,
+    futureHeadways,
     assumptions: { metroSpeed, metroHeadway },
   };
 }

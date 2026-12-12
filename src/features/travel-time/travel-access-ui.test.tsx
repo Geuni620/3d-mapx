@@ -180,7 +180,7 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
     expect(legs().textContent).toContain("경춘선");
     const before = features;
     fireEvent.click(screen.getByRole("radio", { name: /2040/ }));
-    expect(button("버스 73분").getAttribute("aria-pressed")).toBe("true");
+    expect(button("버스 75분").getAttribute("aria-pressed")).toBe("true");
     expect(legs().textContent).toContain("GTX-B");
     expect(features).not.toEqual(before);
   });

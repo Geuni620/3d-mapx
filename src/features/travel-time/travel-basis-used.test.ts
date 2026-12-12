@@ -24,16 +24,31 @@ describe("계산 근거의 이 경로가 쓴 값", () => {
     const items = usedBasis(route, net);
     const used = futureServicesUsed(route, net);
     expect(used.length).toBeGreaterThan(0);
-    for (const id of used) expect(labels(items)).toContain(net.futureSpeeds.get(id)!.label);
-    const unused = [...net.futureSpeeds].filter(([id, speed]) => !used.includes(id)
-      && !used.some(other => net.futureSpeeds.get(other)!.label === speed.label));
+    // 탄 장래선마다 구간 속도 가운데 하나 이상과 그 노선의 배차가 들어간다.
+    for (const id of used) {
+      expect(net.futureSegmentSpeeds.get(id)!.some(speed => labels(items).includes(speed.label))).toBe(true);
+      expect(labels(items)).toContain(net.futureHeadways.get(id)!.label);
+    }
+    const usedSpeeds = new Set(used.flatMap(id => net.futureSegmentSpeeds.get(id)!.map(speed => speed.label)));
+    const unused = [...net.futureSpeeds.values()].filter(speed => !usedSpeeds.has(speed.label));
     expect(unused.length).toBeGreaterThan(0);
-    for (const [, speed] of unused) expect(labels(items)).not.toContain(speed.label);
+    for (const speed of unused) expect(labels(items)).not.toContain(speed.label);
     // 경로에 탑승이 있으면 진입·대기·진출이 들어가고, 접근 수단 가정은 들어가지 않는다.
     expect(labels(items)).toEqual(expect.arrayContaining([TRAVEL_PARAMETERS.entry.label, TRAVEL_PARAMETERS.waitRatio.label, TRAVEL_PARAMETERS.exit.label]));
     expect(labels(items)).not.toContain(TRAVEL_PARAMETERS.walkSpeed.label);
     expect(labels(items).at(0)).toBe(TRAVEL_PARAMETERS.entry.label);
     expect(labels(items).at(-1)).toBe(TRAVEL_PARAMETERS.exit.label);
+  });
+
+  it("구간마다 근거가 다른 장래선은 탄 구간의 속도만 고른다", () => {
+    const net = network(2040);
+    const speeds = [...new Set(net.futureSegmentSpeeds.get("GTXC")!.map(speed => speed.label))];
+    expect(speeds.length).toBeGreaterThan(1);
+    // 창동–삼성은 덕정–삼성 근거 구간 안이라 수원 쪽 구간의 속도는 쓰지 않는다.
+    const route = findTravelRoute(net, station("창동"), station("삼성"))!;
+    expect(futureServicesUsed(route, net)).toEqual(["GTXC"]);
+    const picked = speeds.filter(label => labels(usedBasis(route, net)).includes(label));
+    expect(picked).toEqual([net.futureSegmentSpeeds.get("GTXC")![0].label]);
   });
 
   it("같은 값은 한 번만 고르고 1~8호선 시간표는 탄 노선을 한 행에 모은다", () => {

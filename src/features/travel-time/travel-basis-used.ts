@@ -3,9 +3,7 @@ import type { TransferRule, TravelNetwork } from "./travel-network";
 import type { RouteLeg, TravelRoute } from "./travel-route";
 import {
   BUS_HEADWAYS,
-  FUTURE_SERVICE,
   TRAVEL_PARAMETERS as P,
-  futureServiceKind,
   type TravelParameter,
 } from "./travel-time-parameters";
 
@@ -77,18 +75,23 @@ function accessItems(leg: Extract<RouteLeg, { kind: "access" }>, network: Travel
   ];
 }
 
-function serviceItems(service: string, network: TravelNetwork): UsedBasisItem[] {
+type RideLeg = Extract<RouteLeg, { kind: "ride" }>;
+
+function serviceItems(service: string, leg: RideLeg, network: TravelNetwork): UsedBasisItem[] {
   const info = network.services.get(service);
   if (!info) return [];
   if (info.regional) return [{ kind: "regional", line: service }];
   if (!info.future) return [{ kind: "timetable", services: [service] }];
   const line = network.openFutureLines.find(item => item.id === service);
-  const speed = network.futureSpeeds.get(service);
-  if (!line || !speed) return [];
-  // travel-network.ts가 장래선 배차를 고르는 규칙과 같다.
-  const headway = FUTURE_SERVICE[futureServiceKind(line.lineType)].headway;
-  return [speed, headway === "base-median" ? network.assumptions.metroHeadway : headway]
-    .map(parameter => ({ kind: "parameter", parameter }));
+  const speeds = network.futureSegmentSpeeds.get(service);
+  const headway = network.futureHeadways.get(service);
+  if (!line?.routing.enabled || !speeds || !headway) return [];
+  // 구간마다 근거가 다른 노선(GTX-B·C)은 탄 구간의 속도만 고른다.
+  // 직결로 이어 탄 노선은 타고 내린 승강장이 다른 노선에 있어 구간을 가릴 수 없으므로 노선 전체 값을 든다.
+  const from = line.routing.order.indexOf(leg.fromPlatform);
+  const to = line.routing.order.indexOf(leg.toPlatform);
+  const ridden = from < 0 || to < 0 ? speeds : speeds.slice(Math.min(from, to), Math.max(from, to));
+  return [...new Set(ridden), headway].map(parameter => ({ kind: "parameter", parameter }));
 }
 
 // 1~8호선은 모두 같은 시간표가 근거라 탄 노선을 한 행에 모은다.
@@ -113,7 +116,7 @@ export function usedBasis(route: TravelRoute | null, network: TravelNetwork): Us
     else {
       if (i === firstRide && route.breakdown.entry > 0) items.push({ kind: "parameter", parameter: P.entry });
       if (leg.waitSeconds > 0) items.push({ kind: "parameter", parameter: P.waitRatio });
-      for (const service of leg.services) items.push(...serviceItems(service, network));
+      for (const service of leg.services) items.push(...serviceItems(service, leg, network));
       // 진출은 마지막 탑승 뒤, 도착지 이동 앞에 둔다.
       if (i === lastRide && route.breakdown.exit > 0) items.push({ kind: "parameter", parameter: P.exit });
     }
