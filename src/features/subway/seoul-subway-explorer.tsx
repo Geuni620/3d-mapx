@@ -48,7 +48,7 @@ export function SeoulSubwayExplorer() {
         select({kind:"station",id:request.stationId});
       const url = new URL(location.href);
       url.searchParams.set("xray","overview");
-      url.searchParams.delete("follow"); url.searchParams.delete("close");
+      url.searchParams.delete("follow"); url.searchParams.delete("close"); url.searchParams.delete("cab");
       history.replaceState(history.state,"",url);
       setTravel(false);
     }
@@ -58,6 +58,7 @@ export function SeoulSubwayExplorer() {
       url.searchParams.delete("xray");
       url.searchParams.delete("follow");
       url.searchParams.delete("close");
+      url.searchParams.delete("cab");
       if (url.href !== location.href) history.replaceState(history.state, "", url);
     }
   }
@@ -104,7 +105,8 @@ export function SeoulSubwayExplorer() {
     const url=selectionUrl(location.href,next,boarding);
     url.searchParams.delete("xray");
     url.searchParams.delete("follow");
-      url.searchParams.delete("close");
+    url.searchParams.delete("close");
+    url.searchParams.delete("cab");
     if(!replace && url.href!==location.href) {
       // 이전 역으로 돌아갈 때 투과 모드 전용 음수 고도를 일반 지도에 적용하지 않는다.
       history.replaceState({...history.state,mapCamera:inspection.request ? undefined : readMapCamera(mapRef.current?.getMap()),

@@ -35,23 +35,41 @@ export function trainFrame(train: InspectableTrain, time: number, width = 1024, 
       body.push([(point.x-center.x)/meter,(center.y-point.y)/meter,(point.z-center.z)/meter]);
     }
   }
-  return { length, body, ...view, position: sampler.trackPositionAt?.(frontDistanceMeters) ?? "unknown" };
+  const lead = sampler.sample(frontDistanceMeters);
+  const lookAheadDistance = frontDistanceMeters + 48;
+  const ahead = sampler.sample(lookAheadDistance);
+  const cab = {
+    center: ahead.coordinate,
+    elevation: sampler.elevationAt?.(lookAheadDistance) ?? sampler.elevationAt?.(frontDistanceMeters) ?? 0,
+    bearing: lead.headingRadians * 180 / Math.PI,
+  };
+  return { length, body, cab, ...view, position: sampler.trackPositionAt?.(frontDistanceMeters) ?? "unknown" };
 }
 
 export function trainInfo(train: InspectableTrain, time: number) {
   const line = Array.isArray(train) ? train[0] : 2;
   const title = Array.isArray(train) ? getSubwayTripJourney(train).destination + "행" : line2Headsign(train) + " " + train.number;
   const stops = Array.isArray(train) ? getTripRouteStops(train, getSubwayServiceMidnight(time)) : train.scheduledStops;
-  const names = new Map<string, string | null>();
+  const names = new Map<string, CapitalStation | null>();
   for (const station of capitalStations) {
     if (station.line !== String(line)) continue;
     const key = station.name.split("(")[0].replaceAll(" ", "");
-    names.set(key, names.has(key) ? null : station.id);
+    names.set(key, names.has(key) ? null : station);
   }
-  return { line, title, stops, depthAt(name: string) {
-    const id = names.get(name.split("(")[0].replaceAll(" ", ""));
-    return id ? stationDepth(id) : null;
-  }};
+  const resolveStation = (name: string) => names.get(name.split("(")[0].replaceAll(" ", ""));
+  return {
+    line,
+    title,
+    stops,
+    depthAt(name: string) {
+      const station = resolveStation(name);
+      return station ? stationDepth(station.id) : null;
+    },
+    coordinateAt(name: string): [number, number] | null {
+      const station = resolveStation(name);
+      return station ? [station.longitude, station.latitude] : null;
+    },
+  };
 }
 
 export function nearestTrain(station: CapitalStation, time: number, fleet: (time: number) => ScheduledTrain[]) {
