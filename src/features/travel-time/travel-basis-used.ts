@@ -1,26 +1,24 @@
 import type { BusRide } from "./travel-access";
 import type { TransferRule, TravelNetwork } from "./travel-network";
 import type { RouteLeg, TravelRoute } from "./travel-route";
+import type { FutureLine } from "./travel-time-data";
 import {
   BUS_HEADWAYS,
+  FUTURE_SERVICE_OVERRIDES,
   TRAVEL_PARAMETERS as P,
   type TravelParameter,
 } from "./travel-time-parameters";
 
 /**
- * 계산 근거 탭에서 먼저 보일 "이 경로가 쓴 값".
+ * 계산 근거 탭의 "이 경로가 쓴 값". 화면에는 이름·값·상태만 두고 출처·인용은 저장소 문서에서 관리한다.
  * - parameter: 시간 계산에 들어간 상수 한 행
  * - timetable: 1~8호선 공표 시간표(역간 시간·배차)
- * - regional: 1~8호선 밖 기준망 노선의 근거 전체
- * - note: 상수 표에 없는 자료 출처 문단(도로망·따릉이 대여소·버스 노선·버스 형상)
+ * - regional: 1~8호선 밖 기준망 노선 한 행
  */
 export type UsedBasisItem =
   | { kind: "parameter"; parameter: TravelParameter }
   | { kind: "timetable"; services: string[] }
-  | { kind: "regional"; line: string }
-  | { kind: "note"; note: UsedNote };
-
-export type UsedNote = "street" | "dock" | "bus" | "bus-shape";
+  | { kind: "regional"; line: string };
 
 const TRANSFER_PARAMETERS: Record<TransferRule, TravelParameter> = {
   csv: P.transfer,
@@ -38,14 +36,13 @@ function busRideParameters(ride: BusRide, network: TravelNetwork): TravelParamet
   const regional = REGIONAL_BUS_TYPES.includes(ride.routeType);
   const speed = regional ? P.regionalBusSpeed : ride.routeType === "간선" ? P.trunkBusSpeed
     : ride.routeType === "순환" ? P.circularBusSpeed : P.busSpeed;
-  // 노선 자체 배차가 있으면 버스 노선 자료(note "bus")가 근거이고, 없을 때만 요일별 평균 배차를 쓴다.
+  // 노선 자체 배차가 있으면 버스 노선 자료가 근거이고, 없을 때만 요일별 평균 배차를 쓴다.
   const headway = ride.headwayMinutes === null ? [BUS_HEADWAYS[network.band.day][regional ? 1 : 0]] : [];
   return [speed, ...headway, P.busWaitRatio];
 }
 
 function accessItems(leg: Extract<RouteLeg, { kind: "access" }>, network: TravelNetwork): UsedBasisItem[] {
   const parameters: TravelParameter[] = [];
-  const notes: UsedNote[] = [];
   const onStreet = leg.streetMeters !== undefined;
   switch (leg.mode) {
     case "walk":
@@ -56,11 +53,9 @@ function accessItems(leg: Extract<RouteLeg, { kind: "access" }>, network: Travel
       break;
     case "ddareungi":
       parameters.push(P.walkSpeed, P.walkDetour, P.dockRental, P.bikeSpeed, P.bikeDetour, P.dockReturn);
-      notes.push("dock");
       break;
     case "bus":
       parameters.push(P.walkSpeed, P.walkDetour, ...leg.bus.flatMap(ride => busRideParameters(ride, network)));
-      notes.push("bus", ...(leg.bus.some(ride => ride.shape === "line") ? ["bus-shape" as const] : []));
       break;
     case "car":
       parameters.push(P.carDeparture, ...(onStreet ? [] : [P.roadDetour]), P.localRoadMeters, P.carSpeed);
@@ -68,11 +63,7 @@ function accessItems(leg: Extract<RouteLeg, { kind: "access" }>, network: Travel
       parameters.push(leg.role === "access" ? P.parkRideParking : P.destinationParking);
       break;
   }
-  if (onStreet) notes.push("street");
-  return [
-    ...parameters.map(parameter => ({ kind: "parameter" as const, parameter })),
-    ...notes.map(note => ({ kind: "note" as const, note })),
-  ];
+  return parameters.map(parameter => ({ kind: "parameter", parameter }));
 }
 
 type RideLeg = Extract<RouteLeg, { kind: "ride" }>;
@@ -91,7 +82,17 @@ function serviceItems(service: string, leg: RideLeg, network: TravelNetwork): Us
   const from = line.routing.order.indexOf(leg.fromPlatform);
   const to = line.routing.order.indexOf(leg.toPlatform);
   const ridden = from < 0 || to < 0 ? speeds : speeds.slice(Math.min(from, to), Math.max(from, to));
-  return [...new Set(ridden), headway].map(parameter => ({ kind: "parameter", parameter }));
+  return [...new Set(ridden.map(speed => sourceTiming(line, speed))), headway].map(parameter => ({ kind: "parameter", parameter }));
+}
+
+/**
+ * 구간 소요시간 출처에서 앱이 나눠 구한 표정속도 대신 출처의 소요시간("덕정–삼성 29분")을 보인다.
+ * 방문자에게는 공표된 분이 계산한 km/h보다 읽기 쉽다. 표정속도 이름은 travel-network.ts의 futureSegmentTimes와 같아야 한다.
+ */
+function sourceTiming(line: FutureLine, speed: TravelParameter) {
+  const override = FUTURE_SERVICE_OVERRIDES[line.id];
+  const timings = override?.timings ?? (override?.timing ? [override.timing] : []);
+  return timings.find(timing => `${line.shortName} ${timing.from}–${timing.to} 표정속도` === speed.label)?.parameter ?? speed;
 }
 
 // 1~8호선은 모두 같은 시간표가 근거라 탄 노선을 한 행에 모은다.
@@ -100,11 +101,10 @@ function itemKey(item: UsedBasisItem) {
     case "parameter": return `parameter:${item.parameter.label}`;
     case "timetable": return "timetable";
     case "regional": return `regional:${item.line}`;
-    case "note": return `note:${item.note}`;
   }
 }
 
-/** 경로 구간 순서대로, 같은 값은 처음 쓴 자리에 한 번만 둔다. 상수 행이 출처 문단보다 앞선다. */
+/** 경로 구간 순서대로, 같은 값은 처음 쓴 자리에 한 번만 둔다. */
 export function usedBasis(route: TravelRoute | null, network: TravelNetwork): UsedBasisItem[] {
   if (!route) return [];
   const items: UsedBasisItem[] = [];
@@ -122,7 +122,7 @@ export function usedBasis(route: TravelRoute | null, network: TravelNetwork): Us
     }
   });
   const seen = new Map<string, UsedBasisItem>();
-  const unique = items.filter(item => {
+  return items.filter(item => {
     const key = itemKey(item);
     const first = seen.get(key);
     if (first?.kind === "timetable" && item.kind === "timetable") {
@@ -132,5 +132,4 @@ export function usedBasis(route: TravelRoute | null, network: TravelNetwork): Us
     seen.set(key, item);
     return true;
   });
-  return [...unique.filter(item => item.kind !== "note"), ...unique.filter(item => item.kind === "note")];
 }
