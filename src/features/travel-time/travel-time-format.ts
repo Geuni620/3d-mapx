@@ -23,10 +23,62 @@ export function partMinutes(seconds: number[]) {
   return minutes;
 }
 
-export function deltaText(seconds: number) {
-  const minutes = Math.round(seconds / 60);
-  if (minutes === 0) return "변화 없음";
-  return `${minutes > 0 ? "+" : "−"}${Math.abs(minutes)}분`;
+interface YearRoute {
+  year: number;
+  route: TravelRoute | null;
+  network: TravelNetwork;
+}
+
+/** 대표 결과 아래 한 줄. note가 줄여 쓴 것이면 noteFull에 전체 노선 이름을 둔다. */
+export interface YearChange {
+  lead: string;
+  value?: string;
+  note?: string;
+  noteFull?: string;
+}
+
+// 기준 연도 경로에 없던 장래 노선만 원인으로 본다. 탄 시간이 긴 노선을 앞에 둔다.
+export function addedFutureLines(current: YearRoute, baseline: YearRoute) {
+  const before = new Set(futureServicesUsed(baseline.route, baseline.network));
+  const seconds = new Map<string, number>();
+  for (const leg of current.route?.legs ?? []) {
+    if (leg.kind !== "ride") continue;
+    for (const service of leg.services) {
+      if (!current.network.services.get(service)?.future || before.has(service)) continue;
+      seconds.set(service, (seconds.get(service) ?? 0) + leg.seconds);
+    }
+  }
+  return [...seconds].sort((a, b) => b[1] - a[1]).map(([service]) => current.network.services.get(service)!.label);
+}
+
+function openedNote(lines: string[]): Pick<YearChange, "note" | "noteFull"> {
+  if (!lines.length) return {};
+  if (lines.length === 1) return { note: `${lines[0]} 개통` };
+  return { note: `${lines[0]} 외 ${lines.length - 1}개 노선 개통`, noteFull: `${lines.join("·")} 개통` };
+}
+
+/**
+ * 선택 연도가 기준 연도와 몇 분 다른지와 그 이유.
+ * 분 차이는 연도 탭에 보이는 반올림한 분끼리 빼서 탭 숫자와 어긋나지 않게 한다.
+ * 변화가 없을 때의 이유는 최단 경로 탐색 결과로 말할 수 있는 것만 쓴다.
+ * 개통 노선을 쓰지 않은 최단 경로라면, 개통 노선을 거치는 어떤 경로도 이보다 빠르지 않다.
+ */
+export function yearChange(current: YearRoute, baseline: YearRoute, mode: string): YearChange {
+  if (current.year === baseline.year) return { lead: "비교 기준", note: "현재 운행 노선" };
+  const lead = `${baseline.year} 대비`;
+  if (!current.route) return { lead, value: "비교 불가" };
+  const added = addedFutureLines(current, baseline);
+  if (!baseline.route) return { lead: `${baseline.year}에는`, value: "경로 없음", ...openedNote(added) };
+  const minutes = Math.round(current.route.totalSeconds / 60) - Math.round(baseline.route.totalSeconds / 60);
+  if (minutes < 0) return { lead, value: `−${-minutes}분`, ...openedNote(added) };
+  if (minutes > 0) return { lead, value: `+${minutes}분` };
+  if (baseline.route.totalSeconds - current.route.totalSeconds >= 1 && added.length) {
+    return { lead, value: "1분 미만 단축", ...openedNote(added) };
+  }
+  const anyOpen = [...current.network.services.values()].some(service => service.future);
+  const note = mode === "car-only" ? "철도 개통과 무관"
+    : anyOpen ? "개통 노선을 타도 빠르지 않음" : "계산에 넣은 개통 노선 없음";
+  return { lead, value: "변화 없음", note };
 }
 
 export function endpointLabel(endpoint: TravelEndpoint | null, network: TravelNetwork) {

@@ -2,13 +2,14 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { BASE_GRAPH, FUTURE_LINES, type FutureLine } from "./travel-time-data";
 import {
   TRAVEL_PRESETS,
-  deltaText,
   endpointLabel,
   futureServicesUsed,
   minutesText,
   partMinutes,
   platformName,
   routeFailure,
+  yearChange,
+  type YearChange,
 } from "./travel-time-format";
 import { TIME_BANDS, type TimeBand, type TransferRule, type TravelNetwork } from "./travel-network";
 import { BREAKDOWN_KEYS, BREAKDOWN_LABELS, type AccessComparison, type BreakdownKey, type TravelEndpoint, type TravelRoute } from "./travel-route";
@@ -185,6 +186,20 @@ function YearSegments({ year, onYear, results }: {
         );
       })}
     </div>
+  );
+}
+
+// 줄여 쓴 노선 목록은 화면에 한 줄로 두고, 전체 이름은 title과 스크린리더 문구로 준다.
+function YearChangeLine({ change }: { change: YearChange }) {
+  return (
+    <span className="travel-delta">
+      {change.lead}
+      {change.value && <b>{change.value}</b>}
+      {change.note && <span className="travel-delta-note" title={change.noteFull}>
+        <span aria-hidden={change.noteFull ? true : undefined}>· {change.note}</span>
+        {change.noteFull && <span className="sr-only">· {change.noteFull}</span>}
+      </span>}
+    </span>
   );
 }
 
@@ -429,7 +444,7 @@ export function TravelTimePanel({
             <div>
               <b>{year}년 예상 · {modeLabel}</b>
               <small>{journeyModes(route, network)}</small>
-              {year !== 2026 && <span className="travel-delta">2026 대비 <b>{baseline.route ? deltaText(total - baseline.route.totalSeconds) : "비교 불가"}</b></span>}
+              <YearChangeLine change={yearChange(current, baseline, mode)} />
             </div>
           </div>
         ) : origin && destination && busStatus !== "loading" && !(mode === "bus" && busStatus === "error") ? (
