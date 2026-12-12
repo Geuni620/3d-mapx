@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { REGIONAL_LINES, REGIONAL_ORDER, REGIONAL_TIMINGS } from "./travel-regional";
 
 describe("수도권 광역·도시철도 기준망 데이터", () => {
+  it("모든 공표 시간표 기준일은 실제 달력 날짜다", () => {
+    for (const [id, { source }] of Object.entries(REGIONAL_TIMINGS)) {
+      expect(new Date(source.dataDate).toISOString().slice(0, 10), id).toBe(source.dataDate);
+    }
+  });
+
   it("범위의 최소 노선을 모두 담는다", () => {
     const ids = REGIONAL_LINES.map(line => line.id);
     for (const id of ["L9", "GJ", "GC", "SB", "GG", "SH", "AREX", "SBD", "GTXA"]) expect(ids).toContain(id);
