@@ -46,4 +46,33 @@ describe("지하 엑스레이", () => {
       expect(maxPitch).toBe(75);
     } finally { vi.unstubAllGlobals(); }
   });
+
+  it("지상 구간(1호선 등)에서 수동 엑스레이를 켜도 카메라가 땅 밑(90도 초과)으로 뒤집히지 않는다", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: true }));
+    const initial = { center: [127, 37.5] as [number, number], pitch: 52, bearing: 0, elevation: 0, zoom: 17.8 };
+    let pose = { ...initial }, maxPitch = 75;
+    const map = {
+      getCanvas: () => ({ clientWidth: 1180, clientHeight: 760 }),
+      transform: { cameraToCenterDistance: 900, tileSize: 512 },
+      getCenter: () => ({ toArray: () => pose.center }),
+      getPitch: () => pose.pitch,
+      getCenterElevation: () => pose.elevation,
+      getBearing: () => pose.bearing,
+      getZoom: () => pose.zoom,
+      getMaxPitch: () => maxPitch,
+      setMaxPitch: (v: number) => { maxPitch = v; },
+      stop() {},
+      transformCameraUpdate: undefined,
+      jumpTo: (v: typeof initial) => { pose = v; },
+    };
+    try {
+      const camera = inspectionCamera(map as unknown as MapLibreMap);
+      camera.update({ ...initial, elevation: 0 }, true, 0, true);
+      expect(pose.pitch).toBeLessThan(80);
+      expect(pose.elevation).toBeGreaterThanOrEqual(0);
+      camera.update({ ...initial, elevation: -10 }, true, 1000, true);
+      expect(pose.pitch).toBeLessThanOrEqual(89);
+      camera.release();
+    } finally { vi.unstubAllGlobals(); }
+  });
 });

@@ -166,11 +166,31 @@
 
 @media (max-width: 720px) {
   .capital-line-legend {
-    top: 64px;
+    top: 10px;
     left: 10px;
     max-width: calc(100vw - 20px);
   }
+  .capital-line-legend-toggle {
+    min-height: 36px;
+    padding: 0 9px;
+    gap: 6px;
+  }
   .subway-map:has(.capital-line-legend) .bus-motion-key {
-    top: 114px;
+    top: 62px;
+  }
+}
+
+@media (max-width: 560px) {
+  /* 좁은 모바일 화면에서도 좌측 노선 필터와 우측 컨트롤이 한 줄에 여유 있게 배치되도록 미리보기 막대를 줄인다. */
+  .capital-line-legend-preview i:nth-child(n + 5) {
+    display: none;
+  }
+  .capital-line-legend-active {
+    max-width: 118px;
+  }
+  .capital-line-legend-active span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }

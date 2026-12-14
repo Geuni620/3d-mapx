@@ -71,12 +71,14 @@ export function inspectionCamera(map: MapLibreMap) {
         ? closeTrainFraming(clientWidth,map.transform.cameraToCenterDistance,map.transform.tileSize,meter,target.length,active ? 89 : 56,target.bearing + 74,target.body)
         : undefined;
       const zoom = close?.zoom ?? 18.9 + Math.min(0, Math.log2(Math.max(.4, clientWidth / Math.max(1, clientHeight)) / 1.45));
-      const elevation = target.elevation + 1.8;
-      // 화면 비율이 달라도 얕은 선로에서는 눈높이가 지표 아래에 오도록 시선 각도를 정한다.
+      const undergroundTrack = target.elevation < -2;
+      const elevation = undergroundTrack ? target.elevation + 1.8 : Math.max(0, target.elevation);
+      // 지상·고가 구간(1호선 코레일 등)에서 수동 엑스레이를 켜도 카메라가 땅 밑(90° 초과)으로 뒤집히지 않게 보정한다.
       const distance = map.transform.cameraToCenterDistance / (map.transform.tileSize * 2 ** zoom * meter);
-      const pitch = Math.min(94, Math.max(87, Math.acos(Math.max(-1, Math.min(1, (-1 - elevation) / distance))) * 180 / Math.PI));
+      const undergroundPitch = Math.min(89, Math.max(85, Math.acos(Math.max(-1, Math.min(1, (-1 - elevation) / distance))) * 180 / Math.PI));
+      const pitch = undergroundTrack ? undergroundPitch : 64;
       const to: MapCamera = framing === "overview" ? {...target,zoom:target.zoom!,pitch:57} :
-        close ? {...target, elevation:active ? elevation : target.elevation, zoom:close.zoom, pitch:active ? pitch : 56, bearing:target.bearing + 74 - close.angle} : active ? { ...target, bearing: target.bearing + (train ? 18 : 0), elevation, pitch, zoom } :
+        close ? {...target, elevation:active && undergroundTrack ? elevation : target.elevation, zoom:close.zoom, pitch:active && undergroundTrack ? undergroundPitch : 56, bearing:target.bearing + 74 - close.angle} : active ? { ...target, bearing: target.bearing + (train ? 18 : 0), elevation, pitch, zoom: undergroundTrack ? zoom : (target.zoom ?? 17.8) } :
         train ? { ...target, pitch: 52, zoom: target.zoom ?? 17.8 } : original;
       draw(to, t);
       return t < 1;

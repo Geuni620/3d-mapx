@@ -2,10 +2,10 @@ import type { AccessComparison, AccessMode, TravelEndpoint } from "./travel-rout
 
 export type ComparisonMode = AccessComparison["mode"];
 export const MODE_LABELS: Record<ComparisonMode, string> = {
-  auto: "자동 최적", walk: "도보", bike: "자전거", ddareungi: "따릉이", bus: "버스", car: "환승주차", "car-only": "승용차 단독",
+  auto: "자동 최적", transit: "대중교통 통합", walk: "도보", bike: "자전거", ddareungi: "따릉이", bus: "버스", car: "환승주차", "car-only": "승용차 단독",
 };
 export function comparisonLabel(mode: ComparisonMode, stationPair: boolean) {
-  return mode === "walk" ? (stationPair ? "역 간 철도" : "도보·대중교통") : MODE_LABELS[mode];
+  return mode === "walk" ? (stationPair ? "역 간 철도" : "도보·철도") : MODE_LABELS[mode];
 }
 
 /**
@@ -17,7 +17,7 @@ export function modeApplies(mode: ComparisonMode, origin: TravelEndpoint | null,
   const originPoint = origin?.kind === "point";
   const anyPoint = originPoint || destination?.kind === "point";
   switch (mode) {
-    case "auto": case "bike": case "ddareungi": return anyPoint;
+    case "auto": case "transit": case "bike": case "ddareungi": return anyPoint;
     case "car": return originPoint;
     default: return true;
   }

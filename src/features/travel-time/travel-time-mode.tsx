@@ -156,31 +156,40 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
     for (const part of resolvedParts(parts,streets)) for (const point of part.path) extra.push(point);
     return unionBounds(results.map(result => routeBounds(result.route, extra)));
   });
+  const lastLayoutRef = useRef("");
   const fitUpdatedRoute = useRef<(() => void) | undefined>(undefined);
   useEffect(() => {
     const map = mapRef?.getMap();
     if (!map || !od.origin || !od.destination) return;
     const container = map.getContainer();
     const panel = container.querySelector<HTMLElement>(".travel-panel");
-    let lastLayout = "";
     let userMoved = false;
     const manualMove = (event: {originalEvent?: unknown}) => { if (event.originalEvent) userMoved = true; };
-    const fit = () => {
+    const fit = (animate = true) => {
       const bounds = getRouteBounds();
       if (!bounds) return;
       const shown = panel?.getClientRects().length ? panel : null;
       const padding = travelFitPadding(container.clientWidth, shown && { width: shown.offsetWidth, height: shown.offsetHeight });
       const layout = [container.clientWidth, container.clientHeight, padding.bottom, padding.right, ...bounds.flat()].join(",");
-      if (layout === lastLayout) return;
-      lastLayout = layout;
+      if (layout === lastLayoutRef.current) return;
+      const isInitial = lastLayoutRef.current === "";
+      lastLayoutRef.current = layout;
+      const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
       // 역 상세에서 넘어오면 카메라 기준 고도가 남아 있어 경로가 화면 밖으로 밀린다.
-      map.jumpTo({ elevation: 0 });
-      map.fitBounds(bounds, { padding, maxZoom: 14, bearing: 0, pitch: 0, duration: 0 });
+      if (map.getCenterElevation()) map.jumpTo({ elevation: 0 });
+      map.fitBounds(bounds, {
+        padding,
+        maxZoom: 14,
+        bearing: 0,
+        pitch: 0,
+        duration: !animate || reduced || isInitial ? 0 : 480,
+        easing: t => 1 - (1 - t) ** 3,
+      });
     };
-    fit();
-    fitUpdatedRoute.current = () => { if (!userMoved) fit(); };
+    fit(true);
+    fitUpdatedRoute.current = () => { if (!userMoved) fit(true); };
     map.on("movestart", manualMove);
-    const observer = new ResizeObserver(fit);
+    const observer = new ResizeObserver(() => fit(true));
     observer.observe(container);
     if (panel) observer.observe(panel);
     return () => { observer.disconnect(); map.off("movestart", manualMove); fitUpdatedRoute.current=undefined; };

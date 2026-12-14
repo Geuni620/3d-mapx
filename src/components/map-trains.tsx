@@ -12,14 +12,18 @@ import type { InspectableTrain, InspectionRequest } from "../features/subway/xra
 const Overview = lazy(() => import("../features/subway/xray/xray-overview"));
 const Inspection = lazy(() => import("../features/subway/xray/xray-inspection"));
 const noop=()=>{};
-export default function MapTrains({zoom,lines,inspection,inspect,stationId,theme,interactive=true}:{
+export default function MapTrains({zoom,lines,inspection,inspect,stationId,theme,interactive=true,onSelectTrain}:{
   interactive?:boolean;zoom:number;lines:readonly SubwayLineNumber[];theme:MapTheme;stationId?:string;
   inspection:{request:InspectionRequest|"url"|null;key:number};inspect:(request:InspectionRequest|null)=>void;
+  onSelectTrain?:(train:InspectableTrain)=>void;
 }) {
   // 열차 시계는 지도 전체가 공유한다(자동 테마가 같은 재생 시각을 따른다).
   const handlers=useRef<CinemaTrainInput>({});
   const [trains]=useState<RenderedTrains>(()=>new Set());
-  const choose = useCallback((train: InspectableTrain) => inspect({train}), [inspect]);
+  const choose = useCallback((train: InspectableTrain) => {
+    if (onSelectTrain) onSelectTrain(train);
+    else inspect({train});
+  }, [inspect, onSelectTrain]);
   const overview = inspection.request && inspection.request !== "url" && "mode" in inspection.request && inspection.request.mode === "overview";
   const showLine2=lines.includes(2);
   return <Line2RealtimeProvider enabled={showLine2} showStatus={false}>
