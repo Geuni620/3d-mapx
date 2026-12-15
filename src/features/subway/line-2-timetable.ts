@@ -53,6 +53,7 @@ export interface ScheduledTrain extends SubwayTrainSimulation {
   destination: string;
   scheduledStops: readonly ScheduledStop[];
   inferredNumber?(time: number): string | undefined;
+  realtimeDelaySeconds?(time: number): number | null;
   serviceClock?: {
     toSchedule(time: number): number;
     toWallTime(scheduled: number): number;
