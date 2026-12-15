@@ -24,8 +24,9 @@ function fitBusDirection(map:MapLibreMap, direction:BusDirection) {
   const padding=travelFitPadding(container.clientWidth,panel?.getClientRects().length ? {width:panel.offsetWidth,height:panel.offsetHeight} : null);
   padding.bottom=Math.min(padding.bottom,Math.max(16,container.clientHeight-padding.top-48));
   if (map.getCenterElevation()) map.jumpTo({elevation:0});
+  const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   map.fitBounds(bounds,{padding,maxZoom:16,pitch:0,bearing:0,
-    duration:matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 450});
+    duration:reduced ? 0 : 450});
 }
 
 export default function BusVehicles({ theme, rides, band }: { theme: MapTheme; rides?: BusRide[]; band?: TimeBand }) {
@@ -77,18 +78,9 @@ export default function BusVehicles({ theme, rides, band }: { theme: MapTheme; r
         const direction = network.direction(picked.route.patternIndex);
         if (!direction || direction.path.length < 2) return;
         const next = { ...picked, direction };
-        previousCamera.current ??= {
-          center: map.getCenter(),
-          zoom: map.getZoom(),
-          pitch: map.getPitch(),
-          bearing: map.getBearing(),
-          elevation: map.getCenterElevation(),
-          padding: map.getPadding(),
-        };
         activeVehicle.current = next;
         renderer.current?.select(next);
         select(next);
-        fitBusDirection(map, direction);
       };
       let tagHovered: { route: BusSelection["route"]; trip: number } | null = null;
       let mapHovered: { route: BusSelection["route"]; trip: number } | null = null;
@@ -177,6 +169,20 @@ export default function BusVehicles({ theme, rides, band }: { theme: MapTheme; r
     return ()=>{active=false;release?.();};
   },[current,clock,theme,rides,band,attempt,closeSelection]);
 
+  const fitSelectedRoute = () => {
+    const map = current?.getMap();
+    if (!map || !selected) return;
+    previousCamera.current ??= {
+      center: map.getCenter(),
+      zoom: map.getZoom(),
+      pitch: map.getPitch(),
+      bearing: map.getBearing(),
+      elevation: map.getCenterElevation(),
+      padding: map.getPadding(),
+    };
+    fitBusDirection(map, selected.direction);
+  };
+
   return <>
     <div ref={labelsContainer} className="bus-labels-layer" aria-hidden="true" />
     {selected && <SelectedBusRoute selection={selected} theme={theme}/>}
@@ -189,7 +195,7 @@ export default function BusVehicles({ theme, rides, band }: { theme: MapTheme; r
       <div><strong>{selected.route.routeName}</strong><small>{selected.route.region==="seoul" ? "서울" : "경기"} {selected.route.routeType}버스</small>
         <button type="button" onClick={closeSelection} aria-label="버스 선택 해제">×</button></div>
       <p>{selected.direction.stops[0]?.name} → {selected.route.destination ?? "행선지 확인 불가"}</p>
-      <button className="bus-selection-fit" type="button" onClick={()=>{const map=current?.getMap();if(map)fitBusDirection(map,selected.direction);}}>노선 전체 보기</button>
+      <button className="bus-selection-fit" type="button" onClick={fitSelectedRoute}>노선 전체 보기</button>
       <details key={selected.route.patternIndex}><summary>정류장 {selected.direction.stops.length}곳
         {selected.direction.approximate && " · 정류장 연결 근사"}</summary>
         <ol>{selected.direction.stops.map((stop,i)=><li key={i}>{stop.name}</li>)}</ol>

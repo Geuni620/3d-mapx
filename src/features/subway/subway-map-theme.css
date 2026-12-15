@@ -331,7 +331,8 @@
 .bus-selection ol {max-height:min(32dvh,230px);overflow-y:auto;margin:7px 0 0;padding-left:24px;list-style:decimal;}
 .bus-selection li {padding:3px 0;}
 .bus-selection li::marker {color:var(--bus-ink);}
-@media(max-width:720px){.bus-selection{top:95px;left:8px;}}
+.subway-map:has(.capital-line-legend) .bus-selection {top:102px;}
+@media(max-width:720px){.bus-selection{top:95px;left:8px;}.subway-map:has(.capital-line-legend) .bus-selection{top:98px;}}
 @media(max-width:720px){.bus-motion-key{top:62px;left:8px;}}
 
 /* 내 위치 마커(3D 건물 위 상시 노출)와 열차 비콘 */
