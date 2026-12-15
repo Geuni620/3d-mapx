@@ -79,4 +79,31 @@ describe("SubwayLineLegend", () => {
     fireEvent.click(screen.getByRole("button", { name: "GTX-A 필터 해제" }));
     expect(onSelectLine).toHaveBeenCalledWith(null);
   });
+
+  it("패널 바깥을 클릭하거나 Esc를 누르면 열린 노선·검색 패널이 자동으로 닫힌다", () => {
+    render(
+      <div>
+        <div data-testid="map-surface" />
+        <SubwayLineLegend
+          theme="dark"
+          onSelectLine={() => {}}
+          searchContent={<p>검색 영역</p>}
+        />
+      </div>,
+    );
+
+    const linesToggle = screen.getByRole("button", { name: /노선/ });
+    fireEvent.click(linesToggle);
+    expect(linesToggle.getAttribute("aria-expanded")).toBe("true");
+
+    fireEvent.pointerDown(screen.getByTestId("map-surface"));
+    expect(linesToggle.getAttribute("aria-expanded")).toBe("false");
+
+    const searchToggle = screen.getByRole("button", { name: "역·장래 철도 검색" });
+    fireEvent.click(searchToggle);
+    expect(searchToggle.getAttribute("aria-expanded")).toBe("true");
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(searchToggle.getAttribute("aria-expanded")).toBe("false");
+  });
 });
