@@ -1,6 +1,6 @@
 .train-route { margin-top: 14px; }
 .train-route-heading { display: flex; align-items: center; justify-content: space-between; padding-block: 2px 6px; }
-.train-route-heading h3 { margin: 0; font-size: 12px; font-weight: 650; color: var(--map-control-muted); }
+.train-route-heading h3 { margin: 0; font-size: 12px; font-weight: 600; color: var(--map-control-muted); }
 .train-route-heading button { cursor: pointer; font-size: 11px; padding: 4px 6px; color: var(--map-control-muted); }
 .train-route-heading button span { padding-left: 3px; }
 .train-route-stops { margin: 0; padding: 0; list-style: none; }

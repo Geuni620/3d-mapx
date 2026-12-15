@@ -4,10 +4,10 @@
   bottom: calc(23px + env(safe-area-inset-bottom, 0px));
   left: calc(12px + env(safe-area-inset-left, 0px));
   color: var(--map-control-ink);
-  font: 600 12px/1.3 system-ui, sans-serif;
+  font: 600 12px/1.3 var(--map-font);
   padding: 6px 12px;
   border: 1px solid var(--map-control-edge);
-  border-radius: 9px;
+  border-radius: var(--map-radius-control);
   background: var(--map-control-bg);
   box-shadow: var(--map-control-shadow);
   pointer-events: none;

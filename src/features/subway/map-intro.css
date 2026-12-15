@@ -8,11 +8,11 @@
   margin: 0;
   padding: 8px 12px;
   border: 1px solid var(--map-control-edge);
-  border-radius: 9px;
+  border-radius: var(--map-radius-panel);
   background: var(--map-control-bg);
   color: var(--map-control-ink);
-  box-shadow: var(--map-control-shadow);
-  font: 500 13px/1.5 system-ui, sans-serif;
+  box-shadow: var(--map-panel-shadow);
+  font: 500 13px/1.5 var(--map-font);
   text-wrap: pretty;
   word-break: keep-all;
   pointer-events: none;

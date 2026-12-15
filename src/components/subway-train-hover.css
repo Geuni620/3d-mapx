@@ -21,7 +21,7 @@
   border-radius: 8px;
   background: #102019f5;
   color: #eff8ef;
-  font: 13px/1.4 system-ui, sans-serif;
+  font: 13px/1.4 var(--map-font);
   box-shadow: 0 3px 12px #030a0777;
 }
 

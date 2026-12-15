@@ -10,7 +10,7 @@
   margin-top: 10px;
   padding-top: 12px;
   border-top: 1px solid var(--map-control-edge);
-  font: 500 13px/1.4 system-ui, sans-serif;
+  font: 500 13px/1.4 var(--map-font);
 }
 
 .line2-service-header {
@@ -26,7 +26,7 @@
   align-items: center;
   gap: 8px;
   font-size: 14px;
-  font-weight: 720;
+  font-weight: 700;
   white-space: nowrap;
 }
 
@@ -62,7 +62,7 @@
   border: 1px solid var(--map-control-edge);
   border-radius: 7px;
   color: var(--map-control-ink);
-  font: 600 12px/1.3 system-ui, sans-serif;
+  font: 600 12px/1.3 var(--map-font);
   white-space: nowrap;
   cursor: pointer;
 }
@@ -167,7 +167,7 @@
   border-radius: 6px;
   background: var(--map-control-bg);
   color: var(--map-control-muted);
-  font: 600 11px/1.3 system-ui, sans-serif;
+  font: 600 11px/1.3 var(--map-font);
   font-variant-numeric: tabular-nums;
   pointer-events: none;
 }
