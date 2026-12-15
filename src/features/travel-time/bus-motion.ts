@@ -59,7 +59,45 @@ export type BusPaths = ReturnType<typeof prepareBusPaths>;
 export type MotionRoute = BusPaths["routes"][number];
 export interface BusPose { x:number; y:number; dx:number; dy:number }
 
-/** x는 동쪽, y는 남쪽이다. 진행 방향은 도로의 정류장 순서에서 구한다. */
+const MAX_CORNER_RADIUS_METERS = 16;
+const MAX_CORNER_RATIO = 0.45;
+const MIN_SEGMENT_METERS = 0.5;
+const STRAIGHT_DOT_THRESHOLD = 0.998;
+const UTURN_DOT_THRESHOLD = -0.95;
+
+function cornerFilletRadius(vertices: Float32Array, route: MotionRoute, index: number): number {
+  if (index <= route.first || index >= route.last) return 0;
+  const p = (index - 1) * 4, c = index * 4, n = (index + 1) * 4;
+  const prevLen = vertices[c + 2] - vertices[p + 2];
+  const nextLen = vertices[n + 2] - vertices[c + 2];
+  if (prevLen < MIN_SEGMENT_METERS || nextLen < MIN_SEGMENT_METERS) return 0;
+  const ax = vertices[c] - vertices[p], ay = vertices[c + 1] - vertices[p + 1];
+  const bx = vertices[n] - vertices[c], by = vertices[n + 1] - vertices[c + 1];
+  const aLen = Math.hypot(ax, ay), bLen = Math.hypot(bx, by);
+  if (aLen < 1e-4 || bLen < 1e-4) return 0;
+  const dot = (ax * bx + ay * by) / (aLen * bLen);
+  if (dot > STRAIGHT_DOT_THRESHOLD || dot < UTURN_DOT_THRESHOLD) return 0;
+  return Math.min(MAX_CORNER_RADIUS_METERS, prevLen * MAX_CORNER_RATIO, nextLen * MAX_CORNER_RATIO);
+}
+
+function sampleCornerBezier(vertices: Float32Array, cornerIndex: number, radius: number, u: number): BusPose {
+  const p = (cornerIndex - 1) * 4, c = cornerIndex * 4, n = (cornerIndex + 1) * 4;
+  const prevLen = Math.max(0.001, vertices[c + 2] - vertices[p + 2]);
+  const nextLen = Math.max(0.001, vertices[n + 2] - vertices[c + 2]);
+  const px = vertices[c], py = vertices[c + 1];
+  const ax = px - ((px - vertices[p]) / prevLen) * radius;
+  const ay = py - ((py - vertices[p + 1]) / prevLen) * radius;
+  const bx = px + ((vertices[n] - px) / nextLen) * radius;
+  const by = py + ((vertices[n + 1] - py) / nextLen) * radius;
+  const inv = 1 - u;
+  const x = inv * inv * ax + 2 * inv * u * px + u * u * bx;
+  const y = inv * inv * ay + 2 * inv * u * py + u * u * by;
+  const dx = 2 * inv * (px - ax) + 2 * u * (bx - px);
+  const dy = 2 * inv * (py - ay) + 2 * u * (by - py);
+  return { x, y, dx, dy };
+}
+
+/** x는 동쪽, y는 남쪽이다. 코너 꼭짓점은 2차 베지에 필렛으로 둥글려 도로 이탈 없이 부드럽게 조향한다. */
 export function sampleBusPose(vertices: Float32Array, route: MotionRoute, distance: number): BusPose {
   let low = route.first, high = route.last;
   while (high-low > 1) {
@@ -70,9 +108,69 @@ export function sampleBusPose(vertices: Float32Array, route: MotionRoute, distan
   // 같은 좌표가 이어지는 종점에서도 마지막 실제 진행 방향을 보존한다.
   while (low > route.first && vertices[high*4+2] === vertices[low*4+2]) low--;
   const a = low*4, b = high*4;
-  const t = Math.max(0,Math.min(1,(distance-vertices[a+2])/Math.max(.001,vertices[b+2]-vertices[a+2])));
+  const startDist = vertices[a + 2], endDist = vertices[b + 2];
+  const clamped = Math.max(startDist, Math.min(endDist, distance));
+  const rStart = cornerFilletRadius(vertices, route, low);
+  if (rStart > 0 && clamped < startDist + rStart) {
+    const u = 0.5 + 0.5 * (clamped - startDist) / rStart;
+    return sampleCornerBezier(vertices, low, rStart, u);
+  }
+  const rEnd = cornerFilletRadius(vertices, route, high);
+  if (rEnd > 0 && clamped > endDist - rEnd) {
+    const u = 0.5 * (clamped - (endDist - rEnd)) / rEnd;
+    return sampleCornerBezier(vertices, high, rEnd, u);
+  }
+  const t = Math.max(0,Math.min(1,(clamped-startDist)/Math.max(.001,endDist-startDist)));
   const dx = vertices[b]-vertices[a], dy = vertices[b+1]-vertices[a+1];
   return {x:vertices[a]+t*dx, y:vertices[a+1]+t*dy, dx, dy};
+}
+
+/** 선택 노선 GeoJSON에도 차량 궤적과 같은 코너 필렛을 적용해 선과 버스 움직임을 일치시킨다. */
+export function smoothBusRouteCoordinates(coordinates: readonly Coordinate[]): Coordinate[] {
+  if (coordinates.length < 3) return [...coordinates];
+  const out: Coordinate[] = [coordinates[0]];
+  const segments = 6;
+  for (let i = 1; i < coordinates.length - 1; i++) {
+    const prev = coordinates[i - 1], curr = coordinates[i], next = coordinates[i + 1];
+    const prevLen = haversineMeters(prev, curr);
+    const nextLen = haversineMeters(curr, next);
+    if (prevLen < MIN_SEGMENT_METERS || nextLen < MIN_SEGMENT_METERS) {
+      out.push(curr);
+      continue;
+    }
+    const pPrev = MercatorCoordinate.fromLngLat(prev);
+    const pCurr = MercatorCoordinate.fromLngLat(curr);
+    const pNext = MercatorCoordinate.fromLngLat(next);
+    const ax = pCurr.x - pPrev.x, ay = pCurr.y - pPrev.y;
+    const bx = pNext.x - pCurr.x, by = pNext.y - pCurr.y;
+    const aLen = Math.hypot(ax, ay), bLen = Math.hypot(bx, by);
+    const dot = aLen > 1e-12 && bLen > 1e-12 ? (ax * bx + ay * by) / (aLen * bLen) : 1;
+    if (dot > STRAIGHT_DOT_THRESHOLD || dot < UTURN_DOT_THRESHOLD) {
+      out.push(curr);
+      continue;
+    }
+    const radius = Math.min(MAX_CORNER_RADIUS_METERS, prevLen * MAX_CORNER_RATIO, nextLen * MAX_CORNER_RATIO);
+    const tPrev = radius / prevLen;
+    const tNext = radius / nextLen;
+    const startPt: Coordinate = [
+      curr[0] - (curr[0] - prev[0]) * tPrev,
+      curr[1] - (curr[1] - prev[1]) * tPrev,
+    ];
+    const endPt: Coordinate = [
+      curr[0] + (next[0] - curr[0]) * tNext,
+      curr[1] + (next[1] - curr[1]) * tNext,
+    ];
+    for (let step = 0; step <= segments; step++) {
+      const u = step / segments;
+      const inv = 1 - u;
+      out.push([
+        inv * inv * startPt[0] + 2 * inv * u * curr[0] + u * u * endPt[0],
+        inv * inv * startPt[1] + 2 * inv * u * curr[1] + u * u * endPt[1],
+      ]);
+    }
+  }
+  out.push(coordinates[coordinates.length - 1]);
+  return out;
 }
 
 export function scheduledRoutesInBounds(data: BusPaths, day: ServiceDay, bounds: MotionRoute["bounds"]) {

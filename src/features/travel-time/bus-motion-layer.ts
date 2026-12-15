@@ -8,13 +8,14 @@ import type { MapTheme } from "../../app/seoul-daylight";
 import { acquireMapRenderer, renderWithMapRenderer } from "../../app/shared-map-renderer";
 import { createBusFleet } from "./bus-model";
 import { busDimensions } from "./bus-body-types";
-import { departures, motionMeter, motionOrigin, scheduledRoutesInBounds, visitActiveBuses, visitScheduledBuses, type BusPaths, type BusPose, type MotionRoute } from "./bus-motion";
+import { departures, motionMeter, motionOrigin, sampleBusPose, scheduledRoutesInBounds, visitActiveBuses, visitScheduledBuses, type BusPaths, type BusPose, type MotionRoute } from "./bus-motion";
 import type { ServiceDay } from "./travel-time-data";
 import fragmentShader from "./bus-dots.frag.glsl?raw";
 import vertexShader from "./bus-dots.vert.glsl?raw";
 
 export const BUS_LAYER = "scheduled-road-buses";
 const DETAIL_ZOOM = 15;
+const LABEL_MIN_ZOOM = 15.2;
 
 function localBounds(map: MapLibreMap, click?: {x:number;y:number}) {
   const view = map.getBounds();
@@ -48,7 +49,25 @@ function pointGeometry(data:BusPaths, day:ServiceDay, theme:MapTheme) {
 type Vehicle = {route:MotionRoute;pose:BusPose;color:string;trip:number};
 type FrameTime = {seconds:number;day:ServiceDay};
 export type BusPick = {route:MotionRoute;trip:number};
-export function createBusLayer(map:MapLibreMap, data:BusPaths, theme:MapTheme, time:()=>FrameTime, playing:()=>boolean) {
+export interface BusProjectedLabel {
+  id: string;
+  pick: BusPick;
+  x: number;
+  y: number;
+  depth: number;
+  routeName: string;
+  destination?: string;
+  color: string;
+  state: "idle" | "hover" | "selected";
+}
+export function createBusLayer(
+  map:MapLibreMap,
+  data:BusPaths,
+  theme:MapTheme,
+  time:()=>FrameTime,
+  playing:()=>boolean,
+  onLabels?: (items: readonly BusProjectedLabel[], width: number, height: number) => void,
+) {
   const scene=new Scene(), camera=new Camera();
   const world=new Matrix4().makeScale(motionMeter,-motionMeter,motionMeter).setPosition(motionOrigin.x,motionOrigin.y,0);
   const texture=new DataTexture(data.vertices,data.width,data.height,RGBAFormat,FloatType);
@@ -79,6 +98,10 @@ export function createBusLayer(map:MapLibreMap, data:BusPaths, theme:MapTheme, t
   const localCamera=new Camera(), translation=new Matrix4();
   let renderer:WebGLRenderer|undefined, releaseRenderer:(()=>void)|undefined, last:FrameTime|undefined, dotDay:ServiceDay|undefined;
   const visible:Vehicle[]=[];
+  const labels:BusProjectedLabel[]=[];
+  const labelVec=new Vector3();
+  let hoveredVehicle:BusPick|null=null;
+  let selectedVehicle:BusPick|null=null;
   let scale=1, detailed=false;
   let view: {bounds:MotionRoute["bounds"]; day:ServiceDay; schedules:ReturnType<typeof scheduledRoutesInBounds>; x:number; y:number} | undefined;
   const invalidateView=()=>{view=undefined;};
@@ -139,6 +162,44 @@ export function createBusLayer(map:MapLibreMap, data:BusPaths, theme:MapTheme, t
       renderWithMapRenderer(activeRenderer,gl,()=>{
         activeRenderer.render(scene,detailed ? localCamera : camera);
       });
+      if (onLabels) {
+        const {clientWidth:w,clientHeight:h}=map.getCanvas();
+        labels.length=0;
+        const pushProjected=(route:MotionRoute,pose:BusPose,trip:number,zHeight:number)=>{
+          const isHovered=Boolean(hoveredVehicle && hoveredVehicle.route.patternIndex===route.patternIndex && hoveredVehicle.trip===trip);
+          const isSelected=Boolean(selectedVehicle && selectedVehicle.route.patternIndex===route.patternIndex && selectedVehicle.trip===trip);
+          labelVec.set(pose.x,-pose.y,zHeight).applyMatrix4(camera.projectionMatrix);
+          labels.push({
+            id:`${route.patternIndex}:${trip}`,
+            pick:{route,trip},
+            x:(labelVec.x+1)*w/2,
+            y:(1-labelVec.y)*h/2,
+            depth:labelVec.z,
+            routeName:route.routeName,
+            destination:route.destination ?? undefined,
+            color:route.color[theme],
+            state:isHovered ? "hover" : isSelected ? "selected" : "idle",
+          });
+        };
+        if (detailed && zoom>=LABEL_MIN_ZOOM) {
+          for (const vehicle of visible) {
+            const roof=busDimensions[vehicle.route.body].roof;
+            pushProjected(vehicle.route,vehicle.pose,vehicle.trip,(roof+.55)*scale);
+          }
+        } else {
+          const focusList=[hoveredVehicle,selectedVehicle].filter((v): v is BusPick => Boolean(v));
+          for (const focus of focusList) {
+            const runs=departures(focus.route,last.day);
+            if (!runs) continue;
+            const dist=(last.seconds-runs.start-focus.trip*runs.interval)*focus.route.speed;
+            if (dist<focus.route.from || dist>focus.route.to) continue;
+            const pose=sampleBusPose(data.vertices,focus.route,dist);
+            const zHeight=detailed ? (busDimensions[focus.route.body].roof+.55)*scale : 2;
+            pushProjected(focus.route,pose,focus.trip,zHeight);
+          }
+        }
+        onLabels(labels,w,h);
+      }
       if (playing()) map.triggerRepaint();
     },
     onRemove() {
@@ -149,7 +210,7 @@ export function createBusLayer(map:MapLibreMap, data:BusPaths, theme:MapTheme, t
       releaseRenderer=undefined; renderer=undefined; last=undefined; visible.length=0;
     },
   };
-  function pick(point:{x:number;y:number}):BusPick|null {
+  function pick(point:{x:number;y:number}, forHover = false):BusPick|null {
     if (!last) return null;
     const {clientWidth:w,clientHeight:h}=map.getCanvas();
     const vector=new Vector3();
@@ -170,14 +231,23 @@ export function createBusLayer(map:MapLibreMap, data:BusPaths, theme:MapTheme, t
       const distance=Math.hypot(a.x+t*vx-point.x,a.y+t*vy-point.y);
       const roof=project(pose.x,pose.y,(dimensions.roof+.3)*scale);
       const flank=project(pose.x-scale*dimensions.width*.5*pose.dy/length,pose.y+scale*dimensions.width*.5*pose.dx/length,z);
-      const radius=detailed ? Math.max(7,3+Math.hypot(roof.x-flank.x,roof.y-flank.y)) : 7;
+      const isCurrentHover=forHover && hoveredVehicle?.route.patternIndex===route.patternIndex && hoveredVehicle?.trip===trip;
+      const baseRadius=detailed ? Math.max(12,5+Math.hypot(roof.x-flank.x,roof.y-flank.y)) : 11;
+      const radius=baseRadius+(isCurrentHover ? 6 : 0);
       if (distance<=radius && distance<score) {score=distance;best={route,trip};}
     }
     if (detailed) { for (const vehicle of visible) consider(vehicle.route,vehicle.pose,vehicle.trip); }
     else visitActiveBuses(data,last.seconds,last.day,localBounds(map,point),consider);
     return best;
   }
-  return {layer,pick,select(vehicle:BusPick|null) {
+  return {layer,pick,hover(vehicle:BusPick|null) {
+    const prev=hoveredVehicle;
+    const same=prev?.route.patternIndex===vehicle?.route.patternIndex && prev?.trip===vehicle?.trip;
+    if (same) return;
+    hoveredVehicle=vehicle;
+    map.triggerRepaint();
+  },select(vehicle:BusPick|null) {
+    selectedVehicle=vehicle;
     uniforms.activePattern.value=vehicle?.route.patternIndex ?? -1;
     uniforms.activeTrip.value=vehicle?.trip ?? -1;
     map.triggerRepaint();

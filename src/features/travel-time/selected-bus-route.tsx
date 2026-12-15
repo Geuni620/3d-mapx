@@ -4,6 +4,7 @@ import { BUILDING_LAYER_ID } from "../../app/map-style";
 import type { MapTheme } from "../../app/seoul-daylight";
 import type { BusDirection } from "./bus-network";
 import { BUS_LAYER, type BusPick } from "./bus-motion-layer";
+import { smoothBusRouteCoordinates } from "./bus-motion";
 
 export type BusSelection = BusPick & {direction:BusDirection};
 
@@ -13,7 +14,7 @@ export function SelectedBusRoute({ selection, theme }: {selection:BusSelection; 
   const before=current?.getMap().getLayer(BUS_LAYER) ? BUS_LAYER : BUILDING_LAYER_ID;
   const dark=theme==="dark", color=route.color[theme];
   const path=useMemo(()=>({type:"Feature" as const,properties:{},
-    geometry:{type:"LineString" as const,coordinates:direction.path}}),[direction]);
+    geometry:{type:"LineString" as const,coordinates:smoothBusRouteCoordinates(direction.path)}}),[direction]);
   const stops=useMemo(()=>({type:"FeatureCollection" as const,features:direction.stops.map((stop,i)=>({
     type:"Feature" as const,properties:{name:stop.name,role:i===0 ? "기점" : i===direction.stops.length-1 ? "종점" : ""},
     geometry:{type:"Point" as const,coordinates:stop.coordinate},
