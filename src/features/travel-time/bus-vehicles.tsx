@@ -8,9 +8,11 @@ import { loadBusNetwork, loadBusShapes } from "./load-bus-network";
 import type { BusDirection, BusRide } from "./bus-network";
 import { prepareBusPaths, type BusPaths } from "./bus-motion";
 import { BUS_LAYER, createBusLayer } from "./bus-motion-layer";
+import { createBusLabelOverlay } from "./bus-label-overlay";
 import { SelectedBusRoute, type BusSelection } from "./selected-bus-route";
 import { travelFitPadding } from "./travel-time-format";
 import type { TimeBand } from "./travel-bands";
+import "./bus-labels.css";
 
 let fullNetwork: BusPaths | undefined;
 
@@ -35,6 +37,7 @@ export default function BusVehicles({ theme, rides, band }: { theme: MapTheme; r
   const activeVehicle=useRef<BusSelection|null>(null);
   const previousCamera=useRef<JumpToOptions|null>(null);
   const renderer=useRef<ReturnType<typeof createBusLayer>|undefined>(undefined);
+  const labelsContainer=useRef<HTMLDivElement|null>(null);
   const closeSelection=useCallback(()=>{
     activeVehicle.current=null;
     renderer.current?.select(null);
@@ -70,13 +73,68 @@ export default function BusVehicles({ theme, rides, band }: { theme: MapTheme; r
       if (activeVehicle.current && !data.routes.some(route=>route.patternIndex===activeVehicle.current!.route.patternIndex)) {
         activeVehicle.current=null; previousCamera.current=null; select(null);
       }
+      const selectVehicle = (picked: { route: BusSelection["route"]; trip: number }) => {
+        const direction = network.direction(picked.route.patternIndex);
+        if (!direction || direction.path.length < 2) return;
+        const next = { ...picked, direction };
+        previousCamera.current ??= {
+          center: map.getCenter(),
+          zoom: map.getZoom(),
+          pitch: map.getPitch(),
+          bearing: map.getBearing(),
+          elevation: map.getCenterElevation(),
+          padding: map.getPadding(),
+        };
+        activeVehicle.current = next;
+        renderer.current?.select(next);
+        select(next);
+        fitBusDirection(map, direction);
+      };
+      let tagHovered: { route: BusSelection["route"]; trip: number } | null = null;
+      let mapHovered: { route: BusSelection["route"]; trip: number } | null = null;
+      let hoverPointer = false;
+      const setBusCursor = (on: boolean) => {
+        if (hoverPointer === on) return;
+        hoverPointer = on;
+        map.getCanvas().style.cursor = on ? "pointer" : "";
+      };
+      const syncHover = () => {
+        const activeHover = tagHovered ?? mapHovered;
+        renderer.current?.hover(activeHover);
+        setBusCursor(Boolean(activeHover));
+      };
+      const labelOverlay = labelsContainer.current
+        ? createBusLabelOverlay(labelsContainer.current, {
+            onHover: (picked) => {
+              tagHovered = picked;
+              syncHover();
+            },
+            onSelect: selectVehicle,
+          })
+        : undefined;
       const install=()=>{
         if (!active || map.getLayer(BUS_LAYER) || !map.getLayer("background")) return;
-        const buses=createBusLayer(map,data,theme,time,()=>clock.getSnapshot().playing);
+        const buses=createBusLayer(map,data,theme,time,()=>clock.getSnapshot().playing,(items,w,h)=>{
+          labelOverlay?.update(items,w,h);
+        });
         renderer.current=buses;
         map.addLayer(buses.layer);
         buses.select(activeVehicle.current);
         setStatus(rides?.some(ride=>ride.shape==="stops") ? "정류장 연결 근사" : "");
+      };
+      const move=(event:MapMouseEvent)=>{
+        if (event.originalEvent.buttons) {
+          mapHovered = null;
+          tagHovered = null;
+          syncHover();
+          return;
+        }
+        mapHovered = renderer.current?.pick(event.point, true) ?? null;
+        syncHover();
+      };
+      const leave=()=>{
+        mapHovered = null;
+        syncHover();
       };
       const click=(event:MapMouseEvent)=>{
         if (event.defaultPrevented || event.originalEvent.target!==map.getCanvas()) return;
@@ -90,29 +148,25 @@ export default function BusVehicles({ theme, rides, band }: { theme: MapTheme; r
           return;
         }
         event.preventDefault();
-        const direction=network.direction(picked.route.patternIndex);
-        if (!direction || direction.path.length<2) return;
-        const next={...picked,direction};
-        previousCamera.current ??= {center:map.getCenter(),zoom:map.getZoom(),pitch:map.getPitch(),
-          bearing:map.getBearing(),elevation:map.getCenterElevation(),padding:map.getPadding()};
-        activeVehicle.current=next;
-        renderer.current?.select(next);
-        select(next);
-        fitBusDirection(map,direction);
+        selectVehicle(picked);
       };
       const escape=(event:KeyboardEvent)=>{if(event.key==="Escape" && activeVehicle.current) closeSelection();};
       const invalidate=()=>{if (!document.hidden) map.triggerRepaint();};
       // 재생 중에는 custom layer가 다음 지도 프레임을 예약하고, 정지·탐색 시에는 시계가 깨운다.
       const unsubscribe=clock.subscribe(invalidate);
       map.on("click",click);
+      map.on("mousemove",move);
+      map.on("mouseout",leave);
       map.on("style.load",install);
       document.addEventListener("keydown",escape);
       document.addEventListener("visibilitychange",invalidate);
       release=()=>{
         unsubscribe();
-        map.off("click",click); map.off("style.load",install);
+        map.off("click",click); map.off("mousemove",move); map.off("mouseout",leave); map.off("style.load",install);
         document.removeEventListener("keydown",escape);
         document.removeEventListener("visibilitychange",invalidate);
+        setBusCursor(false);
+        labelOverlay?.dispose();
         if (renderer.current && map.getLayer(BUS_LAYER)) map.removeLayer(BUS_LAYER);
         renderer.current=undefined;
       };
@@ -124,6 +178,7 @@ export default function BusVehicles({ theme, rides, band }: { theme: MapTheme; r
   },[current,clock,theme,rides,band,attempt,closeSelection]);
 
   return <>
+    <div ref={labelsContainer} className="bus-labels-layer" aria-hidden="true" />
     {selected && <SelectedBusRoute selection={selected} theme={theme}/>}
     <small className="bus-motion-key" title={rides ? undefined : "도로 형상이 확인된 노선의 배차 기반 운행"}>
       <i/>버스 · 앱 추정 · 배차 기반 운행{status && " · "+status}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BusNetwork, type PackedBusNetwork } from "./bus-network";
-import { departures, prepareBusPaths, sampleBusPose, visitActiveBuses } from "./bus-motion";
+import { departures, prepareBusPaths, sampleBusPose, smoothBusRouteCoordinates, visitActiveBuses } from "./bus-motion";
 import { Matrix4, Vector3 } from "three";
 import { busMatrix, createBusGeometry } from "./bus-model";
 import { busBodyForRoute, busDimensions, type BusBody } from "./bus-body-types";
@@ -110,5 +110,28 @@ describe("배차 기반 버스", () => {
     expect(direction.stops.map(s=>s.name)).toEqual(["기점","종점"]);
     expect(direction.path).toEqual([[127,37.5],[127.005,37.501],[127.01,37.5]]);
     expect(direction.approximate).toBe(false);
+  });
+
+  it("꺾이는 코너에서 버스가 2차 베지에 호로 부드럽게 회전하고 노선선도 둥글려진다", () => {
+    const net = new BusNetwork(fixture);
+    net.attachShapes({
+      version: 1,
+      networkPatterns: 1,
+      networkSha256: "",
+      shapes: [[0, [12700000, 3750000, 1000, 0, 0, 1000], [0, 2]]],
+    });
+    const paths = prepareBusPaths(net);
+    const route = paths.routes[0];
+    const cornerDist = paths.vertices[6];
+    const before = sampleBusPose(paths.vertices, route, cornerDist - 6);
+    const atCorner = sampleBusPose(paths.vertices, route, cornerDist);
+    const after = sampleBusPose(paths.vertices, route, cornerDist + 6);
+    // 꼭짓점을 정확히 찍고 팍 꺾이지 않고 안쪽 곡선 호를 그리며 방향이 점진적으로 회전한다.
+    const angle = (p: { dx: number; dy: number }) => Math.atan2(p.dy, p.dx);
+    expect(Math.abs(atCorner.x - paths.vertices[4]) + Math.abs(atCorner.y - paths.vertices[5])).toBeGreaterThan(1);
+    expect(Math.abs(angle(atCorner) - angle(before))).toBeGreaterThan(0.1);
+    expect(Math.abs(angle(after) - angle(atCorner))).toBeGreaterThan(0.1);
+    const smoothed = smoothBusRouteCoordinates([[127, 37.5], [127.01, 37.5], [127.01, 37.51]]);
+    expect(smoothed.length).toBeGreaterThan(3);
   });
 });
