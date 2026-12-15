@@ -1,0 +1,121 @@
+.map-camera-dock {
+  position: absolute;
+  z-index: 6;
+  right: 16px;
+  bottom: calc(94px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  align-items: flex-end;
+  font-family: var(--map-font);
+}
+
+.map-camera-dock[data-locate-hidden="true"] {
+  bottom: calc(44px + env(safe-area-inset-bottom, 0px));
+}
+
+.map-camera-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.map-camera-btn {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid var(--map-control-edge);
+  border-radius: var(--map-radius-control);
+  background: var(--map-control-bg);
+  color: var(--map-control-ink);
+  box-shadow: var(--map-control-shadow);
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.map-camera-btn[aria-pressed="true"] {
+  background: var(--map-control-selected);
+  color: var(--map-control-accent);
+  border-color: color-mix(in srgb, var(--map-control-accent) 42%, var(--map-control-edge));
+}
+
+.map-camera-btn:focus-visible {
+  outline: 2px solid var(--map-control-accent);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .map-camera-btn:hover {
+    background: var(--map-control-surface);
+  }
+  .map-camera-btn[aria-pressed="true"]:hover {
+    background: var(--map-control-selected);
+  }
+}
+
+.map-camera-mode {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+}
+
+.map-camera-compass-btn svg {
+  transition: transform 80ms linear;
+}
+
+.map-camera-compass-btn[data-rotated="true"] {
+  border-color: color-mix(in srgb, var(--map-control-accent) 40%, var(--map-control-edge));
+}
+
+.map-camera-zoom-group {
+  display: flex;
+  flex-direction: column;
+  width: 42px;
+  box-sizing: border-box;
+  border: 1px solid var(--map-control-edge);
+  border-radius: var(--map-radius-control);
+  background: var(--map-control-bg);
+  box-shadow: var(--map-control-shadow);
+  overflow: hidden;
+}
+
+.map-camera-zoom-btn {
+  width: 100%;
+  height: 36px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+
+.map-camera-zoom-btn + .map-camera-zoom-btn {
+  border-top: 1px solid var(--map-control-divider);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-camera-btn,
+  .map-camera-compass-btn svg {
+    transition: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .map-camera-dock {
+    right: 12px;
+    bottom: calc(114px + env(safe-area-inset-bottom, 0px));
+  }
+  .map-camera-dock[data-locate-hidden="true"] {
+    bottom: calc(62px + env(safe-area-inset-bottom, 0px));
+  }
+  .map-camera-btn {
+    width: 44px;
+    height: 44px;
+  }
+  .map-camera-zoom-group {
+    width: 44px;
+  }
+  .map-camera-zoom-btn {
+    height: 38px;
+  }
+}
