@@ -85,9 +85,10 @@ describe("직결 장래선은 이어지는 노선의 공표 값을 물려받는�
   ] as const)("%s의 배차는 %s %s 구간 배차와 같다", (service, base, junction) => {
     for (const network of [build(2030), network2035]) {
       const headway = network.futureHeadways.get(service)!;
-      expect(headway).toMatchObject({ status: "출처" });
+      // 값은 공표 시간표에서 오지만 연장 구간에 적용한 것은 앱의 판단이라 화면에는 앱 추정으로 보인다.
+      expect(headway).toMatchObject({ status: "가정값" });
       expect(headway.value).toBeCloseTo(junctionHeadway(network, base, junction), 1);
-      expect(runsOf(network, service).every(run => !run.assumedSpeed && !run.assumedHeadway)).toBe(true);
+      expect(runsOf(network, service).every(run => run.assumedSpeed && run.assumedHeadway)).toBe(true);
     }
   });
 

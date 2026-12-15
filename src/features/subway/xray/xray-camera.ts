@@ -4,7 +4,12 @@ import { readMapCamera } from "../../atlas/map-navigation";
 import { TRANSITION_MS } from "./xray-surface";
 import type { trainFrame } from "./inspection-train";
 
-export type Target = Pick<NonNullable<ReturnType<typeof trainFrame>>, "center" | "elevation" | "bearing"> & { zoom?: number; length?: number; body?: [number,number,number][] };
+export type Target = Pick<NonNullable<ReturnType<typeof trainFrame>>, "center" | "elevation" | "bearing"> & {
+  zoom?: number;
+  length?: number;
+  body?: [number,number,number][];
+  cab?: { center: [number, number]; elevation: number; bearing: number };
+};
 const angleDelta = (from: number, to: number) => ((to - from + 540) % 360) - 180;
 
 // 편성의 가까운 끝과 먼 끝은 투영 배율이 다르다. 가까운 후방 시점에서 두 끝의 화면 폭을 맞춘다.
@@ -36,7 +41,7 @@ export function inspectionCamera(map: MapLibreMap) {
   const previousTransform = map.transformCameraUpdate;
   let desired: MapCamera | undefined;
   let lastDrawn: MapCamera | undefined;
-  let lastActive: boolean | undefined, start = 0, origin = original;
+  let lastActive: boolean | undefined, lastFraming: string | undefined, start = 0, duration = TRANSITION_MS, origin = original;
   // MapLibre는 음수 중심 고도를 허용하지만 눈높이는 지표로 보정한다.
   // 공개 카메라 콜백에서 엑스레이가 소유한 프레임에만 요청한 시야를 적용한다.
   const override: NonNullable<typeof previousTransform> = tr =>
@@ -62,9 +67,13 @@ export function inspectionCamera(map: MapLibreMap) {
   map.setMaxPitch(Math.max(limit, 94));
   map.transformCameraUpdate = override;
   return {
-    update(target: Target, active: boolean, now: number, train: boolean, framing?: "overview" | "close") {
-      if (active !== lastActive) { origin = readMapCamera(map)!; start = now; lastActive = active; }
-      const t = reduced.matches ? 1 : Math.min(1, (now - start) / TRANSITION_MS);
+    update(target: Target, active: boolean, now: number, train: boolean, framing?: "overview" | "close" | "cab") {
+      if (active !== lastActive) {
+        origin = readMapCamera(map)!; start = now; duration = TRANSITION_MS; lastActive = active; lastFraming = framing;
+      } else if (framing !== lastFraming) {
+        origin = readMapCamera(map)!; start = now; duration = 550; lastFraming = framing;
+      }
+      const t = reduced.matches ? 1 : Math.min(1, (now - start) / duration);
       const { clientWidth, clientHeight } = map.getCanvas();
       const meter = MercatorCoordinate.fromLngLat(target.center).meterInMercatorCoordinateUnits();
       const close = framing === "close" && train && target.length
@@ -77,7 +86,26 @@ export function inspectionCamera(map: MapLibreMap) {
       const distance = map.transform.cameraToCenterDistance / (map.transform.tileSize * 2 ** zoom * meter);
       const undergroundPitch = Math.min(89, Math.max(85, Math.acos(Math.max(-1, Math.min(1, (-1 - elevation) / distance))) * 180 / Math.PI));
       const pitch = undergroundTrack ? undergroundPitch : 64;
+      let cabView: MapCamera | undefined;
+      if (framing === "cab" && train && target.cab) {
+        // 선두차 앞유리 위치에서 38m 전방 선로를 바라보도록 시점 거리와 고도를 맞춘다.
+        const cabDistance = 38;
+        const cabMeter = MercatorCoordinate.fromLngLat(target.cab.center).meterInMercatorCoordinateUnits();
+        const cabZoom = Math.min(22, Math.log2(map.transform.cameraToCenterDistance / (cabDistance * map.transform.tileSize * cabMeter)));
+        const cabElevation = target.cab.elevation + 1.8;
+        const cabPitch = active
+          ? Math.min(91, Math.max(84, Math.acos(Math.max(-1, Math.min(1, (-1 - cabElevation) / cabDistance))) * 180 / Math.PI))
+          : 78;
+        cabView = {
+          center: target.cab.center,
+          elevation: cabElevation,
+          bearing: target.cab.bearing,
+          pitch: cabPitch,
+          zoom: cabZoom,
+        };
+      }
       const to: MapCamera = framing === "overview" ? {...target,zoom:target.zoom!,pitch:57} :
+        cabView ? cabView :
         close ? {...target, elevation:active && undergroundTrack ? elevation : target.elevation, zoom:close.zoom, pitch:active && undergroundTrack ? undergroundPitch : 56, bearing:target.bearing + 74 - close.angle} : active ? { ...target, bearing: target.bearing + (train ? 18 : 0), elevation, pitch, zoom: undergroundTrack ? zoom : (target.zoom ?? 17.8) } :
         train ? { ...target, pitch: 52, zoom: target.zoom ?? 17.8 } : original;
       draw(to, t);

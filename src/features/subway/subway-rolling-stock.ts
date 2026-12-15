@@ -13,6 +13,7 @@ import { SUBWAY_TRAIN_BOGIE_OFFSET_METERS, SUBWAY_TRAIN_CAR_SPACING_METERS } fro
 import { createRunningGear } from "./subway-train-equipment";
 import { getDoorCycle } from "./line-2-door-cycle";
 import type { PlatformSide } from "./line-2-platform-side";
+import { resolveSubwayPlatformSideAtCoordinate } from "./subway-platform-side";
 import type { RenderedTrains, TrainLayerContent } from "./subway-train-custom-layer";
 
 type CarPart = "cab" | "trailer";
@@ -167,6 +168,10 @@ export function createSubwayRollingStock(
         }
         const cycle = getDoorCycle(train.dwellElapsedSeconds * 1000,
           train.dwelling ? { arrivalMs: 0, departureMs: train.dwellSeconds * 1000 } : null);
+        // 서울교통공사 승강장 형식(섬식/상대식)이 확인된 역은 해당 방향으로 열고, 미확인 역은 진행 방향 오른쪽을 시연한다.
+        const travelDoorSide: PlatformSide = train.dwelling
+          ? resolveSubwayPlatformSideAtCoordinate(train.line, train.front).side ?? "right"
+          : "right";
         lampColor.copy(cycle.closing ? closeColor : openColor).multiplyScalar(cycle.light);
         for (let i = 0; i < train.carCount; i++) {
           const distance = train.frontDistanceMeters - i * SUBWAY_TRAIN_CAR_SPACING_METERS;
@@ -196,8 +201,8 @@ export function createSubwayRollingStock(
           bogies = append(bogies, matrix, tint);
           matrix.multiply(upright);
           const parts = i === 0 || i === train.carCount - 1 ? model.cab : model.trailer;
-          // 승강장 방향 데이터가 없는 편성은 진행 방향 오른쪽을 시연한다.
-          const side = i === train.carCount - 1 ? "left" : "right";
+          // 후미 선두차는 180도 회전돼 있어 진행 방향 좌·우가 모델 로컬 기준과 반전된다.
+          const side: PlatformSide = tail ? (travelDoorSide === "right" ? "left" : "right") : travelDoorSide;
           for (const part of parts.meshes) {
             if (part.side === side && cycle.open > 0) {
               const inset = (side === "right" ? -0.055 : 0.055) * cycle.open;
