@@ -49,6 +49,28 @@ export function SeoulSubwayExplorer() {
     setPlans(!plans);
   }
   const [travel,setTravel]=useState(()=>travelEntry(location.search));
+  const [drone,setDrone]=useState(()=>new URLSearchParams(location.search).get("drone")==="1");
+  function syncDroneUrl(next:boolean) {
+    const url=new URL(location.href);
+    if (next) url.searchParams.set("drone","1");
+    else url.searchParams.delete("drone");
+    if (url.href!==location.href) history.replaceState(history.state,"",url);
+  }
+  function closeDrone() {
+    syncDroneUrl(false);
+    setDrone(false);
+  }
+  function openDrone() {
+    closeViewSheet();
+    setLeftPanel("none");
+    if (entry.selection) select(null);
+    else inspect(null);
+    setTravel(false);
+    syncDroneUrl(true);
+    setDrone(true);
+  }
+  const openDroneRef = useRef(openDrone);
+  openDroneRef.current = openDrone;
   const [inspection, setInspection] = useState<{ request: InspectionRequest | "url" | null; key: number }>(() => ({ request: urlInspection(), key: 0 }));
   const mapRef=useRef<MapRef>(null);
   const [viewSheetOpen,setViewSheetOpen]=useState(false);
@@ -70,6 +92,10 @@ export function SeoulSubwayExplorer() {
       history.replaceState(history.state,"",url);
       setTravel(false);
     }
+    if (request) {
+      setDrone(false);
+      syncDroneUrl(false);
+    }
     setInspection(previous => ({ request, key: previous.key + 1 }));
     if (!request) {
       const url = new URL(location.href);
@@ -84,8 +110,14 @@ export function SeoulSubwayExplorer() {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target;
       if (target instanceof HTMLElement && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
+      // 비행 모드는 상단 바에 노출하지 않고 Shift+F 단축키(종료 Esc)로 진입한다.
+      if (!drone && event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && event.code === "KeyF") {
+        event.preventDefault();
+        openDroneRef.current();
+        return;
+      }
       // 일반 지도에서 / 키를 누르면 좌상단 검색 패널이 바로 열린다.
-      if (!travel && !inspection.request && !entry.closeup && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && event.key === "/") {
+      if (!drone && !travel && !inspection.request && !entry.closeup && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && event.key === "/") {
         event.preventDefault();
         closeViewSheet();
         setLeftPanel("search");
@@ -93,7 +125,7 @@ export function SeoulSubwayExplorer() {
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [travel, inspection.request, entry.closeup]);
+  }, [drone, travel, inspection.request, entry.closeup]);
   const [clock]=useState(()=>createTrainClock());
   useEffect(()=>clock.start(),[clock]);
   const [preference,setPreference]=useState<MapThemePreference>(()=>readThemePreference(storage()));
@@ -125,6 +157,7 @@ export function SeoulSubwayExplorer() {
       setEntry({...restored, camera:e.state?.mapCamera ?? restored.camera, reference:e.state?.mapReference ?? restored.reference,
         closeup:e.state?.mapCloseup ?? restored.closeup});
       setTravel(travelEntry(location.search));
+      setDrone(new URLSearchParams(location.search).get("drone")==="1");
     };
     window.addEventListener("popstate",back);return ()=>window.removeEventListener("popstate",back);
   },[]);
@@ -133,7 +166,9 @@ export function SeoulSubwayExplorer() {
     setLeftPanel("none");
     setInspection(previous => ({ request: null, key: previous.key + 1 }));
     setTravel(false);
+    setDrone(false);
     const url=selectionUrl(location.href,next,boarding);
+    url.searchParams.delete("drone");
     url.searchParams.delete("xray");
     url.searchParams.delete("follow");
     url.searchParams.delete("close");
@@ -150,10 +185,12 @@ export function SeoulSubwayExplorer() {
     closeViewSheet();
     if (entry.reference === "boarding") select(entry.selection, false, true);
     setTravel(false);
+    closeDrone();
     inspect({mode:"manual"});
   }
   function toggleTravel() {
     if(travel){setTravel(false);return;}
+    closeDrone();
     closeViewSheet();
     setLeftPanel("none");
     if(entry.selection) select(null);
@@ -171,10 +208,10 @@ export function SeoulSubwayExplorer() {
     setEntry({...entry,reference:key,closeup:close,camera:undefined});
   }
   const focusedLineId = focusedOperatingLine(entry.selection)?.id;
-  const showLineLegend = !travel && !inspection.request && !entry.closeup;
+  const showLineLegend = !travel && !drone && !inspection.request && !entry.closeup;
   // 소개는 처음 연 기본 화면에서만 보이고, 지도를 움직이거나 모드·선택·탐색을 열면 다시 나오지 않는다.
   const [intro,setIntro]=useState(()=>isMapIntroEntry(location.search));
-  if (intro && (entry.selection || travel || inspection.request || viewSheetOpen || leftPanel !== "none" || lighting)) setIntro(false);
+  if (intro && (entry.selection || travel || drone || inspection.request || viewSheetOpen || leftPanel !== "none" || lighting)) setIntro(false);
   const themeLabel=(value:MapThemePreference)=>THEME_OPTIONS.find(option=>option.value===value)!.label;
   const autoStatus=lighting==="sunset" ? "석양" : "서울 "+(theme==="light" ? "낮" : "밤");
   const themeName=themeLabel(selectedTheme)+(selectedTheme==="auto" ? `(${autoStatus})` : "");
@@ -182,7 +219,7 @@ export function SeoulSubwayExplorer() {
   return <main className="subway-map relative h-dvh w-full" data-map-theme={theme} data-travel={travel ? "" : undefined}>
     <TrainClock.Provider value={clock}>
       <SeoulSubwayMap mapRef={mapRef} entry={entry} select={select} changeReference={changeReference}
-        inspection={inspection} inspect={inspect} travel={travel} vehicles={vehicles} trains={trains} plans={plans} onUserMove={()=>setIntro(false)} menuOpen={viewSheetOpen} closeTravel={()=>setTravel(false)} theme={theme} lighting={lighting}/>
+        inspection={inspection} inspect={inspect} travel={travel} drone={drone} closeDrone={closeDrone} vehicles={vehicles} trains={trains} plans={plans} onUserMove={()=>setIntro(false)} menuOpen={viewSheetOpen} closeTravel={()=>setTravel(false)} theme={theme} lighting={lighting}/>
     </TrainClock.Provider>
     {intro && <MapIntro/>}
     {showLineLegend && (
@@ -219,6 +256,7 @@ export function SeoulSubwayExplorer() {
           if (next) {
             setTravel(false);
             setLeftPanel("none");
+            if (drone) closeDrone();
           }
           setViewSheetOpen(next);
         }}>
