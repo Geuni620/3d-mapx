@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { SeoulSubwayMap } from "../../components/seoul-subway-map";
-import { SubwayLineLegend } from "../../components/subway-line-legend";
+import { SubwayLineLegend, type LegendPanelMode } from "../../components/subway-line-legend";
+import { MapViewSheet } from "../../components/map-view-sheet";
 import type { AtlasSelection } from "../atlas/map-search";
 import type { MapRef } from "react-map-gl/maplibre";
 import { focusedOperatingLine, mapEntry, readMapCamera, selectionUrl, travelEntry } from "../atlas/map-navigation";
@@ -49,8 +50,17 @@ export function SeoulSubwayExplorer() {
   }
   const [travel,setTravel]=useState(()=>travelEntry(location.search));
   const [inspection, setInspection] = useState<{ request: InspectionRequest | "url" | null; key: number }>(() => ({ request: urlInspection(), key: 0 }));
+  const mapRef=useRef<MapRef>(null);
+  const [viewSheetOpen,setViewSheetOpen]=useState(false);
+  const [leftPanel,setLeftPanel]=useState<LegendPanelMode>("none");
+  const menu=useRef<HTMLDivElement>(null);
+  function closeViewSheet() {
+    menu.current?.hidePopover?.();
+    setViewSheetOpen(false);
+  }
   function inspect(request: InspectionRequest | "url" | null) {
-    menu.current?.hidePopover();
+    closeViewSheet();
+    if (request) setLeftPanel("none");
     if (request && request !== "url" && "mode" in request && request.mode === "overview") {
       if (request.stationId && (entry.selection?.kind !== "station" || entry.selection.id !== request.stationId))
         select({kind:"station",id:request.stationId});
@@ -70,9 +80,20 @@ export function SeoulSubwayExplorer() {
       if (url.href !== location.href) history.replaceState(history.state, "", url);
     }
   }
-  const mapRef=useRef<MapRef>(null);
-  const [searchOpen,setSearchOpen]=useState(false);
-  const menu=useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
+      // 일반 지도에서 / 키를 누르면 좌상단 검색 패널이 바로 열린다.
+      if (!travel && !inspection.request && !entry.closeup && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey && event.key === "/") {
+        event.preventDefault();
+        closeViewSheet();
+        setLeftPanel("search");
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [travel, inspection.request, entry.closeup]);
   const [clock]=useState(()=>createTrainClock());
   useEffect(()=>clock.start(),[clock]);
   const [preference,setPreference]=useState<MapThemePreference>(()=>readThemePreference(storage()));
@@ -108,7 +129,8 @@ export function SeoulSubwayExplorer() {
     window.addEventListener("popstate",back);return ()=>window.removeEventListener("popstate",back);
   },[]);
   function select(next:AtlasSelection|null,boarding=false,replace=false) {
-    menu.current?.hidePopover();
+    closeViewSheet();
+    setLeftPanel("none");
     setInspection(previous => ({ request: null, key: previous.key + 1 }));
     setTravel(false);
     const url=selectionUrl(location.href,next,boarding);
@@ -125,12 +147,15 @@ export function SeoulSubwayExplorer() {
     setEntry({selection:next,reference:boarding?"boarding":"",closeup:boarding,camera:undefined});
   }
   function openXray() {
+    closeViewSheet();
     if (entry.reference === "boarding") select(entry.selection, false, true);
     setTravel(false);
     inspect({mode:"manual"});
   }
   function toggleTravel() {
     if(travel){setTravel(false);return;}
+    closeViewSheet();
+    setLeftPanel("none");
     if(entry.selection) select(null);
     else inspect(null);
     setTravel(true);
@@ -149,7 +174,7 @@ export function SeoulSubwayExplorer() {
   const showLineLegend = !travel && !inspection.request && !entry.closeup;
   // 소개는 처음 연 기본 화면에서만 보이고, 지도를 움직이거나 모드·선택·탐색을 열면 다시 나오지 않는다.
   const [intro,setIntro]=useState(()=>isMapIntroEntry(location.search));
-  if (intro && (entry.selection || travel || inspection.request || searchOpen || lighting)) setIntro(false);
+  if (intro && (entry.selection || travel || inspection.request || viewSheetOpen || leftPanel !== "none" || lighting)) setIntro(false);
   const themeLabel=(value:MapThemePreference)=>THEME_OPTIONS.find(option=>option.value===value)!.label;
   const autoStatus=lighting==="sunset" ? "석양" : "서울 "+(theme==="light" ? "낮" : "밤");
   const themeName=themeLabel(selectedTheme)+(selectedTheme==="auto" ? `(${autoStatus})` : "");
@@ -157,14 +182,20 @@ export function SeoulSubwayExplorer() {
   return <main className="subway-map relative h-dvh w-full" data-map-theme={theme} data-travel={travel ? "" : undefined}>
     <TrainClock.Provider value={clock}>
       <SeoulSubwayMap mapRef={mapRef} entry={entry} select={select} changeReference={changeReference}
-        inspection={inspection} inspect={inspect} travel={travel} vehicles={vehicles} trains={trains} plans={plans} onUserMove={()=>setIntro(false)} menuOpen={searchOpen} closeTravel={()=>setTravel(false)} theme={theme} lighting={lighting}/>
+        inspection={inspection} inspect={inspect} travel={travel} vehicles={vehicles} trains={trains} plans={plans} onUserMove={()=>setIntro(false)} menuOpen={viewSheetOpen} closeTravel={()=>setTravel(false)} theme={theme} lighting={lighting}/>
     </TrainClock.Provider>
     {intro && <MapIntro/>}
     {showLineLegend && (
       <SubwayLineLegend
         theme={theme}
         focusedLineId={focusedLineId}
+        panel={leftPanel}
+        onPanelChange={next => {
+          if (next !== "none") closeViewSheet();
+          setLeftPanel(next);
+        }}
         onSelectLine={lineId => select(lineId ? { kind: "operating", id: lineId } : null)}
+        searchContent={<Suspense fallback={<p className="map-search-hint">검색 준비 중…</p>}><MapSearch choose={select}/></Suspense>}
       />
     )}
     <div className="subway-theme-switch">
@@ -175,10 +206,35 @@ export function SeoulSubwayExplorer() {
           onClick={()=>selectTheme(nextThemePreference(selectedTheme))}/>
       </div>
       <button type="button" className="subway-pulse-toggle subway-travel-toggle" aria-pressed={travel} onClick={toggleTravel}>소요시간</button>
-      <button type="button" className="subway-pulse-toggle map-search-toggle" popoverTarget="map-search" aria-expanded={searchOpen}>탐색</button>
-      <div ref={menu} id="map-search" popover="auto" className="map-search-menu" aria-label="지도 탐색"
-        onBeforeToggle={ev=>setSearchOpen(ev.newState==="open")}>
-        {searchOpen && <Suspense fallback={<p>검색 준비 중…</p>}><MapSearch choose={select} overview={()=>select(null)} openXray={openXray} openOverview={()=>inspect({mode:"overview",stationId:entry.selection?.kind==="station" ? entry.selection.id : "osm-node-5935738069"})} trains={trains} toggleTrains={toggleTrains} vehicles={vehicles} toggleVehicles={toggleVehicles} plans={plans} togglePlans={togglePlans}/></Suspense>}
+      <button type="button" className="subway-pulse-toggle map-search-toggle" popoverTarget="map-view-sheet" aria-expanded={viewSheetOpen}>
+        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+          <path d="M2 5.5 8 2.5l6 3-6 3-6-3Z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+          <path d="M2 9.5 8 12.5l6-3" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+        <span>보기</span>
+      </button>
+      <div ref={menu} id="map-view-sheet" popover="auto" className="map-view-popover" aria-label="지도 보기 및 레이어"
+        onBeforeToggle={ev=>{
+          const next = ev.newState==="open";
+          if (next) {
+            setTravel(false);
+            setLeftPanel("none");
+          }
+          setViewSheetOpen(next);
+        }}>
+        {viewSheetOpen && (
+          <MapViewSheet
+            trains={trains}
+            toggleTrains={toggleTrains}
+            vehicles={vehicles}
+            toggleVehicles={toggleVehicles}
+            plans={plans}
+            togglePlans={togglePlans}
+            openXray={openXray}
+            openOverview={() => inspect({ mode: "overview", stationId: entry.selection?.kind === "station" ? entry.selection.id : "osm-node-5935738069" })}
+            overview={() => select(null)}
+          />
+        )}
       </div>
     </div>
   </main>;
