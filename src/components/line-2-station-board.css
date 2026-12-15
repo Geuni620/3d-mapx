@@ -4,18 +4,18 @@
 .line2-board-marker span { position: absolute; top: calc(100% + 8px); left: 50%; transform: translateX(-50%); padding: 2px 7px; border-radius: 12px; color: #e8fff3; background: #12382d; white-space: nowrap; font-size: 12px; font-weight: 750; }
 .line2-approach-marker { --train-accent: #ffcd78; }
 .line2-approach-marker span { background: #ffda97; color: #3e2408; }
-.line2-board-close { margin-left: auto; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--replay-border); cursor: pointer; font-size: 21px; }
+.line2-board-close { margin-left: auto; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--map-control-divider); cursor: pointer; font-size: 21px; }
 .line2-board-columns { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 11px; margin-top: 14px; }
-.line2-board-columns h3 { margin: 0 0 6px; color: var(--replay-muted); font-size: 11px; }
+.line2-board-columns h3 { margin: 0 0 6px; color: var(--map-control-muted); font-size: 11px; }
 .line2-board-columns ol { list-style: none; padding: 0; margin: 0; }
-.line2-board-columns li { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--replay-border); }
+.line2-board-columns li { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 6px 0; border-bottom: 1px solid var(--map-control-divider); }
 .line2-board-columns li:last-child { border-bottom: 0; }
 .line2-board-follow { width: 100%; min-height: 36px; display: flex; align-items: center; justify-content: space-between; gap: 4px; text-align: left; border-radius: 4px; }
 .line2-board-follow:enabled { cursor: pointer; }
 .line2-board-follow:enabled:hover { background: var(--map-control-surface); }
 .line2-board-follow:focus-visible { outline: 2px solid var(--map-control-accent); }
 .line2-board-train b { display: inline-block; border-radius: 5px; padding: 2px 6px; color: #d2ffeb; background: #265944; }
-.line2-board-train small, .line2-board-time small { display: block; color: var(--replay-muted); font-size: 9px; }
+.line2-board-train small, .line2-board-time small { display: block; color: var(--map-control-muted); font-size: 9px; }
 .line2-board-time { text-align: right; white-space: nowrap; }
 .line2-board-time strong { font-size: 15px; }
 .line2-board-columns li:first-child strong { color: #ffd27f; }
