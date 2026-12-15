@@ -1,4 +1,4 @@
-import type { FillExtrusionLayerSpecification, StyleSpecification } from "maplibre-gl";
+import type { ExpressionSpecification, FillExtrusionLayerSpecification, LightSpecification, SkySpecification, StyleSpecification } from "maplibre-gl";
 import type { MapTheme } from "./seoul-daylight";
 import { STATION_SHELL_PROPERTY } from "../features/subway/station-building-footprints";
 
@@ -6,15 +6,37 @@ const OPENMAPTILES_SOURCE = "openmaptiles";
 export const BUILDING_LAYER_ID = "building";
 const nativeStationLayer = "building-station-overview";
 
+const buildingHeight: ExpressionSpecification = ["coalesce", ["get", "render_height"], ["get", "height"], 12];
+
+// 밤 테마: 저층은 차분한 블루-슬레이트로 가라앉히고 고층 스카이라인과 일부 창불 톤으로 입체감을 살린다.
+const DARK_BUILDING_COLOR: ExpressionSpecification = [
+  "case",
+  ["==", ["%", ["round", ["*", buildingHeight, 7.3]], 6], 0],
+  ["interpolate", ["linear"], buildingHeight, 0, "#211f1b", 40, "#3b3224", 120, "#594833"],
+  ["interpolate", ["linear"], buildingHeight, 0, "#141e27", 35, "#1f3142", 95, "#2d4964", 200, "#3d6185"],
+];
+
+// 낮 테마: 고층으로 갈수록 밝아지는 건축 스톤 그라데이션으로 스카이라인 층위를 구분한다.
+const LIGHT_BUILDING_COLOR: ExpressionSpecification = [
+  "interpolate",
+  ["linear"],
+  buildingHeight,
+  0, "#b6bfbb",
+  35, "#c8d0cc",
+  100, "#d8dfdb",
+  200, "#e7ece9",
+];
+
 const buildings = {
   type: "fill-extrusion",
   source: OPENMAPTILES_SOURCE,
   "source-layer": "building",
   minzoom: 14,
   paint: {
-    "fill-extrusion-color": "#111619",
-    "fill-extrusion-height": ["coalesce", ["get", "render_height"], ["get", "height"], 12],
+    "fill-extrusion-color": DARK_BUILDING_COLOR,
+    "fill-extrusion-height": buildingHeight,
     "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], ["get", "min_height"], 0],
+    "fill-extrusion-vertical-gradient": true,
     // 지표에 그린 광역 선로가 가까운 건물의 벽과 지붕을 비치지 않게 한다.
     "fill-extrusion-opacity": 1,
   },
@@ -41,28 +63,28 @@ export const SEOUL_TRANSIT_DARK_STYLE = {
     {
       id: "background",
       type: "background",
-      paint: { "background-color": "#020403" },
+      paint: { "background-color": "#060b10" },
     },
     {
       id: "landuse",
       type: "fill",
       source: OPENMAPTILES_SOURCE,
       "source-layer": "landuse",
-      paint: { "fill-color": "#050806", "fill-opacity": 0.54 },
+      paint: { "fill-color": "#0b1218", "fill-opacity": 0.6 },
     },
     {
       id: "park",
       type: "fill",
       source: OPENMAPTILES_SOURCE,
       "source-layer": "park",
-      paint: { "fill-color": "#07120d", "fill-opacity": 0.56 },
+      paint: { "fill-color": "#0c1d18", "fill-opacity": 0.72 },
     },
     {
       id: "water",
       type: "fill",
       source: OPENMAPTILES_SOURCE,
       "source-layer": "water",
-      paint: { "fill-color": "#01080a" },
+      paint: { "fill-color": "#0c2538" },
     },
     {
       id: "waterway",
@@ -70,8 +92,8 @@ export const SEOUL_TRANSIT_DARK_STYLE = {
       source: OPENMAPTILES_SOURCE,
       "source-layer": "waterway",
       paint: {
-        "line-color": "#0a2528",
-        "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.4, 16, 2.4],
+        "line-color": "#153d56",
+        "line-width": ["interpolate", ["linear"], ["zoom"], 10, 0.5, 16, 2.6],
       },
     },
     {
@@ -87,9 +109,9 @@ export const SEOUL_TRANSIT_DARK_STYLE = {
         false,
       ],
       paint: {
-        "line-color": "#15191a",
-        "line-opacity": ["interpolate", ["linear"], ["zoom"], 11, 0, 14, 0.42],
-        "line-width": ["interpolate", ["linear"], ["zoom"], 12, 0.3, 17, 2],
+        "line-color": "#1b252e",
+        "line-opacity": ["interpolate", ["linear"], ["zoom"], 11, 0, 14, 0.52],
+        "line-width": ["interpolate", ["linear"], ["zoom"], 12, 0.35, 17, 2.1],
       },
     },
     {
@@ -105,9 +127,9 @@ export const SEOUL_TRANSIT_DARK_STYLE = {
         false,
       ],
       paint: {
-        "line-color": "#232827",
-        "line-opacity": 0.52,
-        "line-width": ["interpolate", ["linear"], ["zoom"], 9, 0.5, 16, 4],
+        "line-color": "#2f404c",
+        "line-opacity": 0.68,
+        "line-width": ["interpolate", ["linear"], ["zoom"], 9, 0.55, 16, 4.2],
       },
     },
     {
@@ -137,17 +159,19 @@ export const SEOUL_TRANSIT_DARK_STYLE = {
   ],
 } satisfies StyleSpecification;
 
-const LIGHT_COLORS = new Map<string, [property: string, color: string]>([
+type PaintColorValue = string | ExpressionSpecification;
+
+const LIGHT_COLORS = new Map<string, [property: string, color: PaintColorValue]>([
   ["background", ["background-color", "#eef0e8"]],
   ["landuse", ["fill-color", "#dedfd4"]],
-  ["park", ["fill-color", "#b6d0ad"]],
-  ["water", ["fill-color", "#a9cddc"]],
-  ["waterway", ["line-color", "#8bb5c8"]],
-  ["road-minor", ["line-color", "#b8bdb4"]],
-  ["road-major", ["line-color", "#9ca9a5"]],
+  ["park", ["fill-color", "#b7d4ae"]],
+  ["water", ["fill-color", "#9ac4da"]],
+  ["waterway", ["line-color", "#84b2c8"]],
+  ["road-minor", ["line-color", "#bcc2ba"]],
+  ["road-major", ["line-color", "#9aa8a4"]],
   ["rail", ["line-color", "#7d8c8e"]],
-  [BUILDING_LAYER_ID, ["fill-extrusion-color", "#aeb8b8"]],
-  [nativeStationLayer, ["fill-extrusion-color", "#aeb8b8"]],
+  [BUILDING_LAYER_ID, ["fill-extrusion-color", LIGHT_BUILDING_COLOR]],
+  [nativeStationLayer, ["fill-extrusion-color", LIGHT_BUILDING_COLOR]],
 ]);
 
 const SEOUL_TRANSIT_LIGHT_STYLE: StyleSpecification = {
@@ -173,6 +197,38 @@ export function getSeoulTransitColors(theme: MapTheme) {
     if (!color || !("paint" in layer)) return [];
     const property = color[0];
     const value = (layer.paint as Record<string, unknown>)[property];
-    return typeof value === "string" ? [{ layerId: layer.id, property, value }] : [];
+    return typeof value === "string" || Array.isArray(value)
+      ? [{ layerId: layer.id, property, value: value as PaintColorValue }]
+      : [];
   });
+}
+
+/** 기본 3D 지도에서도 건물 입면 명암과 원거리 대기 깊이감이 살아나도록 테마별 광원·안개를 제공한다. */
+export function getDefaultMapAtmosphere(theme: MapTheme): { light: LightSpecification; sky: SkySpecification } {
+  if (theme === "light") {
+    return {
+      light: { anchor: "map", position: [1.15, 145, 40], color: "#fff6e6", intensity: 0.42 },
+      sky: {
+        "sky-color": "#9dc0dc",
+        "horizon-color": "#dbe6ec",
+        "fog-color": "#dbe6ec",
+        "sky-horizon-blend": 0.7,
+        "horizon-fog-blend": 0.55,
+        "fog-ground-blend": 0.35,
+        "atmosphere-blend": 0,
+      },
+    };
+  }
+  return {
+    light: { anchor: "map", position: [1.15, 135, 42], color: "#c4d7f2", intensity: 0.48 },
+    sky: {
+      "sky-color": "#0b1424",
+      "horizon-color": "#1c2c42",
+      "fog-color": "#132033",
+      "sky-horizon-blend": 0.65,
+      "horizon-fog-blend": 0.55,
+      "fog-ground-blend": 0.35,
+      "atmosphere-blend": 0,
+    },
+  };
 }

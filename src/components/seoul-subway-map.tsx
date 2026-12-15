@@ -3,7 +3,7 @@ import type { Map as LibreMap } from "maplibre-gl";
 import MapView, { useMap, useControl, type MapRef } from "react-map-gl/maplibre";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import type { LayersList } from "@deck.gl/core";
-import { getSeoulTransitColors, SEOUL_TRANSIT_STYLES } from "../app/map-style";
+import { getDefaultMapAtmosphere, getSeoulTransitColors, SEOUL_TRANSIT_STYLES } from "../app/map-style";
 import type { MapTheme } from "../app/seoul-daylight";
 import { INITIAL_VIEW_STATE } from "../app/map-config";
 import { SEOUL_SUBWAY_OSM_NETWORK } from "../features/subway/osm-subway-network";
@@ -245,20 +245,18 @@ function MapThemeColors({ theme, lighting }: { theme: MapTheme; lighting?: Light
           profile && layerId.startsWith("building") ? profile.building : value;
         if (map.getLayer(layerId) && map.getPaintProperty(layerId, property) !== color) map.setPaintProperty(layerId, property, color);
       }
-      if (lighting) {
-        if (savedStyle !== map.style) {
-          savedStyle = map.style;
-          const oldLight = map.getLight(), oldSky = map.getSky();
-          restore = () => {
-            if (savedStyle !== map.style || !map.style?.getLayer("background")) return;
-            map.setLight({anchor:"viewport",position:[1.15,210,30],color:"#ffffff",intensity:0.5,...oldLight});
-            map.style.setSky(oldSky);
-          };
-        }
-        const { light, sky } = mapAtmosphere(lighting);
-        map.setLight(light);
-        map.setSky(sky);
+      const { light, sky } = lighting ? mapAtmosphere(lighting) : getDefaultMapAtmosphere(theme);
+      if (savedStyle !== map.style) {
+        savedStyle = map.style;
+        const oldLight = map.getLight(), oldSky = map.getSky();
+        restore = () => {
+          if (savedStyle !== map.style || !map.style?.getLayer("background")) return;
+          map.setLight({anchor:"viewport",position:[1.15,210,30],color:"#ffffff",intensity:0.5,...oldLight});
+          map.style.setSky(oldSky);
+        };
       }
+      map.setLight(light);
+      map.setSky(sky);
     };
     apply();
     map.on("style.load", apply);
