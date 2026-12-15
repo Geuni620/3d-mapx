@@ -270,13 +270,28 @@ function drawOverviewCars(
   context.fill(stripes);
   context.fillStyle = dwelling ? "#ffb65f" : "#273547";
   context.fill(windows);
-  context.strokeStyle = selected ? "#ffdfa1" : color;
-  context.lineWidth = Math.max(1.5, width * 0.62);
+  // 지하 열차는 어두운 배경에서도 지상 열차와 즉시 구분되도록 시안 틴트 투시(고스트) + 점선 윤곽으로 그린다.
   context.lineCap = "round";
-  context.globalAlpha = opacity * trackContrast("underground");
-  context.setLineDash([5, 3]);
+  context.strokeStyle = "rgba(56, 189, 248, 0.22)";
+  context.lineWidth = Math.max(3.6, width * 1.15);
+  context.globalAlpha = opacity;
+  context.stroke(tunnelCars);
+
+  context.strokeStyle = selected ? "#ffdfa1" : "#7dd3fc";
+  context.lineWidth = Math.max(2.0, width * 0.74);
+  context.globalAlpha = opacity * 0.72;
+  context.setLineDash([4.5, 3]);
+  context.stroke(tunnelCars);
+
+  context.strokeStyle = selected ? "#ffdfa1" : color;
+  context.lineWidth = Math.max(1.2, width * 0.42);
+  context.globalAlpha = opacity * 0.85;
+  context.setLineDash([4.5, 3]);
   context.stroke(tunnelCars);
   context.setLineDash([]);
+
+  context.strokeStyle = selected ? "#ffdfa1" : color;
+  context.lineWidth = Math.max(1.5, width * 0.62);
   context.globalAlpha = opacity * trackContrast("unknown");
   context.stroke(unknownCars);
   context.restore();

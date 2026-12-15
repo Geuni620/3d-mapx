@@ -173,7 +173,7 @@ export function createSubwayTrainCustomLayer({
 
   function scheduleRepaint(visible: boolean) {
     if (!clock.getSnapshot().playing || document.hidden) return;
-    const delay = visible ? 1000 / 24 : 1000;
+    const delay = visible ? 1000 / 60 : 1000;
     if (repaintFrame !== undefined && delay === repaintDelay) return;
     cancelRepaint();
     repaintDelay = delay;

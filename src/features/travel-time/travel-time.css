@@ -237,7 +237,12 @@
 .travel-mode-options button > span, .travel-leg-chip { display: inline-flex; align-items: center; gap: 5px; }
 .travel-mode-options button > span { color: var(--replay-muted); font-size: 11px; }
 .travel-mode-options button b { font-size: 14px; }
-.travel-mode-options button[data-mode="auto"] {
+.travel-mode-options button {
+  transition: border-color 180ms ease, background-color 180ms ease, transform 120ms ease;
+}
+.travel-mode-options button:active:not(:disabled) { transform: scale(0.985); }
+.travel-mode-options button[data-mode="auto"],
+.travel-mode-options button[data-mode="transit"] {
   grid-column: 1 / -1;
   display: flex;
   justify-content: space-between;

@@ -173,6 +173,30 @@ export function getSubwayLegEnd(line: SubwayLineNumber, leg: number) {
   return getPathSampler(line, path)?.sample(end).coordinate;
 }
 
+export interface SubwayTripLegRoute {
+  legId: number;
+  travel: number;
+  dwell: number;
+  passesStation: boolean;
+  from: number;
+  to: number;
+  sampler?: SubwayRouteSampler;
+}
+
+export function getSubwayTripLegRoutes(trip: TimetableTrip): SubwayTripLegRoute[] {
+  const legs = timetable.patterns[trip[3]];
+  const prepared = regionalMotionLegs(trip[3]);
+  return legs.map(([legId, travel, dwell, passes], index) => ({
+    legId,
+    travel,
+    dwell,
+    passesStation: passes === 1,
+    from: prepared[index].from,
+    to: prepared[index].to,
+    sampler: prepared[index].sampler,
+  }));
+}
+
 // 광역 점은 시간표의 원래 역간 거리를 쓴다. 픽셀보다 작은 승강장 끝·차체 정렬은 확대할 때 계산한다.
 const regionalPatterns = new Map<number, MotionLeg[]>();
 const regionalSamplers = new Map<number, SubwayRouteSampler>();

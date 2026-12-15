@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { Layer, Source, useMap } from "react-map-gl/maplibre";
+import { useMemo } from "react";
+import { Layer, Source } from "react-map-gl/maplibre";
 import type { MapTheme } from "../../app/seoul-daylight";
 import type { JourneyPart } from "./journey-paths";
 import { haversineMeters } from "./travel-distance";
@@ -19,51 +19,61 @@ function routeColor(progress: number, theme: MapTheme) {
 }
 
 const flowId = "travel-route-flow";
-const dashSteps = [[0,4,3],[1,4,2],[2,4,1],[3,4,0],[0,1,3,3],[0,2,3,2],[0,3,3,1]];
+const cap = { "line-cap": "round", "line-join": "round" } as const;
 
 export function JourneyTrace({parts,theme,route,network}: {
   parts:JourneyPart[]; theme:MapTheme; route:TravelRoute|null; network:TravelNetwork;
 }) {
-  const {current:mapRef}=useMap();
-  const lengths=parts.map(p=>p.path.reduce((m,point,i)=>m+(i ? haversineMeters(p.path[i-1],point) : 0),0));
-  const total=lengths.reduce((a,b)=>a+b,0);
-  const hasRail=parts.some(p=>p.type==="rail");
-  useEffect(()=>{
-    const map=mapRef?.getMap();
-    if (!map || !hasRail || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    let previous=-1;
-    const timer=setInterval(()=>{
-      const step=Math.floor(performance.now()/110)%dashSteps.length;
-      if (step!==previous && map.getLayer(flowId)) { map.setPaintProperty(flowId,"line-dasharray",dashSteps[step]); previous=step; }
-    },110);
-    return ()=>clearInterval(timer);
-  },[mapRef,hasRail]);
-  const rides=route?.legs.filter(leg=>leg.kind==="ride") ?? [];
-  const stops=rides.flatMap((leg,i)=>{
-    const ids=i===rides.length-1 ? [leg.fromPlatform,leg.toPlatform] : [leg.fromPlatform];
-    return ids.flatMap((id,j)=>{
-      const station=network.platforms.get(id);
-      if (!station) return [];
-      const role=j===1 ? "하차" : i===0 ? "승차" : "환승";
-      return [{type:"Feature" as const, properties:{role,label:role+" · "+station.name,color:network.services.get(leg.service)?.color ?? "#52656a"},
-        geometry:{type:"Point" as const,coordinates:station.coordinate}}];
+  const dark = theme === "dark";
+
+  const { segments, routeGeoJson, stopsGeoJson } = useMemo(() => {
+    const lengths = parts.map(p => p.path.reduce((m, point, i) => m + (i ? haversineMeters(p.path[i - 1], point) : 0), 0));
+    const total = lengths.reduce((a, b) => a + b, 0);
+    let distance = 0;
+    const computedSegments = parts.flatMap((part, i) => {
+      const start = distance / (total || 1);
+      distance += lengths[i];
+      if (lengths[i] < 0.5) return [];
+      return [{ part, index: i, start, end: distance / total }];
     });
-  });
-  const dark=theme==="dark";
-  const cap={"line-cap":"round","line-join":"round"} as const;
-  let distance = 0;
-  const segments = parts.flatMap((part, i) => {
-    const start = distance / (total || 1);
-    distance += lengths[i];
-    if (lengths[i] < .5) return [];
-    return [{ part, index:i, start, end:distance / total }];
-  });
+
+    const routeCollection: GeoJSON.FeatureCollection<GeoJSON.LineString> = {
+      type: "FeatureCollection",
+      features: computedSegments.map(({ part, start, end }) => ({
+        type: "Feature" as const,
+        properties: { mode: part.mode, kind: part.type, color: part.color ?? "", accent: routeColor((start + end) / 2, theme) },
+        geometry: { type: "LineString" as const, coordinates: part.path },
+      })),
+    };
+
+    const rides = route?.legs.filter(leg => leg.kind === "ride") ?? [];
+    const stops = rides.flatMap((leg, i) => {
+      const ids = i === rides.length - 1 ? [leg.fromPlatform, leg.toPlatform] : [leg.fromPlatform];
+      return ids.flatMap((id, j) => {
+        const station = network.platforms.get(id);
+        if (!station) return [];
+        const role = j === 1 ? "하차" : i === 0 ? "승차" : "환승";
+        return [{
+          type: "Feature" as const,
+          properties: { role, label: role + " · " + station.name, color: network.services.get(leg.service)?.color ?? "#52656a" },
+          geometry: { type: "Point" as const, coordinates: station.coordinate },
+        }];
+      });
+    });
+
+    const stopsCollection: GeoJSON.FeatureCollection<GeoJSON.Point> = {
+      type: "FeatureCollection",
+      features: stops,
+    };
+
+    return { segments: computedSegments, routeGeoJson: routeCollection, stopsGeoJson: stopsCollection };
+  }, [parts, theme, route, network]);
+
   return <>
-    <Source id="travel-route" type="geojson" data={{type:"FeatureCollection",features:segments.map(({part,start,end})=>({
-      type:"Feature",properties:{mode:part.mode,kind:part.type,color:part.color ?? "",accent:routeColor((start+end)/2,theme)},
-      geometry:{type:"LineString",coordinates:part.path}}))}}>
+    <Source id="travel-route" type="geojson" data={routeGeoJson}>
+      {/* 110ms 9fps 점선 타이머 대신 매끄러운 얇은 중심 하이라이트로 덜컥거림을 제거한다. */}
       <Layer id={flowId} type="line" layout={cap} filter={["==",["get","kind"],"rail"]}
-        paint={{"line-color":"#fff","line-width":1.5,"line-opacity":.8,"line-dasharray":dashSteps[0]}}/>
+        paint={{"line-color":"#fff","line-width":1.4,"line-opacity":dark ? .45 : .55}}/>
       <Layer id="travel-route-corridor" type="line" beforeId={flowId} layout={cap}
         filter={["in",["get","kind"],["literal",["rail","bus","street"]]]}
         paint={{"line-color":["get","accent"],"line-opacity":dark ? .32 : .23,
@@ -96,7 +106,7 @@ export function JourneyTrace({parts,theme,route,network}: {
           paint={{"line-color":dark ? "#132b2e" : "#fff","line-width":2.5,"line-dasharray":[.1,2.4]}}/>}
       </Source>;
     })}
-    <Source id="travel-boarding-stops" type="geojson" data={{type:"FeatureCollection",features:stops}}>
+    <Source id="travel-boarding-stops" type="geojson" data={stopsGeoJson}>
       <Layer id="travel-boarding-ring" type="circle" paint={{"circle-radius":5,"circle-color":"#fff","circle-stroke-color":["get","color"],"circle-stroke-width":3}}/>
       <Layer id="travel-transfer-ring" type="circle" beforeId="travel-boarding-ring" filter={["==",["get","role"],"환승"]}
         paint={{"circle-radius":10,"circle-color":dark ? "#101c23" : "#fff","circle-stroke-color":dark ? "#fff" : "#233840","circle-stroke-width":2}}/>

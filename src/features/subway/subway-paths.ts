@@ -1,6 +1,7 @@
 import { getLine1SectionColor, splitLine1Path } from "./line-1-track-sections";
 import { trackContrast, trackRanges, type TrackPosition } from "./track-position";
 import { PathLayer, ScatterplotLayer } from "@deck.gl/layers";
+import { PathStyleExtension, type PathStyleExtensionProps } from "@deck.gl/extensions";
 import { LayerExtension, MapView, type LayersList } from "@deck.gl/core";
 import {
   SEOUL_SUBWAY_OSM_NETWORK,
@@ -25,7 +26,7 @@ interface SubwayRoutePath {
   highlightColor: [red: number, green: number, blue: number];
 }
 
-interface SubwayRouteLayerProps {
+interface SubwayRouteLayerProps extends PathStyleExtensionProps<SubwayRoutePath> {
   beforeId?: string;
 }
 
@@ -196,9 +197,12 @@ class SubwayDepthExtension extends LayerExtension {
   }
 }
 
+const subwayDepthExtension = new SubwayDepthExtension();
+const subwayDashExtension = new PathStyleExtension({ dash: true });
+
 export const trackLayerProps = {
   beforeId: SUBWAY_STATION_LABEL_LAYER_ID,
-  extensions: [new SubwayDepthExtension()],
+  extensions: [subwayDepthExtension],
   // 반투명 띠는 깊이를 쓰지 않는다. 레이어 인덱스에 따른 기본 오프셋도 벽 앞으로 당기지 않게 한다.
   parameters: { depthWriteEnabled: false, depthCompare: "less-equal" as const },
   getPolygonOffset: (): [number, number] => [0, 0],
@@ -228,9 +232,12 @@ function createSubwayRoutePathLayers(
     const style = visualStyle[part];
     return new PathLayer<SubwayRoutePath, SubwayRouteLayerProps>({
       ...trackLayerProps,
+      extensions: [subwayDepthExtension, subwayDashExtension],
       id: `seoul-subway-route-${part}`,
       data: routePaths,
       getPath: route => route.elevatedPath,
+      getDashArray: route => (!overview && route.position === "underground" ? [6, 4.5] : [0, 0]),
+      dashJustified: true,
       getColor: route => {
         const contrast = trackContrast(route.position);
         const alpha = style.alpha * (overview ? Math.max(0.88, contrast) : contrast);
@@ -249,6 +256,7 @@ function createSubwayRoutePathLayers(
       updateTriggers: {
         getColor: [style.alpha, overview, focusedLineId, theme],
         getWidth: [style.width, overview, focusedLineId],
+        getDashArray: [overview],
       },
       widthUnits: "pixels",
       widthMinPixels: style.minWidth,
@@ -644,15 +652,15 @@ function createSubwayVisualStyle(
         },
         stationCircle: {
           isVisible: true,
-          glow: { radius: 5.8, minRadius: 3, maxRadius: 6.4, alpha: 22 },
-          border: { radius: 4.5, minRadius: 2.5, maxRadius: 5.1, alpha: 245 },
-          gap: { radius: 3.1, minRadius: 1.6, maxRadius: 3.6, alpha: 255 },
-          core: { radius: 2.6, minRadius: 1.3, maxRadius: 3.1, alpha: 255 },
+          glow: { radius: 3.4, minRadius: 1.8, maxRadius: 4.0, alpha: 12 },
+          border: { radius: 2.9, minRadius: 1.6, maxRadius: 3.5, alpha: 225 },
+          gap: { radius: 1.45, minRadius: 0.7, maxRadius: 1.8, alpha: 215 },
+          core: { radius: 1.15, minRadius: 0.55, maxRadius: 1.5, alpha: 240 },
           highlight: {
-            radius: 0.9,
-            minRadius: 0.4,
-            maxRadius: 1.1,
-            alpha: 36,
+            radius: 0.45,
+            minRadius: 0.2,
+            maxRadius: 0.6,
+            alpha: 24,
           },
         },
       };

@@ -112,15 +112,12 @@ export default function XrayInspection({ request, stationId, theme, close }: Pro
 
   useEffect(() => {
     const camera = inspectionCamera(map);
-    let raf = 0, previousFrame = -Infinity;
+    let raf = 0;
     const cancel = () => finish.current();
     const escape = (e: KeyboardEvent) => { if (e.key === "Escape") cancel(); };
     const gesture = (e: { originalEvent?: unknown }) => { if (e.originalEvent) cancel(); };
     function tick() {
       const now = performance.now();
-      // 차량 레이어와 같은 24fps에서 추적하고, 정차한 좌표에는 카메라 이벤트를 보내지 않는다.
-      if (now - previousFrame + .5 < 1000 / 24) { raf = requestAnimationFrame(tick); return; }
-      previousFrame = now;
       const mode = viewModeRef.current;
       const pose = train && trainFrame(train, clock.now(), map.getCanvas().clientWidth, mode === "close");
       if (train && !pose) { cancel(); return; }

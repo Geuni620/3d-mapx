@@ -39,7 +39,14 @@ export default function BusVehicles({ theme, rides, band }: { theme: MapTheme; r
     activeVehicle.current=null;
     renderer.current?.select(null);
     select(null);
-    if (previousCamera.current) current?.getMap().jumpTo(previousCamera.current);
+    if (previousCamera.current) {
+      const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+      current?.getMap().easeTo({
+        ...previousCamera.current,
+        duration: reduced ? 0 : 450,
+        easing: t => 1 - (1 - t) ** 3,
+      });
+    }
     previousCamera.current=null;
   },[current]);
   useEffect(()=>{

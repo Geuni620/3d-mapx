@@ -83,11 +83,15 @@ export function createSubwayTrainModel({
   onTextureLoad,
 }: CreateSubwayTrainModelOptions): SubwayTrainModel {
   const materials = createSubwayTrainMaterials(lineColor, bodyColor, onTextureLoad);
-  // 터널에 들어간 차량의 외장 조도를 낮추고 객실 발광은 유지한다.
+  // 터널에 들어간 차량은 지상 불투명 차체와 즉시 구분되도록 쿨톤 반투명 투시 재질을 쓴다.
   const tunnelBody = materials.body.clone();
   const tunnelSkin = materials.skin.clone();
   tunnelBody.color.set(TUNNEL_BODY_TINT).multiply(materials.body.color);
+  tunnelBody.transparent = true;
+  tunnelBody.opacity = 0.72;
   tunnelSkin.color.set(TUNNEL_BODY_TINT);
+  tunnelSkin.transparent = true;
+  tunnelSkin.opacity = 0.76;
   const geometries = new Map<string, BufferGeometry>();
   function part(name: string, key: string, build: () => BufferGeometry, material: Material) {
     const geometry = geometries.get(key) ?? build();
