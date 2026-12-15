@@ -17,6 +17,7 @@ import { CapitalRailLayers, REGIONAL_LABEL, REGIONAL_STOP } from "./capital-rail
 import { INTERCHANGE_STOP, InterchangeStationLayers } from "./interchange-station-layers";
 import { TunnelPortalLayers } from "./tunnel-portal-layers";
 import { UserLocationControl } from "./user-location-control";
+import { MapCameraControl } from "./map-camera-control";
 import { ActiveTrainRoute } from "./active-train-route";
 import { trainLineNumber } from "../features/subway/train-active-route";
 import type { InspectableTrain, InspectionRequest } from "../features/subway/xray/xray-state";
@@ -200,6 +201,11 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,vehic
         onInspectXray={train => { setActiveTrain(null); inspect({ train }); }}
       />
     )}
+    <MapCameraControl
+      hidden={Boolean(inspection.request) || closeup || Boolean(effectiveActiveTrain)}
+      locateHidden={travel}
+      onCameraChange={onUserMove}
+    />
     <UserLocationControl
       theme={theme}
       hidden={travel || Boolean(inspection.request) || closeup || Boolean(effectiveActiveTrain)}
