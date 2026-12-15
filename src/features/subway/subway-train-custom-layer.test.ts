@@ -130,9 +130,9 @@ it("재생 타이머는 지도 프레임만 요청하고 빈 화면·일시정�
   expect(f.map.triggerRepaint).toHaveBeenCalledOnce();
   f.content.update.mockReturnValue(true);
   f.draw();
-  f.advanceFrame(35);
+  f.advanceFrame(12);
   expect(f.map.triggerRepaint).toHaveBeenCalledOnce();
-  f.advanceFrame(8);
+  f.advanceFrame(6);
   expect(f.map.triggerRepaint).toHaveBeenCalledTimes(2);
   expect(f.renderer.render).toHaveBeenCalledOnce();
   f.clock.togglePlaying();

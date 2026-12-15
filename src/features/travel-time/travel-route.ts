@@ -16,7 +16,7 @@ export type TravelEndpoint =
 
 /** 역 밖 구간에 허용하는 수단. 버스·따릉이 등의 내부 보행은 해당 수단의 시간에 포함한다. */
 export interface TravelOptions { modes: AccessMode[] }
-export interface AccessComparison { mode: AccessMode | "auto" | "car-only"; route: TravelRoute | null }
+export interface AccessComparison { mode: AccessMode | "auto" | "transit" | "car-only"; route: TravelRoute | null }
 
 export const BREAKDOWN_KEYS = [
   "walkAccess", "entry", "wait", "ride", "transferWalk", "transferWait", "exit", "walkEgress",
@@ -204,6 +204,7 @@ function routeChoices(
     if (!leg) return;
     const route = () => summarizeRoute(network, [], leg);
     consider(mode === "car" ? "car-only" : mode, leg.seconds, route);
+    if (mode === "walk" || mode === "bus") consider("transit", leg.seconds, route);
     consider("auto", leg.seconds, route);
   }
   if (origin.kind === "point" && destination.kind === "point" && modes.includes("walk")
@@ -238,6 +239,9 @@ function routeChoices(
       const seconds = label.cost + (end.leg?.seconds ?? 0);
       const route = () => summarizeRoute(network, railSteps(label), label.start.leg, end.leg, label.start.complex.id, end.complex.id);
       consider("auto", seconds, route);
+      if ((first === "walk" || first === "bus") && (last === "walk" || last === "bus")) {
+        consider("transit", seconds, route);
+      }
       // 환승주차는 출발 쪽에만 적용한다. 나머지 수단별 행에는 반대쪽의 도보를 조합한다.
       if (first === "car" || first === last || last === "walk") consider(first, seconds, route);
       else if (first === "walk") consider(last, seconds, route);
@@ -255,12 +259,12 @@ export function findTravelRoute(
   return routeChoices(network, origin, destination, modes).get("auto")?.route() ?? null;
 }
 
-/** auto는 단독 주행과 혼합 여정을 포함한 최단, car는 철도를 탄 환승주차, car-only는 단독 주행이다. */
+/** auto는 단독 주행과 혼합 여정을 포함한 최단, transit은 버스·지하철·도보 대중교통 통합 최단, car는 환승주차, car-only는 단독 주행이다. */
 export function compareAccessModes(
   network: TravelNetwork, origin: TravelEndpoint, destination: TravelEndpoint, buses = getBusNetwork(), streets?: StreetPaths,
 ): AccessComparison[] {
   const choices = routeChoices(network, origin, destination, ACCESS_MODES, buses, streets);
-  return (["auto", ...ACCESS_MODES, "car-only"] as const).map(mode => ({
+  return (["auto", "transit", ...ACCESS_MODES, "car-only"] as const).map(mode => ({
     mode, route: choices.get(mode)?.route() ?? null,
   }));
 }

@@ -93,7 +93,7 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
   it("파주의 일곱 총시간을 표시하고 버스·GTX-A·도보 구간에 아이콘, 시간, 추정 근거를 붙인다", () => {
     openTrip(paju);
     expect(choices().getAllByRole("button").map(item => item.textContent)).toEqual([
-      "자동 최적60분", "도보·대중교통이용 불가", "자전거이용 불가", "따릉이이용 불가", "버스173분", "환승주차60분", "승용차 단독69분",
+      "자동 최적60분", "대중교통 통합173분", "도보·철도이용 불가", "자전거이용 불가", "따릉이이용 불가", "버스173분", "환승주차60분", "승용차 단독69분",
     ]);
     expect(modes()).toEqual(["rail"]);
     fireEvent.click(button("버스 173분"));
@@ -208,7 +208,7 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
   it("선택 수단만 불가능할 때 대체 수단을 고를 수 있고 도착지 미선택 시 빈 경로 경고를 숨긴다", () => {
     openTrip(paju, "walk");
     expect(screen.queryByText(/경로 없음/)).toBeNull();
-    expect(screen.getByText(/도보·대중교통 이용 불가 · 다른 수단/)).toBeTruthy();
+    expect(screen.getByText(/도보·철도 이용 불가 · 다른 수단/)).toBeTruthy();
     fireEvent.click(button("버스 173분"));
     expect(legs().textContent).toContain("GTX-A");
     fireEvent.click(screen.getByRole("button", { name: "다시 선택" }));
@@ -343,8 +343,9 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
 
   it("지점 쌍의 첫 대표 숫자는 고를 수 있는 수단 중 가장 빠른 값이고 경로·연도 값도 같은 수단을 따른다", () => {
     openTrip("@37.64400_127.12500,@37.49900_127.03000");
-    expect(cardModes()).toEqual(["auto", "walk", "bike", "ddareungi", "bus", "car", "car-only"]);
-    expect(button(/도보·대중교통 \d+분/).hasAttribute("disabled")).toBe(false);
+    expect(cardModes()).toEqual(["auto", "transit", "walk", "bike", "ddareungi", "bus", "car", "car-only"]);
+    expect(button(/도보·철도 \d+분/).hasAttribute("disabled")).toBe(false);
+    expect(button(/대중교통 통합 \d+분/).hasAttribute("disabled")).toBe(false);
     expect(pressed()).toEqual(["auto"]);
     const fastest = Math.min(...cardModes().flatMap(mode => cardMinutes(mode) ?? []));
     expect(totalMinutes()).toBe(fastest);
@@ -357,7 +358,7 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
 
   it("지점 쌍에서 수단을 직접 고르면 링크로 다시 열어도 그 수단을 대표로 유지한다", () => {
     openTrip("@37.64400_127.12500,@37.49900_127.03000");
-    fireEvent.click(button(/도보·대중교통/));
+    fireEvent.click(button(/도보·철도/));
     const walk = cardMinutes("walk");
     expect(totalMinutes()).toBe(walk);
     expect(new URL(location.href).searchParams.get("access")).toBe("walk");
@@ -365,12 +366,12 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
     openTrip("@37.64400_127.12500,@37.49900_127.03000", "walk");
     expect(pressed()).toEqual(["walk"]);
     expect(totalMinutes()).toBe(walk);
-    expect(screen.getByText("2026년 예상 · 도보·대중교통")).toBeTruthy();
+    expect(screen.getByText("2026년 예상 · 도보·철도")).toBeTruthy();
   });
 
   it("역에서 출발하면 출발 쪽에만 붙는 환승주차를 그리지 않고 도착 쪽 수단은 남긴다", () => {
     openTrip("공덕,@37.57040_126.88000");
-    expect(cardModes()).toEqual(["auto", "walk", "bike", "ddareungi", "bus", "car-only"]);
+    expect(cardModes()).toEqual(["auto", "transit", "walk", "bike", "ddareungi", "bus", "car-only"]);
     expect(pressed()).toEqual(["auto"]);
   });
 

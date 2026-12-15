@@ -39,7 +39,7 @@
 
 | 적용 노선 | 원본 | 사용한 판본 |
 | --- | --- | --- |
-| 9호선 | [서울교통공사 15098251](https://www.data.go.kr/data/15098251/fileData.do)의 9호선 행 | 2026-09-01. 노선 파일의 `dataDate`에는 `1509-82-51`이 잘못 들어 있다. [9호선 파일](../src/features/travel-time/data/regional-timing/l9.json)의 원본 SHA-256이 1~8호선 시간표와 일치하며 포털에도 기준일이 명시돼 있다. |
+| 9호선 | [서울교통공사 15098251](https://www.data.go.kr/data/15098251/fileData.do)의 9호선 행 | 2026-09-01. 원본 SHA-256이 1~8호선 시간표와 일치해 같은 기준일을 쓴다. 파일명 끝의 2026-09-14는 포털 수정일이다. |
 | 경의중앙·경춘·수인분당·경강·서해선 | [KRIC 한국철도공사 운행정보 · 6](https://data.kric.go.kr/rips/M_01_01/detail.do?id=6) | 2026-05-31 |
 | 공항철도 | [KRIC 공항철도 · 7](https://data.kric.go.kr/rips/M_01_01/detail.do?id=7) | 2025-12-31 |
 | 신분당선 | [KRIC 신분당선 · 15](https://data.kric.go.kr/rips/M_01_01/detail.do?id=15) | 2026-09-30 |

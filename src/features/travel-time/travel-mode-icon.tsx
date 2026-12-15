@@ -25,6 +25,10 @@ export function TravelModeIcon({ mode }: { mode: ComparisonMode | "rail" | "tran
     case "transfer":
       shape = <path d="M3 8h17l-4-4m5 12H4l4 4" />;
       break;
+    case "transit":
+      shape = <><rect x="3" y="4" width="11" height="14" rx="3" /><path d="M3 11h11M6 15h.5M10.5 15h.5M6 18l-1.5 2.5M11 18l1.5 2.5" />
+        <path d="M16 7h4a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-4M16 12h5M18.5 16v2" /></>;
+      break;
     case "auto":
       shape = <><circle cx="5" cy="18" r="2.5" /><circle cx="19" cy="6" r="2.5" />
         <path d="M5 15.5V10a4 4 0 0 1 4-4h3m-4.5 12H14a5 5 0 0 0 5-5V8.5" /></>;

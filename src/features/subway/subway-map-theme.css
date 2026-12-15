@@ -171,6 +171,12 @@
 .map-selection>div {display:flex;gap:12px;align-items:center;justify-content:space-between;}
 .map-selection strong {font-size:15px;font-weight:700;}
 .map-selection small,.station-map-key {font-size:11px;color:var(--map-control-muted);}
+.station-map-key {display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.station-key-item {display:inline-flex;align-items:center;gap:5px;color:var(--map-control-ink);font-weight:600;}
+.station-key-solid {display:inline-block;width:16px;height:3px;border-radius:999px;background:var(--map-control-accent);}
+.station-key-dash {display:inline-block;width:18px;height:0;border-top:2px dashed color-mix(in srgb,var(--map-control-accent) 70%,var(--map-control-muted));}
+.station-key-portal {display:inline-block;width:10px;height:8px;border:1.8px solid #38bdf8;border-bottom:0;border-radius:6px 6px 0 0;}
+.station-key-extra {color:var(--map-control-muted);}
 .map-selection button,.map-selection select,.map-selection a {font:inherit;cursor:pointer;}
 /* 동작(승강장 보기 등)은 초록 글자, 출처 링크는 회색 밑줄로 낮춰 둘을 구분한다. */
 .map-selection-actions button {color:var(--map-control-accent);font-weight:500;}
@@ -220,9 +226,16 @@
 .track-position-key span:nth-child(2)::before { height: 2px; opacity: .42; }
 .track-position-key span:nth-child(3)::before { opacity: .7; }
 
-@media (max-width: 420px) {
+@media (max-width: 720px) {
   .subway-theme-switch { top: 10px; right: 10px; }
-  .subway-theme-options button { min-height: 40px; padding-inline: 8px; }
+  .subway-theme-switch > .subway-pulse-toggle { padding-inline: 10px; min-height: 36px; font-size: 12.5px; }
+  .subway-theme-switch > .subway-theme-options .subway-theme-cycle { min-height: 36px; min-width: 36px; }
+  .map-search-menu { inset: 58px 10px auto auto; width: min(340px, calc(100vw - 20px)); }
+}
+
+@media (max-width: 420px) {
+  .subway-theme-switch { top: 10px; right: 10px; padding: 3px; gap: 3px; }
+  .subway-theme-switch > .subway-pulse-toggle { padding-inline: 8px; font-size: 12px; }
 }
 
 .subway-map[data-map-theme="light"] .line2-depot b { background: #fcfaf0ee; color: #43381d; }
@@ -297,3 +310,441 @@
 .bus-selection li::marker {color:var(--bus-ink);}
 @media(max-width:720px){.bus-selection{top:95px;left:8px;}}
 @media(max-width:720px){.bus-motion-key{top:62px;left:8px;}}
+
+/* 내 위치 마커(3D 건물 위 상시 노출)와 열차 비콘 */
+.user-location-pin {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  pointer-events: none;
+}
+
+.user-location-pulse {
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--user-loc-color, #2563eb) 24%, transparent);
+  border: 1.5px solid color-mix(in srgb, var(--user-loc-color, #2563eb) 55%, transparent);
+  animation: location-pulse 2.2s ease-out infinite;
+}
+
+.user-location-core {
+  position: relative;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: var(--user-loc-color, #2563eb);
+  border: 3px solid #ffffff;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.42);
+}
+
+.active-train-beacon {
+  display: block;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--active-train-color, #00a84d);
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--active-train-color, #00a84d) 28%, transparent), 0 2px 8px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+
+@keyframes location-pulse {
+  0% { transform: scale(0.75); opacity: 0.9; }
+  75% { transform: scale(1.28); opacity: 0.12; }
+  100% { transform: scale(1.28); opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .user-location-pulse { animation: none; }
+}
+
+/* 내 위치 버튼과 주변 역 안내 배너 */
+.map-locate-button {
+  position: absolute;
+  z-index: 6;
+  right: 16px;
+  bottom: calc(44px + env(safe-area-inset-bottom, 0px));
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--map-control-edge);
+  border-radius: 12px;
+  background: var(--map-control-bg);
+  color: var(--map-control-ink);
+  box-shadow: var(--map-control-shadow);
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.map-locate-button[data-active="true"] {
+  color: #2563eb;
+  border-color: color-mix(in srgb, #2563eb 55%, var(--map-control-edge));
+}
+
+.subway-map[data-map-theme="dark"] .map-locate-button[data-active="true"] {
+  color: #60a5fa;
+  border-color: color-mix(in srgb, #60a5fa 60%, var(--map-control-edge));
+}
+
+.map-locate-button[aria-busy="true"] {
+  opacity: 0.72;
+  cursor: progress;
+}
+
+.map-locate-button:focus-visible {
+  outline: 2px solid var(--map-control-accent);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) {
+  .map-locate-button:hover {
+    background: var(--map-control-surface);
+  }
+}
+
+.map-location-banner {
+  position: absolute;
+  z-index: 6;
+  left: 14px;
+  bottom: calc(36px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(360px, calc(100vw - 84px));
+  padding: 9px 12px;
+  border: 1px solid var(--map-control-edge);
+  border-radius: 12px;
+  background: var(--map-control-bg);
+  color: var(--map-control-ink);
+  box-shadow: var(--map-control-shadow);
+  font: 500 12px/1.35 system-ui, sans-serif;
+}
+
+.map-location-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--nearby-line-color, #2563eb);
+  flex: 0 0 auto;
+}
+
+.map-location-copy {
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+
+.map-location-copy strong {
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.map-location-copy small {
+  font-size: 11px;
+  color: var(--map-control-muted);
+}
+
+.map-location-action {
+  flex: 0 0 auto;
+  padding: 5px 9px;
+  border: 1px solid var(--map-control-edge);
+  border-radius: 8px;
+  background: var(--map-control-surface);
+  color: var(--map-control-accent);
+  font-size: 11.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.map-location-close,
+.map-location-banner > button:last-child {
+  flex: 0 0 auto;
+  min-width: 24px;
+  min-height: 24px;
+  color: var(--map-control-muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* 열차 클릭 내비게이션 Active 경로 하단 카드 (중립 표면 + 노선색 포인트) */
+.active-train-card {
+  position: absolute;
+  z-index: 8;
+  left: 16px;
+  bottom: calc(32px + env(safe-area-inset-bottom, 0px));
+  width: min(344px, calc(100vw - 24px));
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 16px;
+  background:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--active-train-color, #3b82f6) 14%, transparent), transparent 58%),
+    rgba(17, 20, 24, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  color: #f4f6f8;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  font: 500 12px/1.4 system-ui, sans-serif;
+}
+
+.subway-map[data-map-theme="light"] .active-train-card {
+  border-color: rgba(15, 23, 42, 0.1);
+  background:
+    radial-gradient(120% 90% at 0% 0%, color-mix(in srgb, var(--active-train-color, #3b82f6) 10%, transparent), transparent 58%),
+    rgba(255, 255, 255, 0.94);
+  color: #111827;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.active-train-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.active-train-badge {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: var(--active-train-color, #3b82f6);
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 800;
+  flex: 0 0 auto;
+  box-shadow: 0 2px 10px color-mix(in srgb, var(--active-train-color, #3b82f6) 40%, transparent);
+}
+
+.active-train-title {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.active-train-title-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.active-train-title strong {
+  font-size: 14px;
+  font-weight: 750;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.active-train-chip {
+  flex: 0 0 auto;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.subway-map[data-map-theme="light"] .active-train-chip {
+  background: rgba(15, 23, 42, 0.07);
+  color: #475569;
+}
+
+.active-train-title small {
+  font-size: 11.5px;
+  color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.subway-map[data-map-theme="light"] .active-train-title small {
+  color: #64748b;
+}
+
+.active-train-close {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.06);
+  color: #94a3b8;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background-color 140ms ease, color 140ms ease;
+}
+
+.active-train-close:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.subway-map[data-map-theme="light"] .active-train-close {
+  background: rgba(15, 23, 42, 0.05);
+  color: #64748b;
+}
+
+.subway-map[data-map-theme="light"] .active-train-close:hover {
+  background: rgba(15, 23, 42, 0.1);
+  color: #0f172a;
+}
+
+.active-train-progress {
+  position: relative;
+  height: 4px;
+  margin-top: 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.subway-map[data-map-theme="light"] .active-train-progress {
+  background: rgba(15, 23, 42, 0.1);
+}
+
+.active-train-progress span {
+  position: relative;
+  display: block;
+  height: 100%;
+  min-width: 6px;
+  border-radius: inherit;
+  background: var(--active-train-color, #3b82f6);
+}
+
+.active-train-progress span::after {
+  content: "";
+  position: absolute;
+  right: -3px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid var(--active-train-color, #3b82f6);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--active-train-color, #3b82f6) 32%, transparent);
+}
+
+.active-train-endpoints {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 10.5px;
+  color: #94a3b8;
+}
+
+.active-train-endpoints b {
+  color: #e2e8f0;
+  font-weight: 600;
+}
+
+.subway-map[data-map-theme="light"] .active-train-endpoints {
+  color: #64748b;
+}
+
+.subway-map[data-map-theme="light"] .active-train-endpoints b {
+  color: #1e293b;
+}
+
+.active-train-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.active-train-primary,
+.active-train-secondary {
+  flex: 1;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: transform 120ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+
+.active-train-primary:active,
+.active-train-secondary:active {
+  transform: scale(0.98);
+}
+
+.active-train-primary {
+  flex: 1.12;
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+.active-train-primary:hover {
+  background: #ffffff;
+}
+
+.subway-map[data-map-theme="light"] .active-train-primary {
+  background: #111827;
+  color: #ffffff;
+}
+
+.subway-map[data-map-theme="light"] .active-train-primary:hover {
+  background: #1f2937;
+}
+
+.active-train-secondary {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  color: #e2e8f0;
+}
+
+.active-train-secondary:hover {
+  background: rgba(255, 255, 255, 0.11);
+}
+
+.subway-map[data-map-theme="light"] .active-train-secondary {
+  background: rgba(15, 23, 42, 0.04);
+  border-color: rgba(15, 23, 42, 0.1);
+  color: #1e293b;
+}
+
+.subway-map[data-map-theme="light"] .active-train-secondary:hover {
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.subway-map:has(.map-location-banner) .station-map-key,
+.subway-map:has(.active-train-card) .station-map-key {
+  display: none;
+}
+
+@media (max-width: 640px) {
+  .map-intro {
+    max-width: calc(100vw - 76px);
+    bottom: calc(62px + env(safe-area-inset-bottom, 0px));
+  }
+  .map-locate-button {
+    right: 12px;
+    bottom: calc(62px + env(safe-area-inset-bottom, 0px));
+    width: 44px;
+    height: 44px;
+  }
+  .map-location-banner {
+    left: 12px;
+    bottom: calc(62px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 76px);
+  }
+  .active-train-card {
+    left: 12px;
+    right: 12px;
+    width: auto;
+    bottom: calc(58px + env(safe-area-inset-bottom, 0px));
+  }
+}

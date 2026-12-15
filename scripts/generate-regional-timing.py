@@ -222,7 +222,12 @@ def generate(line_id, source, sources_dir):
         path = next(sources_dir.glob(source["file"] + "*.csv"))
         trips, meta = seoul_metro_trips(path, source["line"])
         files.append(path)
-        data_date = re.search(r"(\d{8})", path.name).group(1)
+        # 파일명 끝은 포털 수정일이다. 동일 원본이면 1~8호선과 기준일을 맞춘다.
+        timetable = json.loads((ROOT / "src/features/subway/data/subway-timetable.json").read_text())
+        if hashlib.sha256(path.read_bytes()).hexdigest() == timetable["sha256"]:
+            data_date = timetable["edition"]
+        else:
+            data_date = re.search(r"_(\d{8})\.csv$", path.name).group(1)
     elif source["kind"] == "kric":
         path = next(sources_dir.glob(source["file"] + "*.xlsx"))
         trips, meta, data_date = kric_trips(path, source.get("kricLines"))

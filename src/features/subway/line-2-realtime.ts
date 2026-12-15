@@ -94,6 +94,11 @@ function liveRun(base: ScheduledTrain) {
       const item = correctionAt(time);
       return item?.inferred && time < item.fallback.start ? item.sourceNumber : undefined;
     },
+    realtimeDelaySeconds(time) {
+      const item = correctionAt(time);
+      if (!item || time >= item.fallback.start) return null;
+      return Math.round(-item.scheduleOffset / 1_000);
+    },
     serviceClock: { toSchedule, toWallTime },
     getLeadPose(time) {
       const motion = getMotion(time);

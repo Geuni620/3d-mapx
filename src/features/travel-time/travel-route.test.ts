@@ -150,7 +150,7 @@ describe("실데이터 연도별 경로", () => {
   it.each(networks.map(network => [network.year, network] as const))("%i년 외곽 출발점에서 자전거·버스·환승주차와 단독 주행을 비교한다", (_year, network) => {
     expect(nearbyComplexes(network, paju.coordinate)).toHaveLength(0);
     const rows = compareAccessModes(network, paju, nearSeoul);
-    expect(rows.map(row => row.mode)).toEqual(["auto", "walk", "bike", "ddareungi", "bus", "car", "car-only"]);
+    expect(rows.map(row => row.mode)).toEqual(["auto", "transit", "walk", "bike", "ddareungi", "bus", "car", "car-only"]);
     const byMode = new Map(rows.map(row => [row.mode, row.route]));
     expect(byMode.get("walk")).toBeNull();
     expect(byMode.get("ddareungi")).toBeNull();
@@ -177,7 +177,7 @@ describe("실데이터 연도별 경로", () => {
     for (const network of networks) {
       const rows = compareAccessModes(network, origin, nearSeoul);
       expect(Object.fromEntries(rows.map(({ mode, route }) => [mode, route && Math.round(route.totalSeconds / 60)])))
-        .toEqual({ auto: 60, walk: null, bike: null, ddareungi: null, bus: 173, car: 60, "car-only": 69 });
+        .toEqual({ auto: 60, transit: 173, walk: null, bike: null, ddareungi: null, bus: 173, car: 60, "car-only": 69 });
       const trip = rows.find(row => row.mode === "bus")!.route!;
       expect(nearbyComplexes(network, origin.coordinate)).toHaveLength(0);
       expect(trip.legs[0]).toMatchObject({ role: "access", bus: [{
