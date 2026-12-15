@@ -1,5 +1,5 @@
 .xray-depth { display: grid; gap: 2px; }
-.xray-depth strong { font-variant-numeric: tabular-nums; font-weight: 650; }
+.xray-depth strong { font-variant-numeric: tabular-nums; font-weight: 600; }
 .xray-depth small { color: var(--map-control-muted); }
 .xray-card { position: absolute; z-index: 5; right: 16px; top: 76px; width: min(258px, calc(100% - 32px)); padding: 17px; border: 1px solid var(--map-control-edge); border-radius: var(--map-radius-panel); background: var(--map-control-bg); color: var(--map-control-ink); box-shadow: var(--map-panel-shadow); font: 500 13px/1.45 var(--map-font); }
 .xray-card header, .xray-card footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
