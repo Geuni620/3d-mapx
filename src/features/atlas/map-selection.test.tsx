@@ -16,6 +16,7 @@ import FocusedLineStops from "./focused-line-stops";
 import { focusStops, interchangeComplexes, interchangeLines, interchangeStationForComplex, interchangeTargets } from "./line-interchanges";
 import { findMapEntries } from "./map-search-data";
 import MapSearch from "./map-search";
+import { MapViewSheet } from "../../components/map-view-sheet";
 import { focusedOperatingLine, mapEntry, mapTrainLines, selectionUrl } from "./map-navigation";
 import StationMapFocus from "./station-map-focus";
 
@@ -129,13 +130,26 @@ it("역에서 노선 전체를 보아도 선택역과 환승 노선, 역으로 �
 });
 
 it("검색 결과·환승 링·번호/광역 역 라벨에 노선색 뱃지와 통일 스타일을 적용한다", () => {
-  const searchHtml = renderToStaticMarkup(<MapSearch choose={()=>{}} overview={()=>{}} plans={false} togglePlans={()=>{}}/>);
-  expect(searchHtml).toContain("line-badge");
-  expect(searchHtml).toContain("장래 철도 계획선");
+  const searchHtml = renderToStaticMarkup(<MapSearch choose={()=>{}}/>);
   expect(searchHtml).not.toContain("운행 노선");
   expect(searchHtml).toContain('placeholder="역·장래 철도 검색"');
-  // 더 보기는 높이 제한이 있는 결과 목록 밖, 목록이 닫힌 바로 뒤에 있어야 잘리지 않는다.
-  expect(searchHtml).toContain('</div><button type="button" class="map-search-more">더 보기</button>');
+  // 검색어와 범위가 비어 있을 때는 전체 825건 목록을 기본으로 펼치지 않는다.
+  expect(searchHtml).not.toContain("map-search-results");
+  const viewSheetHtml = renderToStaticMarkup(
+    <MapViewSheet
+      trains
+      toggleTrains={() => {}}
+      vehicles={false}
+      toggleVehicles={() => {}}
+      plans={false}
+      togglePlans={() => {}}
+      openXray={() => {}}
+      openOverview={() => {}}
+      overview={() => {}}
+    />,
+  );
+  expect(viewSheetHtml).toContain("장래 철도 계획선");
+  expect(viewSheetHtml).toContain("지하 엑스레이");
   expect(findMapEntries("2호선 구의역", "station")[0].color).toBe("#00A84D");
   expect(findMapEntries("GTX-A", "operating")[0].color).toBe("#9A6292");
 
