@@ -7,7 +7,8 @@ import { hasPhotographedFloor } from "../subway/station-facilities";
 import { siteForStation } from "../subway/station-sites";
 
 export type { AtlasSelection } from "./map-search-data";
-const groups = {station:"역",operating:"운행 노선",rail:"장래 철도"} as const;
+// 운행 노선 필터는 좌측 노선 범례가 전담하므로 탐색에서는 역과 장래 철도만 다룬다.
+const groups = {station:"역",rail:"장래 철도"} as const;
 const photos=new Set([...photographedStations,...observationByStation.keys()]);
 const imageGroups=[
   {label:"실사 외관",ids:new Set(siteForStation.keys())},
@@ -29,9 +30,9 @@ export default function MapSearch({choose,overview,openXray,openOverview,trains,
   const input=useRef<HTMLInputElement>(null);
   useEffect(()=>{input.current?.focus();},[]);
   const filter=group==="station" ? imageGroups.find(f=>f.label===imageGroup) : undefined;
-  const results=findMapEntries(query,group,filter?.ids);
+  const results=findMapEntries(query,group,filter?.ids).filter(entry=>entry.kind!=="operating");
   return <>
-    <input ref={input} type="search" aria-label="지도 검색" placeholder="역·노선·장래 철도 검색" value={query}
+    <input ref={input} type="search" aria-label="지도 검색" placeholder="역·장래 철도 검색" value={query}
       onChange={e=>{setQuery(e.target.value);setLimit(10);}}
       onKeyDown={e=>{if(e.key==="Enter" && !e.nativeEvent.isComposing && results[0]) {e.preventDefault();choose(results[0]);}}}/>
     <div className="map-search-scope"><select aria-label="검색 범위" value={group} onChange={e=>{setGroup(e.target.value);setLimit(10);}}>
@@ -40,9 +41,7 @@ export default function MapSearch({choose,overview,openXray,openOverview,trains,
         <option value="">모든 자료</option>{imageGroups.map(f=><option key={f.label} value={f.label}>{f.label} · {f.ids.size}</option>)}</select>}
       <small>{results.length.toLocaleString("ko-KR")}건</small></div>
     <div className="map-search-results">{results.slice(0,limit).map(e=><button key={e.kind+e.id} type="button" onClick={()=>choose(e)}>
-      {e.kind==="operating"
-        ? <><span className="line-badge" style={badgeStyle(e.color)}>{e.name}</span><small>{e.detail}</small></>
-        : <><span>{e.name}</span><span className="line-badge" data-kind={e.kind==="rail" ? "rail" : undefined} style={badgeStyle(e.color)}>{e.detail}</span></>}
+      <span>{e.name}</span><span className="line-badge" data-kind={e.kind==="rail" ? "rail" : undefined} style={badgeStyle(e.color)}>{e.detail}</span>
     </button>)}
       {!results.length && <p role="status">검색 결과가 없습니다.</p>}</div>
     {/* 스크롤 목록 안에 두면 목록 높이 제한에 잘려 끝까지 내려야만 보이므로 목록 바로 아래에 고정한다. */}
