@@ -1,0 +1,6 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["scripts/**/*.{js,mjs}"],
+  "project": ["src/**/*.{ts,tsx,css}", "scripts/**/*.{js,mjs}", "lint-rules/**/*.js"],
+  "ignoreExportsUsedInFile": true
+}

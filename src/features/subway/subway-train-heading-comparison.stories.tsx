@@ -41,8 +41,8 @@ function BeforeAfterStory() {
 
     const scene = mountCornerComparisonScene(canvas);
 
+    // 첫 오프셋은 아래 effect가 마운트 직후 같은 커밋에서 적용한다.
     sceneReference.current = scene;
-    scene.setOffsetMeters(offsetMeters);
     return () => scene.dispose();
   }, []);
 

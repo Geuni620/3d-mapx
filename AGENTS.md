@@ -45,6 +45,7 @@
 
 - `pnpm dev`: Vite 개발 서버를 시작한다.
 - `pnpm build`: TypeScript 빌드와 Vite 프로덕션 빌드를 실행한다.
-- `pnpm lint`: Oxlint를 실행한다.
+- `pnpm lint`: Oxlint를 실행한다. 기본 규칙 외에 저장소 규칙을 `lint-rules/3d-mapx-plugin.js`에 커스텀 규칙으로 둔다(예: `useMemo`·`useCallback`은 근거 주석이 있을 때만).
+- `pnpm knip`: 어디서도 쓰지 않는 파일·의존성·export를 찾는다. 기능을 지우거나 옮긴 뒤에 실행한다.
 
 현재 Oxlint는 linter로 설정되어 있다. `oxfmt`나 Prettier 같은 formatter를 명시적으로 추가하고 설정하기 전까지 저장 시 자동 포맷은 보장되지 않는다.
