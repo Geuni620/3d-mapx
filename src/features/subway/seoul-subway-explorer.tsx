@@ -270,7 +270,6 @@ export function SeoulSubwayExplorer() {
             togglePlans={togglePlans}
             openXray={openXray}
             openOverview={() => inspect({ mode: "overview", stationId: entry.selection?.kind === "station" ? entry.selection.id : "osm-node-5935738069" })}
-            overview={() => select(null)}
           />
         )}
       </div>

@@ -7,7 +7,6 @@ export function MapViewSheet({
   togglePlans,
   openXray,
   openOverview,
-  overview,
 }: {
   trains: boolean;
   toggleTrains: () => void;
@@ -17,7 +16,6 @@ export function MapViewSheet({
   togglePlans: () => void;
   openXray: () => void;
   openOverview: () => void;
-  overview: () => void;
 }) {
   return (
     <div className="map-view-sheet">
@@ -56,13 +54,6 @@ export function MapViewSheet({
           장래 철도 계획선 <b>{plans ? "켜짐" : "꺼짐"}</b>
         </button>
       </section>
-
-      <button type="button" className="map-view-reset" onClick={overview}>
-        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
-          <path d="M2.5 6V2.5H6M13.5 6V2.5H10M2.5 10v3.5H6M13.5 10v3.5H10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-        <span>수도권 전체 지도</span>
-      </button>
     </div>
   );
 }

@@ -145,7 +145,6 @@ it("검색 결과·환승 링·번호/광역 역 라벨에 노선색 뱃지와 �
       togglePlans={() => {}}
       openXray={() => {}}
       openOverview={() => {}}
-      overview={() => {}}
     />,
   );
   expect(viewSheetHtml).toContain("장래 철도 계획선");

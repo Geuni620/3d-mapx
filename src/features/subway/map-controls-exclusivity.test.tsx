@@ -114,7 +114,7 @@ describe("지도 상단 컨트롤 상호배타 동작", () => {
     expect(screen.getByRole("button", { name: "역·장래 철도 검색" }).getAttribute("aria-expanded")).toBe("false");
   });
 
-  it("보기 시트 안의 지하 엑스레이, 지하 전체 보기, 수도권 전체 지도를 누르면 보기 시트가 깔끔하게 닫힌다", () => {
+  it("보기 시트 안의 지하 엑스레이, 지하 전체 보기를 누르면 보기 시트가 깔끔하게 닫힌다", () => {
     const { container } = render(<SeoulSubwayExplorer />);
     const viewButton = screen.getByRole("button", { name: "보기" });
     const popover = container.querySelector("#map-view-sheet") as HTMLElement;
@@ -138,14 +138,5 @@ describe("지도 상단 컨트롤 상호배타 동작", () => {
     expect(viewButton.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByRole("button", { name: /지하 전체 보기/ })).toBeNull();
     expect(screen.getByTestId("mock-subway-map").getAttribute("data-inspection")).toBe("active");
-
-    // 수도권 전체 지도
-    hidePopover.mockClear();
-    dispatchBeforeToggle(popover, "open");
-    fireEvent.click(screen.getByRole("button", { name: "수도권 전체 지도" }));
-    expect(hidePopover).toHaveBeenCalled();
-    expect(viewButton.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByRole("button", { name: "수도권 전체 지도" })).toBeNull();
-    expect(screen.getByTestId("mock-subway-map").getAttribute("data-inspection")).toBe("none");
   });
 });

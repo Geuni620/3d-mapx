@@ -239,9 +239,7 @@
 .map-view-card strong {font-size:12px;font-weight:700;line-height:1.25;}
 .map-view-card span {font-size:10.5px;color:var(--map-control-muted);line-height:1.25;}
 .map-view-card:hover {border-color:color-mix(in srgb,var(--map-control-accent) 55%,var(--map-control-edge));background:color-mix(in srgb,var(--map-control-accent) 10%,var(--map-control-surface));}
-.map-view-reset {display:inline-flex;align-items:center;justify-content:center;gap:6px;width:100%;min-height:34px;padding:6px 10px;border:1px solid var(--map-control-edge);border-radius:9px;background:transparent;color:var(--map-control-muted);font:600 12px/1 var(--map-font);cursor:pointer;transition:background-color 140ms ease,color 140ms ease;}
-.map-view-reset:hover {background:var(--map-control-surface);color:var(--map-control-ink);}
-@media (prefers-reduced-motion: reduce) {.map-view-popover,.map-search-chip,.map-view-card,.map-view-reset {animation:none;transition:none;}}
+@media (prefers-reduced-motion: reduce) {.map-view-popover,.map-search-chip,.map-view-card {animation:none;transition:none;}}
 .map-settings .subway-theme-options button { flex: 1; }
 .map-settings .subway-theme-options small { color: var(--map-control-muted); font-weight: 500; }
 .map-settings > .subway-pulse-toggle { margin-top: 6px; }
