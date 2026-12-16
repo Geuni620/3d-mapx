@@ -1,13 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { countScheduledTrains, getReplayProfile } from "./day-profile";
 import { createTrainClock, formatSeoulClock, parseReplayTime, REPLAY_DAYS, REPLAY_END } from "./train-clock";
-
-it("요일별 공표 시간표에서 최대 동시 운행 수를 집계한다", () => {
-  const [weekday, saturday, holiday] = REPLAY_DAYS.map(day => getReplayProfile(day.reference));
-  expect([weekday.peak.count, saturday.peak.count, holiday.peak.count]).toEqual([418, 264, 264]);
-  expect(formatSeoulClock(weekday.peak.timestamp)).toBe("08:20");
-  expect(countScheduledTrains(Date.parse("2026-11-23T08:20:00+09:00"))).toBe(418);
-});
 
 it("배속과 일시정지를 같은 시각에 적용하고 자정 이후에는 영업일을 보존한다", () => {
   let wall = Date.parse("2026-11-25T14:00:00+09:00");

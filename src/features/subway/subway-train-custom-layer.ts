@@ -17,8 +17,8 @@ import { acquireMapRenderer, renderWithMapRenderer } from "../../app/shared-map-
 import type { ScheduledTrain } from "./line-2-timetable";
 import type { ModelSources } from "../cinematic/model-sources";
 import type { TimetableTrip } from "./subway-timetable";
-import { DETAIL_START, detailBlend } from "./line-2-main-simulation";
-import type { createTrainClock } from "../night-pulse/train-clock";
+import { DETAIL_START } from "./line-2-main-simulation";
+import type { createTrainClock } from "../../app/train-clock";
 import { SUBWAY_LINE_COLORS } from "./subway-constants";
 import { SUBWAY_TRAIN_LAYER_ID } from "./subway-layer-ids";
 import { getPlatformSide } from "./line-2-platform-side";
@@ -49,7 +49,6 @@ export type RenderedTrains = Set<ScheduledTrain | TimetableTrip>;
 interface SubwayTrainCustomLayerOptions {
   sources?: ModelSources;
   clock: Pick<ReturnType<typeof createTrainClock>, "now" | "getSnapshot" | "subscribe">;
-  pulse: boolean;
   renderedTrains: RenderedTrains;
   getLine2: (timestamp: number) => { trains: readonly ScheduledTrain[]; timestamp: number } | null;
   createContent: (scene: Scene, map: MapLibreMap) => TrainLayerContent;
@@ -58,7 +57,6 @@ interface SubwayTrainCustomLayerOptions {
 // 열차 모형과 이동 시뮬레이션을 MapLibre가 그릴 수 있는 Three.js 레이어로 묶는다.
 export function createSubwayTrainCustomLayer({
   clock,
-  pulse,
   renderedTrains,
   getLine2,
   createContent,
@@ -78,13 +76,10 @@ export function createSubwayTrainCustomLayer({
     north = 0,
     west = 0,
     east = 0;
-  let surface: HTMLCanvasElement | undefined;
-  let surfaceLost = false;
   let repaintFrame: number | undefined;
   let repaintDelay = 0;
   let unsubscribe: (() => void) | undefined;
   let wasPlaying = clock.getSnapshot().playing;
-  let lastWidth = 0, lastHeight = 0;
   const tunnelFloor = MIN_SUBWAY_RAIL_ALTITUDE - 2;
   let previousFloor: number | undefined;
 
@@ -197,25 +192,8 @@ export function createSubwayTrainCustomLayer({
     wasPlaying = playing;
   }
 
-  function surfaceContextChanged(event: Event) {
-    surfaceLost = event.type === "webglcontextlost";
-    cancelRepaint();
-    if (surfaceLost) renderedTrains.clear();
-    else map?.triggerRepaint();
-  }
-
-  function setCamera({ defaultProjectionData, nearZ, farZ }: CustomRenderMethodInput) {
+  function setCamera({ defaultProjectionData }: CustomRenderMethodInput) {
     camera.projectionMatrix.fromArray(defaultProjectionData.mainMatrix).multiply(localToMercator);
-    if (surface && map) {
-      // 야간 맥박의 전용 캔버스만 독립적인 지하 원거리 평면을 쓴다.
-      const far = farZ - MIN_SUBWAY_RAIL_ALTITUDE * map.transform.pixelsPerMeter / Math.cos(map.transform.pitchInRadians);
-      const depthScale = (far + nearZ) / (far - nearZ);
-      const m = camera.projectionMatrix.elements;
-      m[2] = depthScale * m[3];
-      m[6] = depthScale * m[7];
-      m[10] = depthScale * m[11];
-      m[14] = depthScale * m[15] - (depthScale + 1) * nearZ;
-    }
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   }
 
@@ -232,17 +210,8 @@ export function createSubwayTrainCustomLayer({
     content?.dispose();
     content = undefined;
     releaseLine2();
-    if (surface) {
-      renderer?.dispose();
-      surface.removeEventListener("webglcontextlost", surfaceContextChanged);
-      surface.removeEventListener("webglcontextrestored", surfaceContextChanged);
-      renderer?.forceContextLoss();
-      surface.remove();
-      surface = undefined;
-    } else {
-      releaseRenderer?.();
-      releaseRenderer = undefined;
-    }
+    releaseRenderer?.();
+    releaseRenderer = undefined;
     renderer = undefined;
     scene.clear();
     map = undefined;
@@ -252,29 +221,16 @@ export function createSubwayTrainCustomLayer({
     id: SUBWAY_TRAIN_LAYER_ID,
     type: "custom",
     renderingMode: "3d",
-    prerender: pulse ? undefined : includeTunnelDepth,
+    prerender: includeTunnelDepth,
     onAdd(nextMap, gl) {
       map = nextMap;
-      if (pulse) {
-        surface = document.createElement("canvas");
-        surface.className = "line2-train-surface night-pulse-detail";
-        surface.dataset.trainLayer = SUBWAY_TRAIN_LAYER_ID;
-        surface.setAttribute("aria-hidden", "true");
-        renderer = new WebGLRenderer({ canvas: surface, alpha: true, antialias: true });
-        renderer.setClearColor(0x000000, 0);
-        renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-        nextMap.getCanvas().after(surface);
-        surface.addEventListener("webglcontextlost", surfaceContextChanged);
-        surface.addEventListener("webglcontextrestored", surfaceContextChanged);
-      } else {
-        if (sources) sources.set(scene, localToMercator);
-        else {
-          const shared = acquireMapRenderer(nextMap, gl);
-          renderer = shared.renderer;
-          releaseRenderer = shared.release;
-        }
-        nextMap.on("render", restoreFloor);
+      if (sources) sources.set(scene, localToMercator);
+      else {
+        const shared = acquireMapRenderer(nextMap, gl);
+        renderer = shared.renderer;
+        releaseRenderer = shared.release;
       }
+      nextMap.on("render", restoreFloor);
       anchor = MercatorCoordinate.fromLngLat(nextMap.getCenter());
       localToMercator.makeScale(1, -1, 1).setPosition(anchor.x, anchor.y, anchor.z);
       const key = new DirectionalLight("#ffffff", 2.4);
@@ -286,11 +242,10 @@ export function createSubwayTrainCustomLayer({
       unsubscribe = clock.subscribe(clockChanged);
     },
     render(gl, input) {
-      if (!map || (!renderer && !sources) || !anchor || document.hidden || surfaceLost) return;
+      if (!map || (!renderer && !sources) || !anchor || document.hidden) return;
       const zoom = map.getZoom();
-      const opacity = pulse ? detailBlend(zoom, true) : Number(zoom >= DETAIL_START);
+      const opacity = Number(zoom >= DETAIL_START);
       if (sources) scene.visible = opacity > 0;
-      if (surface) surface.style.opacity = String(opacity);
       renderedTrains.clear();
       if (!opacity) {
         cancelRepaint();
@@ -306,22 +261,12 @@ export function createSubwayTrainCustomLayer({
       const fleet = content?.update(timestamp, anchor, { south, north, west, east });
       const line2 = updateLine2(getLine2(timestamp), anchor);
       const visible = Boolean(fleet || line2);
-      if (renderer && (surface || visible)) {
+      if (renderer && visible) {
         setCamera(input);
-        if (surface) {
-          const { clientWidth, clientHeight } = map.getCanvas();
-          if (clientWidth !== lastWidth || clientHeight !== lastHeight) {
-            lastWidth = clientWidth;
-            lastHeight = clientHeight;
-            renderer.setSize(clientWidth, clientHeight, false);
-          }
-          renderer.render(scene, camera);
-        } else {
-          const activeRenderer = renderer;
-          renderWithMapRenderer(activeRenderer, gl, () => {
-            activeRenderer.render(scene, camera);
-          });
-        }
+        const activeRenderer = renderer;
+        renderWithMapRenderer(activeRenderer, gl, () => {
+          activeRenderer.render(scene, camera);
+        });
       }
       scheduleRepaint(visible);
     },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseReplayTime } from "../night-pulse/train-clock";
+import { parseReplayTime } from "../../app/train-clock";
 import { nextThemePreference, readThemePreference, resolveMapTheme, saveThemePreference, THEME_STORAGE_KEY } from "./map-theme-preference";
 
 const at = (value: string) => parseReplayTime(value, Date.now(), "2026-11-23")!;

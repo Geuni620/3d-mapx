@@ -5,7 +5,7 @@ import { splitLine1Path, type Line1SectionId } from "./line-1-track-sections";
 import { getSubwayTripJourney, type TimetableTrip } from "./subway-timetable";
 
 export {
-  LINE_1_SECTIONS, LINE_1_OPERATOR_COLORS, getLine1SectionLabel, getLine1SectionColor,
+    getLine1SectionLabel, 
   line1StationName, getLine1StationOperator, splitLine1Path,
 } from "./line-1-track-sections";
 

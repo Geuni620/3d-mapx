@@ -61,10 +61,3 @@ export function photoUrl(photo: StationPhoto) { return `/station-photos-2026/${p
 export function photoSource(photo: StationPhoto) {
   return photo.sourceUrl ?? `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(photo.file.replaceAll(" ", "_"))}`;
 }
-export const photoLicenses = {
-  "공공누리 제1유형": "https://www.kogl.or.kr/info/licenseType1.do",
-  "CC0": "https://creativecommons.org/publicdomain/zero/1.0/",
-  "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
-  "CC BY-SA 4.0": "https://creativecommons.org/licenses/by-sa/4.0/",
-};
-export const guideDataUrl = "https://www.data.go.kr/data/15004974/fileData.do";

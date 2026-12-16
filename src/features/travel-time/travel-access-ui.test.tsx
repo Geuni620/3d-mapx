@@ -8,7 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { busFile, busShapeFile, loadTestBuses } from "./bus-test-fixture";
 import * as busLoader from "./load-bus-network";
 import { BusNetwork } from "./bus-network";
-import { createTrainClock, TrainClock } from "../night-pulse/train-clock";
+import { createTrainClock, TrainClock } from "../../app/train-clock";
 import TravelTimeMode from "./travel-time-mode";
 import type { Coordinate } from "./travel-time-data";
 

@@ -62,8 +62,6 @@ export const CAPITAL_LINE_LIST: readonly CapitalLineColorSpec[] = [
   { id: "IC2", label: "인천2호선", shortLabel: "인천2", group: "light", brand: "#F5A251", dark: "#F5A251", light: "#D47A24", badgeText: "#0B110E" },
 ];
 
-export const CAPITAL_LINE_ORDER: readonly string[] = CAPITAL_LINE_LIST.map(line => line.id);
-
 export const CAPITAL_LINE_COLORS: Readonly<Record<string, CapitalLineColorSpec>> = Object.fromEntries(
   CAPITAL_LINE_LIST.map(line => [line.id, line]),
 );

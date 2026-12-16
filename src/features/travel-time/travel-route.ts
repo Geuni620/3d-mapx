@@ -8,7 +8,7 @@ import { MinHeap } from "./min-heap";
 import type { StreetPaths } from "./street-data";
 import { TRAVEL_PARAMETERS } from "./travel-time-parameters";
 import type { TransferRule, TravelNetwork } from "./travel-network";
-export { haversineMeters, nearbyComplexes, walkSeconds, type AccessMode } from "./travel-access";
+export {  nearbyComplexes,  type AccessMode } from "./travel-access";
 
 export type TravelEndpoint =
   | { kind: "station"; complex: string }
@@ -76,7 +76,6 @@ interface Edge {
 export function waitSeconds(headwaySeconds: number) {
   return headwaySeconds * TRAVEL_PARAMETERS.waitRatio.value;
 }
-
 
 interface RailStep { from: string; edge: Edge }
 interface RailLabel {
@@ -353,8 +352,4 @@ function summarizeRoute(
   const visibleLegs = legs.filter(leg => !(leg.kind === "transfer" && leg.seconds === 0 && leg.fromPlatform === leg.toPlatform));
   const totalSeconds = BREAKDOWN_KEYS.reduce((sum, key) => sum + breakdown[key], 0);
   return { totalSeconds, breakdown, legs: visibleLegs, originComplex, destinationComplex };
-}
-
-export function formatMinutes(seconds: number) {
-  return Math.round(seconds / 60);
 }

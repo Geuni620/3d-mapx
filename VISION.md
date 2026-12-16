@@ -32,7 +32,7 @@
 | 지하 X-ray | 1~8호선 지하 선로를 레일 높이에 맞춘 반투명 터널로 감싸 열차와 함께 보여 준다. | [열차·버스 운행 표현](docs/train-operations.md#엑스레이와-심도-표시) |
 | 역사 모형 | OSM 승강장·건물·출입구 위에 2026년 현장 사진으로 만든 외관과 재질을 올린다. | [역사 시설과 2026년 현장 자료](docs/station-facilities.md) |
 | 연도별 소요시간 | 출발·도착 한 쌍의 2026·2030·2035·2040년 소요시간을 비교한다. 지도에 표시하는 장래 철도 25건 중 10건을 경로 계산에 넣는다. | [연도별 소요시간 모델](docs/travel-time-model.md) |
-| 연출 | 야간 맥박, 당산철교 차창, 녹화용 조명. | [렌더링 아키텍처](docs/rendering-architecture.md) · [당산철교 차창](docs/dangsan-window/README.md) |
+| 연출 | 드론 비행(Shift+F), 녹화용 조명. | [렌더링 아키텍처](docs/rendering-architecture.md) |
 
 ## 분석의 공백과 다음 순서
 

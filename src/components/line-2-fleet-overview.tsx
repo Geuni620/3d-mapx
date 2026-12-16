@@ -1,4 +1,4 @@
-import { useTrainClockStore } from "../features/night-pulse/train-clock";
+import { useTrainClockStore } from "../app/train-clock";
 import { useEffect, useRef } from "react";
 import { useMap } from "react-map-gl/maplibre";
 import { createSubwayScreenProjector } from "../features/subway/subway-screen-projection";

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties } from "re
 import { useMap } from "react-map-gl/maplibre";
 import { LngLatBounds, type Map as MapLibreMap, type JumpToOptions, type MapMouseEvent } from "maplibre-gl";
 import type { MapTheme } from "../../app/seoul-daylight";
-import { useTrainClockStore } from "../night-pulse/train-clock";
+import { useTrainClockStore } from "../../app/train-clock";
 import { getLine2ServiceDay, getSubwayServiceMidnight } from "../subway/subway-service-day";
 import { loadBusNetwork, loadBusShapes } from "./load-bus-network";
 import type { BusDirection, BusRide } from "./bus-network";

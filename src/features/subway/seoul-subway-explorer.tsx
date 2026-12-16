@@ -6,7 +6,7 @@ import type { AtlasSelection } from "../atlas/map-search";
 import type { MapRef } from "react-map-gl/maplibre";
 import { focusedOperatingLine, mapEntry, readMapCamera, selectionUrl, travelEntry } from "../atlas/map-navigation";
 import type { MapThemePreference } from "../../app/seoul-daylight";
-import { createTrainClock, TrainClock } from "../night-pulse/train-clock";
+import { createTrainClock, TrainClock } from "../../app/train-clock";
 import { readLightingPreset } from "../cinematic/lighting-preset";
 import { nextThemePreference, readThemePreference, resolveMapTheme, saveThemePreference, THEME_OPTIONS } from "./map-theme-preference";
 import { readTrains, trainsUrl } from "./map-motion-url";

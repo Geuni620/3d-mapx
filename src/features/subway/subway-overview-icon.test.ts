@@ -101,10 +101,4 @@ describe("열차 호버 판정", () => {
     expect(trainHitScore({ x: 65, y: 43 }, curved, false)).toBe(0);
     expect(trainHitScore({ x: 90, y: 70 }, curved, false)).toBe(Infinity);
   });
-
-  it("야간 전경의 불빛은 표시된 선두에서만 잡힌다", () => {
-    const head = sampleOverviewTrainIcon(sampler, 400, 10, () => ({ x: 100, y: 50 }), viewport, 11, undefined, { pulse: true })!;
-    expect(trainHitScore({ x: 100, y: 50 }, head, false)).toBe(0);
-    expect(trainHitScore({ x: 75, y: 50 }, head, false)).toBe(Infinity);
-  });
 });

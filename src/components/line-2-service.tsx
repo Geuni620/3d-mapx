@@ -1,5 +1,5 @@
 import { useLine2Fleet } from "../features/subway/line-2-fleet-context";
-import { useTrainClockStore, useTrainTime } from "../features/night-pulse/train-clock";
+import { useTrainClockStore, useTrainTime } from "../app/train-clock";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { LngLatBounds } from "maplibre-gl";
 import { createPortal } from "react-dom";
@@ -31,11 +31,11 @@ DEPOTS.forEach((d) => bounds.extend([d.longitude, d.latitude]));
 
 export type InitialTrainView = "overview" | "follow" | "keep";
 
-export function Line2Service({ zoom, requestedTrain, pulse, renderedTrains, boardOpen, onInspect, initialTrainView, selectedId, select, controlsHost, mapOnly=false }: {
+export function Line2Service({ zoom, requestedTrain, renderedTrains, boardOpen, onInspect, initialTrainView, selectedId, select, controlsHost, mapOnly=false }: {
   mapOnly?:boolean;
   controlsHost: HTMLDivElement | null;
   renderedTrains: RenderedTrains;
-  zoom: number; pulse: boolean; requestedTrain: { id: string | null } | null;
+  zoom: number; requestedTrain: { id: string | null } | null;
   selectedId: string | null; select: (id: string | null) => void;
   boardOpen: boolean; onInspect: () => void; initialTrainView: InitialTrainView;
 }) {
@@ -184,7 +184,7 @@ export function Line2Service({ zoom, requestedTrain, pulse, renderedTrains, boar
   const outer = fleet.filter((t) => t.direction === "outer-loop").length;
   return (
     <>
-      {!pulse && (!mapOnly || zoom < DETAIL_START) && (
+      {(!mapOnly || zoom < DETAIL_START) && (
         <div className="line2-symbol-plane">
           <Line2FleetOverview
             trains={fleet}
@@ -193,7 +193,7 @@ export function Line2Service({ zoom, requestedTrain, pulse, renderedTrains, boar
           />
         </div>
       )}
-      {!pulse && !mapOnly && DEPOTS.map((d) => (
+      {!mapOnly && DEPOTS.map((d) => (
         <Marker key={d.name} longitude={d.longitude} latitude={d.latitude} anchor="center">
           <button
             type="button"

@@ -9,13 +9,6 @@ export function localMeters(lng: number, lat: number) {
 export function geographic(east: number, south: number): [number, number] {
   return [origin[0] + east / longitudeMeter, origin[1] - south / latitudeMeter];
 }
-export type Loop = keyof typeof tracks;
-export function bridgeEnds(direction: Loop) {
-  const points = tracks[direction].northToSouth;
-  const north = points[0] as [number, number],
-    south = points[points.length - 1] as [number, number];
-  return direction === "inner-loop" ? { entry: south, exit: north } : { entry: north, exit: south };
-}
 // OSM 철교 way 261477607·640443224의 두 선로 사이를 남단부터 누적한다.
 export const bridgeCenterline = tracks["inner-loop"].northToSouth
   .map((p, i) => {
@@ -57,29 +50,6 @@ export function pointOnBridge(distance: number) {
     south: s.start.south + (distance - s.offset) * s.z,
     bearing: Math.atan2(s.x, -s.z),
   };
-}
-export function nearestBridgePoint(lng: number, lat: number) {
-  const p = localMeters(lng, lat);
-  let closest = Infinity,
-    along = 0,
-    side = 0;
-  for (const [i, s] of pieces.entries()) {
-    const dx = p.east - s.start.east,
-      dz = p.south - s.start.south;
-    const projection = dx * s.x + dz * s.z;
-    const clamped = Math.min(s.size, Math.max(0, projection));
-    const d = Math.hypot(dx - clamped * s.x, dz - clamped * s.z);
-    if (d < closest) {
-      closest = d;
-      side = -s.z * dx + s.x * dz;
-      along =
-        s.offset +
-        ((i === 0 && projection < 0) || (i === pieces.length - 1 && projection > s.size)
-          ? projection
-          : clamped);
-    }
-  }
-  return { distance: closest, along, side };
 }
 const middle = pointOnBridge(length / 2);
 export const bridgeCenter = geographic(middle.east, middle.south);

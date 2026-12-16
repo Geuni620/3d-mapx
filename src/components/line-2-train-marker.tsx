@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Marker } from "maplibre-gl";
 import { useMap } from "react-map-gl/maplibre";
-import { useTrainClock } from "../features/night-pulse/train-clock";
+import { useTrainClock } from "../app/train-clock";
 import { line2DirectionName } from "../features/subway/line-2-presentation";
 import type { ScheduledTrain } from "../features/subway/line-2-timetable";
 import { createSubwayScreenProjector } from "../features/subway/subway-screen-projection";

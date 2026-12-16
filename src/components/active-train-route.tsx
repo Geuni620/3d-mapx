@@ -3,7 +3,7 @@ import { Layer, Source, useMap } from "react-map-gl/maplibre";
 import type { ExpressionSpecification } from "maplibre-gl";
 import { BUILDING_LAYER_ID } from "../app/map-style";
 import type { MapTheme } from "../app/seoul-daylight";
-import { useTrainClockStore } from "../features/night-pulse/train-clock";
+import { useTrainClockStore } from "../app/train-clock";
 import { getCapitalLineColor } from "../features/subway/capital-line-colors";
 import {
   buildProgressGradient,

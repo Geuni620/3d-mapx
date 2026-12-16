@@ -100,8 +100,6 @@ export const capitalStations = operatingLines.flatMap(line=>line.stations)
   .sort((a,b)=>a.name.localeCompare(b.name,"ko") || a.line.localeCompare(b.line));
 export const stationById = new Map(capitalStations.map(station => [station.id, station]));
 export const operatingLineById = new Map(operatingLines.map(line=>[line.id,line]));
-export const regionalLineIds = regional.map(line=>line.id);
-export const regionalStations = regional.flatMap(line=>line.stations);
 export function initialCapitalSelection(search: string): { station: string | null; line: string | null } {
   const params = new URLSearchParams(search);
   const raw = params.get("station");

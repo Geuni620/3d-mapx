@@ -16,12 +16,6 @@ const MAX_LENGTH = 10 * CAR_PIXELS + CAB_PIXELS + 2;
 const SIZE_BLEND_START = 14.3;
 const CAR_HALF_METERS = 9.5;
 const CAR_HALF_WIDTH_METERS = 1.56;
-export const PULSE_CAR_ZOOM = 13.6;
-
-export function pulseHeadRadius(zoom: number, viewport: Viewport) {
-  return Math.min(8, Math.max(3.1, (zoom - 9.5) * 1.25)) * (viewport.width <= 560 ? .75 : 1);
-}
-
 export interface OverviewTrainIcon {
   position?: TrackPosition;
   front: Pixel;
@@ -79,7 +73,6 @@ export function sampleOverviewTrainIcon(
   viewport: Viewport,
   zoom = 13,
   coordinate = sampler.sample(frontDistanceMeters).coordinate,
-  { pulse = false }: { pulse?: boolean } = {},
 ): OverviewTrainIcon | undefined {
   const heightAt = sampler.elevationAt;
   const projectAt = (distance: number) => project(sampler.sample(distance).coordinate, heightAt?.(distance));
@@ -90,10 +83,6 @@ export function sampleOverviewTrainIcon(
   if (front.clipped || front.x < -margin || front.y < -margin ||
       front.x > viewport.width + margin || front.y > viewport.height + margin) {
     return undefined;
-  }
-  if (pulse && zoom < PULSE_CAR_ZOOM) {
-    const diameter = pulseHeadRadius(zoom, viewport) * 2;
-    return { front, rear: front, angle: 0, carCount, bodyLength: 0, bodyWidth: diameter, frontOverhang: 0, position };
   }
   const behind = projectAt(frontDistanceMeters - 10);
   const ahead = projectAt(frontDistanceMeters + 10);
@@ -107,8 +96,8 @@ export function sampleOverviewTrainIcon(
   let frontOverhang = cabPixels;
   let bodyWidth = (3.6 + (BODY_WIDTH - 3.6) * symbolDetail) * compactScale;
   let cars: CarSegment[] | undefined;
-  if (pulse || zoom > SIZE_BLEND_START) {
-    const t = pulse ? 1 : Math.min(1, (zoom - SIZE_BLEND_START) / (DETAIL_START - SIZE_BLEND_START));
+  if (zoom > SIZE_BLEND_START) {
+    const t = Math.min(1, (zoom - SIZE_BLEND_START) / (DETAIL_START - SIZE_BLEND_START));
     const blend = t * t * (3 - 2 * t);
     const nose = projectAt(frontDistanceMeters + CAR_HALF_METERS);
     const end = projectAt(

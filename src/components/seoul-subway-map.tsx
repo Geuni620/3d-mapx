@@ -28,7 +28,7 @@ import { focusedOperatingLine, mapTrainLines, type mapEntry } from "../features/
 import type { VisibleFacilities } from "../features/subway/station-map-volumes";
 import { lightingProfiles, mapAtmosphere, type LightingTime } from "../features/cinematic/lighting-preset";
 import { CinematicSources, type ModelSources } from "../features/cinematic/model-sources";
-import { nightBuildingColor } from "../features/night-pulse/night-building-color";
+import { nightBuildingColor } from "../app/night-building-color";
 
 const CinematicLayer = lazy(() => import("../features/cinematic/cinematic-layer"));
 const PerfOverlay = lazy(() => import("../features/debug/perf-overlay"));

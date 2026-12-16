@@ -9,7 +9,6 @@
 - **커스텀 GLSL 셰이더 및 후처리**:
   - X-ray 터널([`src/features/subway/xray/tunnel-tube-layer.ts`](../src/features/subway/xray/tunnel-tube-layer.ts)): 프레넬 림, `fwidth` 기반 12m 이음매 안티앨리어싱, 출입구·거리 감쇠, RGB 스크린+알파 합집합의 순서 독립 `CustomBlending`을 써서 정렬 비용 없이 겹친 터널과 내부 열차를 함께 보여 준다.
   - 시네마틱 접지 그림자·대기 안개([`src/features/cinematic/contact-shadows.ts`](../src/features/cinematic/contact-shadows.ts), [`src/features/cinematic/ground-haze.ts`](../src/features/cinematic/ground-haze.ts)): MapLibre의 `DEPTH_RANGE`를 투영 행렬로 옮겨 표준 `[0, 1]` 깊이에서 절반 해상도 12샘플 SSAO 접지 그림자와 9단면 인스턴스 고도 안개를 공유 깊이 버퍼 위에 합성한다.
-  - 당산철교 차창 후처리([`src/features/dangsan/cinema-post.ts`](../src/features/dangsan/cinema-post.ts)): `HalfFloatType` MSAA 뷰티 타깃과 `userData.glow` 전용 `0.38×` 선택적 블룸 패스(`UnrealBloomPass`), 에지 AA, 8샘플 깊이 AO, ACES 톤매핑을 적용한다.
   - GPU 버스 보간([`src/features/travel-time/bus-motion-layer.ts`](../src/features/travel-time/bus-motion-layer.ts)): 도로 정점을 `FloatType` `DataTexture`에 담아 `zoom < 15`에서는 버텍스 셰이더의 `texelFetch` 이진 탐색으로 모든 운행 슬롯을 보간한다.
 - **성능 및 에셋 운용**: 줌 구간 양자화와 `React.lazy` 코드 분할로 상세 줌(`z14.3` 역사 입체, `z15` 3D 버스, `z15.9` 3D 열차·터널·시네마틱) 진입 시에만 자산을 읽는다. 480m 터널 배치의 지연 메시 생성 및 프러스텀·1250m 거리 컬링, 차량별 프러스텀·경계 컬링, `InstancedMesh` 일괄 드로우([`src/features/subway/subway-rolling-stock.ts`](../src/features/subway/subway-rolling-stock.ts), [`src/features/travel-time/bus-model.ts`](../src/features/travel-time/bus-model.ts))로 프레임 비용을 통제하며, 공식 심도·시간표·2026년 현장 사진과 앱 추정 도형·라이선스 경계를 일관되게 구분한다.
 

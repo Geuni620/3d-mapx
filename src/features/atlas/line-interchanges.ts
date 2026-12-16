@@ -79,7 +79,6 @@ const indexed = indexInterchanges();
 export const interchangeLines = indexed.transfers;
 export const interchangeTargets = indexed.targets;
 export const interchangeComplexes = indexed.complexList;
-export const interchangeStationIds = new Set(indexed.targets.keys());
 
 const complexById = new Map(interchangeComplexes.map(complex => [complex.id, complex]));
 
