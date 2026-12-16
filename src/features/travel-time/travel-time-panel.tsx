@@ -462,7 +462,7 @@ function IncludedLines({ network, route }: { network: TravelNetwork; route: Trav
   const open = FUTURE_LINES.lines.filter(line => isLineOpen(line, network.year));
   const used = futureServicesUsed(route, network);
   const byYear = new Map<number | null, FutureLine[]>();
-  for (const line of open.filter(line => line.routing.enabled)) {
+  for (const line of open.filter(candidate => candidate.routing.enabled)) {
     const key = line.opening.year ?? line.opening.reportedYear ?? null;
     byYear.set(key, [...byYear.get(key) ?? [], line]);
   }

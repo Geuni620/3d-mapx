@@ -39,7 +39,7 @@ import {
 } from "./subway-train-dimensions";
 
 export type TrainView = "closeup" | "curve";
-const route = network.serviceRoutes.find((route) => route.direction === "outer-loop")!;
+const route = network.serviceRoutes.find((candidate) => candidate.direction === "outer-loop")!;
 const inspectionSampler = createSubwayRouteSampler(route.path.map(([x, y]) => [x, y]))!;
 // 문래에서 신도림으로 진입하는 본선 선형. 주변 구조물은 모델을 읽기 위한 스튜디오 배경이다.
 const inspectionCenter = inspectionSampler.project([126.8897, 37.5116]).distanceMeters;

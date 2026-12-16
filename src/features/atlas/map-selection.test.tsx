@@ -71,15 +71,15 @@ it("검색한 역의 운행선을 실제 렌더러에서 강조하고 다른 렌
   const paths = createSubwayRoutePaths([2]);
   const route = paths[0];
   function numberedWidth(focusedLineId?: string) {
-    const layers = createSubwayDeckLayers(paths, [], createInitialSubwayLayerVisibility(), createSubwayVisualLevel(10), focusedLineId);
-    const body = layers.find(layer => layer instanceof PathLayer && layer.id === "seoul-subway-route-body");
+    const deckLayers = createSubwayDeckLayers(paths, [], createInitialSubwayLayerVisibility(), createSubwayVisualLevel(10), focusedLineId);
+    const body = deckLayers.find(layer => layer instanceof PathLayer && layer.id === "seoul-subway-route-body");
     if (!(body instanceof PathLayer)) throw new Error("번호 노선 선형이 없습니다");
     const width = body.props.getWidth;
     return typeof width === "function" ? width(route, {index: 0, data: paths, target: []}) : width;
   }
   function regionalWidth(focusedLineId?: string) {
-    const layers = mapLayers(<CapitalRailLayers theme="dark" routes stations focusedLineId={focusedLineId}/>);
-    const track = layers.get("capital-regional-track");
+    const rendered = mapLayers(<CapitalRailLayers theme="dark" routes stations focusedLineId={focusedLineId}/>);
+    const track = rendered.get("capital-regional-track");
     if (track?.type !== "line") throw new Error("광역 노선 선형이 없습니다");
     const width = spec.createPropertyExpression(track.paint?.["line-width"], spec.latest.paint_line["line-width"]);
     return width.value.evaluate({zoom: 10}, {type: 2, properties: {line: regional}});
@@ -103,8 +103,8 @@ it("동명이역을 분리하고 호선별 명칭이 다른 환승역도 같은 
 
 it("낮 테마에서는 지도 위 노선·역·장래 철도 라벨이 밝은 바탕용 색으로 바뀐다", () => {
   const line = operatingLineById.get("GJ")!;
-  const textColor = (layers: Map<string, LayerSpecification>, id: string) =>
-    (layers.get(id) as {paint: Record<string, unknown>}).paint["text-color"];
+  const textColor = (rendered: Map<string, LayerSpecification>, id: string) =>
+    (rendered.get(id) as {paint: Record<string, unknown>}).paint["text-color"];
   const night = mapLayers(<FocusedLineStops line={line} stationId="GJ:신촌" theme="dark"/>);
   const day = mapLayers(<FocusedLineStops line={line} stationId="GJ:신촌" theme="light"/>);
   expect(textColor(night, "focused-line-stop-label")).toBe("#e5f2eb");

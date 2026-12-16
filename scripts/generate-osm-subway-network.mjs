@@ -1,5 +1,5 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
+import nodePath from "node:path";
 
 const CACHE_DIR = process.env.OSM_SUBWAY_CACHE_DIR ?? "/private/tmp/3d-mapx-osm-subway";
 const OUTPUT_DIR = new URL("../src/features/subway/data/", import.meta.url);
@@ -147,7 +147,7 @@ async function loadConnectorWays(lineNumber) {
 }
 
 async function loadRelationXml({ lineNumber, relationId, filePrefix, elementType = "relation" }) {
-  const cacheFilePath = path.join(
+  const cacheFilePath = nodePath.join(
     CACHE_DIR,
     `line-${lineNumber}-${filePrefix}-${relationId}.xml`,
   );

@@ -178,8 +178,8 @@ export function createSubwayRollingStock(
           const tint = train.sampler.trackPositionAt?.(distance) === "underground" ? tunnelTint : surfaceTint;
           const pose = sampleSubwayRouteChordPose(train.sampler, distance, SUBWAY_TRAIN_BOGIE_OFFSET_METERS);
           const { altitude, pitch } = getSubwayCarElevation(train.sampler, distance);
-          const [lng, lat] = pose.coordinate;
-          const point = MercatorCoordinate.fromLngLat({ lng, lat }, altitude);
+          const [poseLng, poseLat] = pose.coordinate;
+          const point = MercatorCoordinate.fromLngLat({ lng: poseLng, lat: poseLat }, altitude);
           const tail = i === train.carCount - 1;
           const angle = -pose.headingRadians + (tail ? Math.PI : 0);
           matrix.makeRotationFromEuler(rotation.set(tail ? -pitch : pitch, 0, angle))

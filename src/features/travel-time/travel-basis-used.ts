@@ -30,10 +30,10 @@ const TRANSFER_PARAMETERS: Record<TransferRule, TravelParameter> = {
 };
 
 // bus-network.ts의 노선 유형별 속도·배차 분류와 같아야 한다. 엔진이 고른 값을 BusRide에 싣지 않아 유형으로 다시 고른다.
-const REGIONAL_BUS_TYPES = ["광역", "광역급행", "직행좌석", "좌석", "공항"];
+const REGIONAL_BUS_TYPES = new Set(["광역", "광역급행", "직행좌석", "좌석", "공항"]);
 
 function busRideParameters(ride: BusRide, network: TravelNetwork): TravelParameter[] {
-  const regional = REGIONAL_BUS_TYPES.includes(ride.routeType);
+  const regional = REGIONAL_BUS_TYPES.has(ride.routeType);
   const speed = regional ? P.regionalBusSpeed : ride.routeType === "간선" ? P.trunkBusSpeed
     : ride.routeType === "순환" ? P.circularBusSpeed : P.busSpeed;
   // 노선 자체 배차가 있으면 버스 노선 자료가 근거이고, 없을 때만 요일별 평균 배차를 쓴다.

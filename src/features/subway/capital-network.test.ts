@@ -47,7 +47,7 @@ describe("수도권 전철의 일반 지도와 운행망",()=>{
     const line=REGIONAL_LINES.find(l=>l.id==="GTXA")!;
     expect(line.stations).toHaveLength(9);
     expect(line.services.map(s=>s.stops.length).sort()).toEqual([4,4,5,5]);
-    for (const s of line.services.filter(s=>s.stops.includes("GTXA:동탄"))) expect(s.stops).toContain("GTXA:성남");
+    for (const s of line.services.filter(service=>service.stops.includes("GTXA:동탄"))) expect(s.stops).toContain("GTXA:성남");
     expect(line.runs.some(r=>r.from==="GTXA:수서" && r.to==="GTXA:성남")).toBe(true);
     expect(line.runs.some(r=>r.from==="GTXA:서울역" && r.to==="GTXA:수서")).toBe(false);
     expect(lineGeometry([operatingLineById.get("GTXA")!]).features).toHaveLength(7);

@@ -26,6 +26,7 @@ export function JourneyTrace({parts,theme,route,network}: {
 }) {
   const dark = theme === "dark";
 
+  // 구간 길이 측정이 크고, 같은 참조여야 MapLibre가 소스 자료를 다시 올리지 않는다.
   const { segments, routeGeoJson, stopsGeoJson } = useMemo(() => {
     const lengths = parts.map(p => p.path.reduce((m, point, i) => m + (i ? haversineMeters(p.path[i - 1], point) : 0), 0));
     const total = lengths.reduce((a, b) => a + b, 0);

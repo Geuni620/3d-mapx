@@ -19,6 +19,8 @@ const constructorCalls = vi.hoisted(() => vi.fn());
 
 vi.mock("three", async original => ({
   ...await original<typeof import("three")>(),
+  // three가 new로 만들므로 생성자만 있는 클래스 모양이 필요하다.
+  // oxlint-disable-next-line typescript/no-extraneous-class
   WebGLRenderer: class {
     constructor(options: unknown) {
       constructorCalls(options);

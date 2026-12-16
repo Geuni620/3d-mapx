@@ -17,8 +17,10 @@ interface SeoulSubwayLayersProps {
 }
 
 export function SeoulSubwayLayers({ stations, theme, showRouteLabels, focusedLineId }: SeoulSubwayLayersProps) {
+  // 같은 참조여야 MapLibre가 소스 자료를 다시 올리지 않는다.
   const stationGeoJson = useMemo(() => createSubwayStationGeoJson(stations), [stations]);
 
+  // 같은 참조여야 MapLibre가 소스 자료를 다시 올리지 않는다.
   const sectionLabels = useMemo(() => createLine1SectionLabelGeoJson(stations), [stations]);
 
   return <>

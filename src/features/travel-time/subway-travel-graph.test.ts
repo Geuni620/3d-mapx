@@ -113,7 +113,7 @@ describe("장래 노선 데이터", () => {
   });
 
   it("고덕(941)은 5호선 좌표를 사용해 940과 942 사이에 정차한다", () => {
-    const line = FUTURE_LINES.lines.find(line => line.id === "L9EXT")!;
+    const line = FUTURE_LINES.lines.find(candidate => candidate.id === "L9EXT")!;
     const godeok = line.stations.find(station => station.id === "L9EXT:941")!;
     expect(godeok.coordinate).toEqual(BASE_GRAPH.stations[stationIndex("5:고덕")].coordinate);
     expect(godeok.transferTo).toEqual(["5:고덕"]);

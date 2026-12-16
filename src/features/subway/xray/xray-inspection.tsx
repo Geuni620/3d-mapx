@@ -155,6 +155,7 @@ export default function XrayInspection({ request, stationId, theme, close }: Pro
     setViewMode(next);
   }
 
+  // 열차를 고른 시점의 운행 정보로 고정하고, 매 프레임 다시 만들지 않는다.
   const info = useMemo(() => train && trainInfo(train, clock.now()), [train, clock]);
   const serviceClock = train && !Array.isArray(train) ? train.serviceClock : undefined;
   const scheduledTime = serviceClock?.toSchedule(time) ?? time;

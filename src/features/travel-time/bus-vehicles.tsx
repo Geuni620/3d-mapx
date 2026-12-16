@@ -39,6 +39,7 @@ export default function BusVehicles({ theme, rides, band }: { theme: MapTheme; r
   const previousCamera=useRef<JumpToOptions|null>(null);
   const renderer=useRef<ReturnType<typeof createBusLayer>|undefined>(undefined);
   const labelsContainer=useRef<HTMLDivElement|null>(null);
+  // 렌더러 effect 의존성에 들어가 매 렌더 렌더러를 다시 만들지 않게 한다.
   const closeSelection=useCallback(()=>{
     activeVehicle.current=null;
     renderer.current?.select(null);

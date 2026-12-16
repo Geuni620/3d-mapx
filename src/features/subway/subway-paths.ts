@@ -432,24 +432,18 @@ function findNearbyProjectedTrackPoints(
     );
 
   // 같은 선로에서 나온 거의 동일한 projection point는 하나로 합쳐 후보를 정리한다.
-  return projectedTrackPoints.reduce<ProjectedSubwayTrackPoint[]>(
-    (distinctProjectedTrackPoints, projectedTrackPoint) => {
-      const hasDuplicate = distinctProjectedTrackPoints.some(
-        (distinctProjectedTrackPoint) =>
-          calculateProjectedPointDistanceMeters(
-            projectedTrackPoint,
-            distinctProjectedTrackPoint,
-          ) < STATION_DISPLAY_POINT_MERGE_DISTANCE_METERS,
-      );
-
-      if (hasDuplicate) {
-        return distinctProjectedTrackPoints;
-      }
-
-      return [...distinctProjectedTrackPoints, projectedTrackPoint];
-    },
-    [],
-  );
+  const distinctProjectedTrackPoints: ProjectedSubwayTrackPoint[] = [];
+  for (const projectedTrackPoint of projectedTrackPoints) {
+    const hasDuplicate = distinctProjectedTrackPoints.some(
+      (distinctProjectedTrackPoint) =>
+        calculateProjectedPointDistanceMeters(
+          projectedTrackPoint,
+          distinctProjectedTrackPoint,
+        ) < STATION_DISPLAY_POINT_MERGE_DISTANCE_METERS,
+    );
+    if (!hasDuplicate) distinctProjectedTrackPoints.push(projectedTrackPoint);
+  }
+  return distinctProjectedTrackPoints;
 }
 
 function findClosestProjectedTrackPoint(

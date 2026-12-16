@@ -12,6 +12,7 @@ export default function FocusedLineStops({ line, stationId, theme = "dark" }: { 
   const dark = theme === "dark";
   const lineColor = getCapitalLineColor(line.id, theme);
   const ink = dark ? "#e5f2eb" : "#183327", halo = dark ? "#10211a" : "#fffdf3";
+  // 같은 참조여야 MapLibre가 소스 자료를 다시 올리지 않는다.
   const data = useMemo(() => focusStops(line), [line]);
   const selected: ExpressionSpecification = ["==", ["get", "id"], stationId ?? ""];
   const stopOpacity: ExpressionSpecification = ["step", ["zoom"], 1, 10.5, ["case", ["any", selected, ["!", ["get", "interchange"]]], 1, 0]];

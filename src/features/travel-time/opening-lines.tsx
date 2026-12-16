@@ -6,6 +6,7 @@ import { describeOpening } from "./travel-years";
 import { BADGE_MS, REVEAL_MS } from "./year-timeline";
 
 export function OpeningLines({ lines, start, onFinish }: { lines: FutureLine[]; start: number; onFinish?: () => void }) {
+  // 선형 길이 측정은 노선이 바뀔 때만 한다(애니메이션 프레임마다 하지 않는다).
   const paths = useMemo(() => lines.flatMap(line => line.geometry.filter(path => path.length > 1)
     .map(path => ({color:line.color, ...measure(path)}))), [lines]);
   const [elapsed,setElapsed] = useState(() => Math.max(0, performance.now()-start));
@@ -23,6 +24,7 @@ export function OpeningLines({ lines, start, onFinish }: { lines: FutureLine[]; 
     return () => cancelAnimationFrame(frame);
   }, [start]);
   const fraction = Math.min(1, elapsed / REVEAL_MS);
+  // 표시가 끝난 뒤 부모가 다시 그려져도 같은 참조여야 MapLibre가 소스 자료를 다시 올리지 않는다.
   const data = useMemo(() => ({type:"FeatureCollection" as const, features: paths.map(part => ({
     type:"Feature" as const, properties:{color:part.color}, geometry:{type:"LineString" as const,coordinates:pathPrefix(part,fraction)}
   })).filter(f => f.geometry.coordinates.length > 1)}), [paths,fraction]);

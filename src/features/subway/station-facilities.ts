@@ -108,13 +108,13 @@ export function platformLayers(features: Facility[], theme: MapTheme, photograph
     const indices = railSideEdges[f.properties.osm];
     if (!indices || f.geometry.type !== "Polygon") return [];
     const ring = f.geometry.coordinates[0];
-    const base = altitudeOf(f);
+    const baseAltitude = altitudeOf(f);
     const knownDepth = STRUCTURES[`osm-node-${f.properties.stations[0]}`]?.depth != null;
     // 높이 자료가 없는 구간에는 선만 둔다. 2.1m 띠는 안전문을 읽기 위한 도식 높이다.
     return indices.map(index => {
-      const edge = [ring[index], ring[index+1]];
-      const top = atHeight(edge, base + (knownDepth ? 2.1 : 0));
-      const face = knownDepth ? [...atHeight(edge, base), top[1], top[0]] : null;
+      const segment = [ring[index], ring[index+1]];
+      const top = atHeight(segment, baseAltitude + (knownDepth ? 2.1 : 0));
+      const face = knownDepth ? [...atHeight(segment, baseAltitude), top[1], top[0]] : null;
       return { top, face };
     });
   });

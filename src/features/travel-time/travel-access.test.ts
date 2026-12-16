@@ -87,7 +87,7 @@ describe("도로 구간 시간 구성", () => {
   });
 
   it("역 연결은 선택한 요일의 배차를 양쪽 끝의 버스 대기에 반영한다", () => {
-    for (const band of TIME_BANDS.filter(band => band.hour === 13)) {
+    for (const band of TIME_BANDS.filter(candidate => candidate.hour === 13)) {
       const network = buildTravelNetwork(BASE_GRAPH, FUTURE_LINES.lines, 2026, band);
       for (const role of ["access", "egress"] as const) {
         const [candidate] = stationConnections(network, from, role, ["bus"]);
