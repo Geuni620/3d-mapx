@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { streetFile } from "./street-data";
 import type { TravelNetwork } from "./travel-network";
 import type { TravelEndpoint } from "./travel-route";
@@ -7,8 +7,9 @@ type Place = [name:string, address:string, lon:number, lat:number, osmId:number]
 let catalog: Promise<Place[]> | undefined;
 const normalize = (s:string) => s.replace(/\s/g,"").toLowerCase();
 
-export function TravelPlaceSearch({network, role, choose}: {
-  network:TravelNetwork; role:"출발지"|"도착지"; choose:(endpoint:TravelEndpoint)=>void;
+// trailing은 입력창 안 오른쪽에 붙는 보조 동작(현재 위치 등)이다. 따로 떠 있는 버튼을 만들지 않기 위해 입력 필드에 넣는다.
+export function TravelPlaceSearch({network, role, choose, placeholder, ariaLabel, trailing}: {
+  network:TravelNetwork; role:"출발지"|"도착지"; choose:(endpoint:TravelEndpoint)=>void; placeholder?:string; ariaLabel?:string; trailing?:ReactNode;
 }) {
   const [query,setQuery]=useState("");
   const [places,setPlaces]=useState<Place[]>([]);
@@ -33,10 +34,20 @@ export function TravelPlaceSearch({network, role, choose}: {
     }
     hits.sort((a,b)=>Number(normalize(b.name)===term)-Number(normalize(a.name)===term) || a.name.length-b.name.length);
   }
+  const selectHit = (endpoint: TravelEndpoint) => {
+    setQuery("");
+    choose(endpoint);
+  };
   return <div className="travel-place-search">
-    <input type="search" aria-label={role+" 검색"} placeholder={role+" 검색 · 역 또는 아파트"} value={query}
-      onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter" && hits[0]) choose(hits[0].endpoint);}}/>
-    {term && <ul>{hits.slice(0,7).map(hit=><li key={hit.key}><button type="button" onClick={()=>choose(hit.endpoint)}>
+    <div className="travel-place-field">
+      <svg className="travel-place-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+        <circle cx="7" cy="7" r="4.6" /><path d="m10.4 10.4 3.2 3.2" />
+      </svg>
+      <input type="search" aria-label={ariaLabel ?? (role+" 검색")} placeholder={placeholder ?? (role+" 검색 · 역 또는 아파트")} value={query}
+        onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==="Enter" && hits[0]) selectHit(hits[0].endpoint);}}/>
+      {trailing}
+    </div>
+    {term && <ul>{hits.slice(0,7).map(hit=><li key={hit.key}><button type="button" onClick={()=>selectHit(hit.endpoint)}>
       <b>{hit.name}</b><small>{hit.detail}</small></button></li>)}</ul>}
     {term && !hits.length && <small role="status">{failed ? "단지 자료를 불러오지 못했습니다. 지도에서 위치를 선택하세요." :
       places.length ? "검색 결과가 없습니다. 지도에서도 위치를 선택할 수 있습니다." : "단지 목록을 불러오는 중입니다."}</small>}

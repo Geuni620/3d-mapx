@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { SeoulSubwayMap } from "../../components/seoul-subway-map";
+import { preloadTravelMode } from "../travel-time/preload-travel-mode";
 import { SubwayLineLegend, type LegendPanelMode } from "../../components/subway-line-legend";
 import { MapViewSheet } from "../../components/map-view-sheet";
 import type { AtlasSelection } from "../atlas/map-search";
@@ -159,6 +160,17 @@ export function SeoulSubwayExplorer() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [drone, travel, inspection.request, entry.closeup]);
+  useEffect(() => {
+    if (travel) return;
+    const ric = typeof window !== "undefined" ? window.requestIdleCallback : undefined;
+    const cic = typeof window !== "undefined" ? window.cancelIdleCallback : undefined;
+    if (ric && cic) {
+      const idleId = ric(() => { void preloadTravelMode(); }, { timeout: 2000 });
+      return () => cic(idleId);
+    }
+    const timerId = window.setTimeout(() => { void preloadTravelMode(); }, 1800);
+    return () => window.clearTimeout(timerId);
+  }, [travel]);
   const [clock]=useState(()=>createTrainClock());
   useEffect(()=>clock.start(),[clock]);
   const [preference,setPreference]=useState<MapThemePreference>(()=>readThemePreference(storage()));
@@ -275,7 +287,16 @@ export function SeoulSubwayExplorer() {
           title={`지도 테마: ${themeName}${selectedTheme==="auto" ? " · 서울 일출·일몰 기준(재생 시각을 따름)" : ""}`}
           onClick={()=>selectTheme(nextThemePreference(selectedTheme))}/>
       </div>
-      <button type="button" className="subway-pulse-toggle subway-travel-toggle" aria-pressed={travel} onClick={toggleTravel}>소요시간</button>
+      <button
+        type="button"
+        className="subway-pulse-toggle subway-travel-toggle"
+        aria-pressed={travel}
+        onPointerEnter={() => { void preloadTravelMode(); }}
+        onFocus={() => { void preloadTravelMode(); }}
+        onClick={toggleTravel}
+      >
+        소요시간
+      </button>
       <button type="button" className="subway-pulse-toggle map-search-toggle" popoverTarget="map-view-sheet" aria-expanded={viewSheetOpen}>
         <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
           <path d="M2 5.5 8 2.5l6 3-6 3-6-3Z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />

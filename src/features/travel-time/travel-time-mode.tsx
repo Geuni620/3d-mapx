@@ -1,26 +1,48 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { useMap } from "react-map-gl/maplibre";
 import type { MapLayerMouseEvent } from "maplibre-gl";
 import type { MapTheme } from "../../app/seoul-daylight";
 import { BASE_GRAPH, FUTURE_LINES } from "./travel-time-data";
 import { REGIONAL_LINES, REGIONAL_TIMINGS } from "./travel-regional";
-import { endpointCoordinate, TIMELINE_PRESET, routeBounds, travelFitPadding, unionBounds } from "./travel-time-format";
-import { TravelTimeLayers } from "./travel-time-layers";
+import { endpointCoordinate, endpointLabel, minutesText, TIMELINE_PRESET, routeBounds, travelFitPadding, unionBounds } from "./travel-time-format";
+import { TravelTimeLayers, type CandidateMapPin } from "./travel-time-layers";
 import { buildTravelNetwork, TIME_BANDS, type TimeBand, type TravelNetwork } from "./travel-network";
-import { TravelTimePanel, type YearResult } from "./travel-time-panel";
+import { TravelTimePanel, type TravelTab, type YearResult } from "./travel-time-panel";
 import { compareAccessModes, type TravelEndpoint } from "./travel-route";
 import { readTravelUrl, writeTravelUrl } from "./travel-url";
 import { defaultMode, modeApplies } from "./travel-mode-display";
 import { TRAVEL_YEARS } from "./travel-years";
 import { getBusNetwork, loadBusNetwork, loadBusShapes } from "./load-bus-network";
-import BusVehicles from "./bus-vehicles";
 import { useYearTimeline } from "./year-timeline";
 import { journeyParts, resolvedParts } from "./journey-paths";
 import { nearbyComplexes } from "./travel-access";
 import { streetKey, type StreetPaths, type StreetRequest } from "./street-data";
+import { COMPARE_PRESET_SETS, evaluateCandidates } from "./travel-compare";
+import {
+  addCandidate,
+  clearRecentTrips,
+  endpointKey,
+  loadCandidates,
+  loadRecentTrips,
+  removeCandidate,
+  replaceCandidates,
+  saveRecentTrip,
+  tripKey,
+  type SavedTrip,
+} from "./travel-storage";
 import "./travel-time.css";
 
+const BusVehicles = lazy(() => import("./bus-vehicles"));
 const STATION_PICK_RADIUS_PX = 18;
+const networkCache = new Map<string, TravelNetwork[]>();
+
+function getTravelNetworks(band: TimeBand): TravelNetwork[] {
+  const cached = networkCache.get(band.id);
+  if (cached) return cached;
+  const built = TRAVEL_YEARS.map(value => buildTravelNetwork(BASE_GRAPH, FUTURE_LINES.lines, value, band, REGIONAL_LINES, REGIONAL_TIMINGS));
+  networkCache.set(band.id, built);
+  return built;
+}
 
 export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme: MapTheme; settingsOpen: boolean; onClose: () => void }) {
   const { current: mapRef } = useMap();
@@ -37,6 +59,10 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
   const requested = useRef(new Set<string>());
   useEffect(() => () => { worker.current?.terminate(); worker.current=null; requested.current.clear(); }, []);
   const [showReference, setShowReference] = useState(false);
+  const [tab, setTab] = useState<TravelTab>("route");
+  const [recents, setRecents] = useState<SavedTrip[]>(() => loadRecentTrips());
+  const [candidates, setCandidates] = useState<SavedTrip[]>(() => loadCandidates());
+  const lastSavedRecentRef = useRef("");
   const [busStatus, setBusStatus] = useState<"loading" | "ready" | "shaped" | "error">(() => getBusNetwork() ? "ready" : "loading");
   const timeline = useYearTimeline(initial.year ?? 2026, autoplay, busStatus !== "loading");
   const year = timeline.year;
@@ -52,15 +78,12 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
     return () => { active = false; };
   }, [busStatus]);
 
-  // 수단·연도를 전환할 때는 같은 출발·도착의 탐색 결과를 재사용한다.
-  const networks = useMemo(
-    () => TRAVEL_YEARS.map(value => buildTravelNetwork(BASE_GRAPH, FUTURE_LINES.lines, value, band, REGIONAL_LINES, REGIONAL_TIMINGS)),
-    [band],
-  );
-  // 경로 탐색 비용이 커서 출발·도착·도로 자료가 바뀔 때만 다시 계산한다.
+  // 수단·연도를 전환할 때는 같은 출발·도착의 탐색 결과를 재사용하고 시간대별 구축망은 캐시한다.
+  const networks = useMemo(() => getTravelNetworks(band), [band]);
+  // 경로 탐색 비용이 커서 출발·도착·도로 자료가 바뀔 때만 다시 계산하며 버스망 대기 중에도 철도·자차를 즉시 계산한다.
   const comparisons = useMemo(() => networks.map(network => {
     const { origin, destination } = od;
-    return origin && destination && busStatus !== "loading" ? compareAccessModes(network, origin, destination, getBusNetwork(), streets) : [];
+    return origin && destination ? compareAccessModes(network, origin, destination, busStatus === "loading" ? undefined : getBusNetwork(), streets) : [];
   }), [networks, od, busStatus, streets]);
   // 출발·도착 종류상 해당 없는 수단은 결과에서 빼고, 명시적인 선택도 해당될 때만 따른다.
   const explicitMode = selectedMode && modeApplies(selectedMode, od.origin, od.destination) ? selectedMode : null;
@@ -70,6 +93,25 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
     route: comparisons[i].find(choice => choice.mode === mode)?.route ?? null,
   }));
   const current = results.find(result => result.year === year)!;
+  const labelNetwork = networks.at(-1)!;
+  const hasAnyRoute = results.some(result => result.route !== null);
+  useEffect(() => {
+    if (!od.origin || !od.destination || busStatus === "loading" || !hasAnyRoute) {
+      if (!od.origin || !od.destination) lastSavedRecentRef.current = "";
+      return;
+    }
+    const key = tripKey(od.origin, od.destination);
+    if (lastSavedRecentRef.current === key) return;
+    lastSavedRecentRef.current = key;
+    const originLabel = endpointLabel(od.origin, labelNetwork) ?? "출발지";
+    const destinationLabel = endpointLabel(od.destination, labelNetwork) ?? "도착지";
+    setRecents(saveRecentTrip({ origin: od.origin, destination: od.destination, originLabel, destinationLabel }));
+  }, [od, busStatus, hasAnyRoute, labelNetwork]);
+  // 후보 비교 탭이 열렸을 때만 최대 4개 후보 × 4개 연도의 다익스트라 탐색을 실행한다.
+  const candidateRows = useMemo(
+    () => tab === "compare" ? evaluateCandidates(candidates, networks, year, busStatus === "loading" ? undefined : getBusNetwork(), streets) : [],
+    [tab, candidates, networks, year, busStatus, streets],
+  );
   // 도로 형상 요청 effect와 경로 맞춤 effect가 이 참조에 의존한다.
   const parts = useMemo(()=>journeyParts(current.route,current.network,theme),[current.route,current.network,theme]);
   useEffect(()=>{
@@ -123,7 +165,7 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
     const map = mapRef?.getMap();
     if (!map || settingsOpen) return;
     const onClick = (event: MapLayerMouseEvent) => {
-      if ((event.originalEvent.target as HTMLElement | null)?.closest?.(".travel-panel")) return;
+      if ((event.originalEvent.target as HTMLElement | null)?.closest?.(".travel-panel, .travel-candidate-pin")) return;
       let picked: string | null = null;
       let best = STATION_PICK_RADIUS_PX;
       for (const complex of networkRef.current.complexes.values()) {
@@ -201,11 +243,73 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
   // BusVehicles의 렌더러 effect가 이 참조에 의존한다.
   const rides = useMemo(() => current.route?.legs.flatMap(leg => leg.kind === "access" && leg.mode === "bus" ? leg.bus : []) ?? [], [current.route]);
   const picking = !od.origin ? "origin" : !od.destination ? "destination" : null;
+  const currentTripId = od.origin && od.destination ? tripKey(od.origin, od.destination) : null;
+  const isCurrentSaved = Boolean(currentTripId && candidates.some(item => item.id === currentTripId));
+
+  function saveCandidatePair(origin: TravelEndpoint, destination: TravelEndpoint) {
+    const originLabel = endpointLabel(origin, labelNetwork) ?? "출발지";
+    const destinationLabel = endpointLabel(destination, labelNetwork) ?? "도착지";
+    setCandidates(addCandidate({ origin, destination, originLabel, destinationLabel }));
+  }
+
+  function toggleSaveCurrent() {
+    if (!od.origin || !od.destination || !currentTripId) return;
+    if (isCurrentSaved) {
+      setCandidates(removeCandidate(currentTripId));
+      return;
+    }
+    saveCandidatePair(od.origin, od.destination);
+  }
+
+  function selectSavedTrip(trip: SavedTrip) {
+    setMode(null);
+    setOd({ origin: trip.origin, destination: trip.destination });
+  }
+
+  function loadComparePreset(presetId: string) {
+    const preset = COMPARE_PRESET_SETS.find(item => item.id === presetId);
+    if (!preset) return;
+    const destination: TravelEndpoint = { kind: "station", complex: preset.destination };
+    const inputs = preset.origins.map(name => {
+      const origin: TravelEndpoint = { kind: "station", complex: name };
+      return {
+        origin,
+        destination,
+        originLabel: endpointLabel(origin, labelNetwork) ?? name,
+        destinationLabel: endpointLabel(destination, labelNetwork) ?? preset.destination,
+      };
+    });
+    const saved = replaceCandidates(inputs);
+    setCandidates(saved);
+    if (saved[0]) selectSavedTrip(saved[0]);
+  }
+
+  const candidatePins: CandidateMapPin[] = [];
+  if (tab === "compare") {
+    const seenOrigins = new Set<string>();
+    const activeOriginKey = od.origin ? endpointKey(od.origin) : null;
+    for (const row of candidateRows) {
+      const originKey = endpointKey(row.trip.origin);
+      if (originKey === activeOriginKey || seenOrigins.has(originKey)) continue;
+      const coordinate = endpointCoordinate(row.trip.origin, labelNetwork);
+      if (!coordinate) continue;
+      seenOrigins.add(originKey);
+      candidatePins.push({
+        id: row.trip.id,
+        coordinate,
+        label: row.trip.originLabel,
+        minutesText: row.selectedSeconds !== null ? `${minutesText(row.selectedSeconds)}분` : "—",
+        fastest: row.isFastestSelected,
+        onSelect: () => selectSavedTrip(row.trip),
+      });
+    }
+  }
 
   return <>
-    {rides.length > 0 && <BusVehicles theme={theme} rides={rides} band={band}/>}
+    {rides.length > 0 && <Suspense fallback={null}><BusVehicles theme={theme} rides={rides} band={band}/></Suspense>}
     <TravelTimeLayers lines={FUTURE_LINES.lines} year={year} reveal={timeline.reveal} endReveal={timeline.clearReveal} showReference={showReference}
-      route={current.route} network={current.network} theme={theme} origin={od.origin} destination={od.destination} parts={parts} streets={streets} />
+      route={current.route} network={current.network} theme={theme} origin={od.origin} destination={od.destination} parts={parts} streets={streets}
+      candidatePins={candidatePins} />
     <TravelTimePanel
       streetStatus={missingStreets ? "보행로와 도로 경로를 찾는 중…" : failedStreets ? "일부 구간의 도로 경로를 확인할 수 없습니다. 해당 시간은 거리 기반 추정입니다." : undefined}
       onChoose={endpoint=>{setMode(null);setOd(previous=>previous.origin && !previous.destination ?
@@ -228,6 +332,19 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
       origin={od.origin}
       destination={od.destination}
       picking={picking}
+      tab={tab}
+      onTabChange={setTab}
+      recents={recents}
+      onSelectTrip={selectSavedTrip}
+      onClearRecents={() => setRecents(clearRecentTrips())}
+      candidates={candidates}
+      candidateRows={candidateRows}
+      isCurrentSaved={isCurrentSaved}
+      onToggleSaveCurrent={toggleSaveCurrent}
+      onAddCandidate={saveCandidatePair}
+      onRemoveCandidate={id => setCandidates(removeCandidate(id))}
+      onLoadComparePreset={loadComparePreset}
+      onClearCandidates={() => setCandidates(replaceCandidates([]))}
       onPreset={(origin, destination) => {
         setMode(null);
         setOd({ origin: { kind: "station", complex: origin }, destination: { kind: "station", complex: destination } });

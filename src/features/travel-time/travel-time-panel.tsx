@@ -1,4 +1,5 @@
-import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { isInCapitalArea } from "../subway/user-location";
 import { FUTURE_LINES, type FutureLine } from "./travel-time-data";
 import {
   TRAVEL_PRESETS,
@@ -22,6 +23,15 @@ import type { ParameterStatus, TravelParameter } from "./travel-time-parameters"
 import { describeOpening, isLineOpen, TRAVEL_YEARS, type TravelYear } from "./travel-years";
 import { TravelPlaceSearch } from "./travel-place-search";
 import { usedBasis, type UsedBasisItem } from "./travel-basis-used";
+import { BUSINESS_HUBS, type CandidateComparisonRow } from "./travel-compare";
+import { TravelComparePanel } from "./travel-compare-panel";
+import { MAX_CANDIDATES, tripKey, type SavedTrip } from "./travel-storage";
+
+export type TravelTab = "route" | "compare" | "basis";
+
+const TRAVEL_TABS: readonly TravelTab[] = ["route", "compare", "basis"];
+const EMPTY_TRIPS: SavedTrip[] = [];
+const EMPTY_CANDIDATE_ROWS: CandidateComparisonRow[] = [];
 
 // 출처·인용·기준값 표는 화면 대신 저장소 문서에서 관리한다(VISION.md 화면 원칙).
 const BASIS_DOC_URL = "https://github.com/Geuni620/3d-mapx/blob/main/docs/travel-time-model.md";
@@ -198,7 +208,7 @@ function BusRideDetails({ ride, minutes }: { ride: BusRide; minutes: (seconds: n
   </div>;
 }
 
-function LegList({ route, network, start, end }: { route: TravelRoute; network: TravelNetwork; start:string; end:string }) {
+function LegList({ route, network, start, end }: { route: TravelRoute; network: TravelNetwork; start: string; end: string }) {
   return (
     <ol className="travel-legs" aria-label="경로 구간">
       {route.legs.map((leg, index) => {
@@ -283,9 +293,163 @@ function BreakdownDetails({ route }: { route: TravelRoute }) {
   );
 }
 
+function useLocateOrigin(picking: "origin" | "destination" | null, onChoose?: (endpoint: TravelEndpoint) => void) {
+  const [locating, setLocating] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const mountedRef = useRef(true);
+  const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      requestIdRef.current += 1;
+    };
+  }, []);
+
+  useEffect(() => {
+    requestIdRef.current += 1;
+    setLocating(false);
+    setNotice(null);
+  }, [picking]);
+
+  function locate() {
+    if (!onChoose) return;
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      setNotice("이 브라우저에서는 위치 기능을 지원하지 않습니다.");
+      return;
+    }
+    const requestId = ++requestIdRef.current;
+    setLocating(true);
+    setNotice(null);
+    navigator.geolocation.getCurrentPosition(
+      position => {
+        if (!mountedRef.current || requestIdRef.current !== requestId) return;
+        setLocating(false);
+        const { longitude, latitude } = position.coords;
+        if (!isInCapitalArea(longitude, latitude)) {
+          setNotice("수도권 범위 밖의 위치입니다. 지도에서 역이나 지점을 선택해 주세요.");
+          return;
+        }
+        onChoose({ kind: "point", coordinate: [longitude, latitude], label: "현재 위치" });
+      },
+      error => {
+        if (!mountedRef.current || requestIdRef.current !== requestId) return;
+        setLocating(false);
+        if (error.code === error.PERMISSION_DENIED) {
+          setNotice("위치 권한을 허용하면 현재 위치에서 바로 출발할 수 있습니다.");
+        } else if (error.code === error.TIMEOUT) {
+          setNotice("위치 확인 시간이 초과되었습니다. 다시 시도해 주세요.");
+        } else {
+          setNotice("현재 위치를 확인할 수 없습니다.");
+        }
+      },
+      { enableHighAccuracy: false, timeout: 8_000, maximumAge: 60_000 },
+    );
+  }
+
+  return { locating, notice, locate };
+}
+
+/**
+ * 출발·도착을 고르는 동안의 입력 묶음. 지금 고르는 쪽의 줄이 그대로 검색창이 되고,
+ * 현재 위치·주요 업무지구 같은 지름길은 그 줄 안이나 바로 아래에 붙여 따로 떠 있는 버튼을 두지 않는다.
+ */
+function RouteComposer({ picking, origin, destination, labelNetwork, onChoose, onSwap, onReset }: {
+  picking: "origin" | "destination" | null;
+  origin: TravelEndpoint | null;
+  destination: TravelEndpoint | null;
+  labelNetwork: TravelNetwork;
+  onChoose?: (endpoint: TravelEndpoint) => void;
+  onSwap: () => void;
+  onReset: () => void;
+}) {
+  const { locating, notice, locate } = useLocateOrigin(picking, onChoose);
+  const searching = onChoose ? picking : null;
+  const originLabel = endpointLabel(origin, labelNetwork);
+  const destinationLabel = endpointLabel(destination, labelNetwork);
+  const hint = searching === "origin" ? "또는 지도에서 출발지를 누르세요" : searching === "destination" ? "또는 지도에서 도착지를 누르세요" : null;
+
+  const locateButton = (
+    <button type="button" className="travel-quick-locate" disabled={locating} aria-busy={locating}
+      aria-label="현재 위치로 출발" title="현재 위치로 출발" onClick={locate}>
+      <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+        <circle cx="12" cy="12" r="5" />
+        <circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none" />
+        <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
+      </svg>
+      <span>{locating ? "확인 중…" : "현재 위치"}</span>
+    </button>
+  );
+
+  return (
+    <div className="travel-od" data-picking={picking ?? undefined}>
+      <div className="travel-od-row" data-role="origin">
+        <span className="travel-od-marker" aria-hidden="true" />
+        {searching === "origin" && onChoose
+          ? <TravelPlaceSearch key="origin" network={labelNetwork} role="출발지" choose={onChoose} trailing={locateButton} />
+          : <b data-empty={originLabel ? undefined : ""}>{originLabel ?? "지도에서 출발지를 누르세요"}</b>}
+      </div>
+      <div className="travel-od-row" data-role="destination">
+        <span className="travel-od-marker" aria-hidden="true" />
+        {searching === "destination" && onChoose
+          ? <TravelPlaceSearch key="destination" network={labelNetwork} role="도착지" choose={onChoose} />
+          : <b data-empty={destinationLabel ? undefined : ""}>{destinationLabel ?? (origin ? "도착지를 누르세요" : "도착")}</b>}
+      </div>
+      <button type="button" className="travel-od-swap" onClick={onSwap} disabled={!origin || !destination}
+        aria-label="출발·도착 바꾸기" title="출발·도착 바꾸기">⇅</button>
+      {searching === "destination" && onChoose && (
+        <div className="travel-quick-picks">
+          <span className="travel-quick-label">주요 업무지구</span>
+          <div className="travel-quick-hubs" role="group" aria-label="주요 업무지구">
+            {BUSINESS_HUBS.map(hub => (
+              <button key={hub.id} type="button" disabled={origin?.kind === "station" && origin.complex === hub.id}
+                onClick={() => onChoose({ kind: "station", complex: hub.id })}>
+                {hub.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="travel-od-foot">
+        {notice ? <p className="travel-quick-status" role="status">{notice}</p> : <small>{hint}</small>}
+        <button type="button" className="travel-ghost" onClick={onReset} disabled={!origin}>다시 선택</button>
+      </div>
+    </div>
+  );
+}
+
+/** 예시·최근 구간 묶음. 구간을 아직 고르지 않았을 때만 펼쳐 두고, 경로를 보는 동안에는 소제목 한 줄로 접는다. */
+function ShortcutSection({ id, title, defaultOpen, action, children }: {
+  id: string;
+  title: string;
+  defaultOpen: boolean;
+  action?: ReactNode;
+  children: ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <section className="travel-shelf" data-open={open ? "" : undefined}>
+      <div className="travel-shelf-head">
+        <button type="button" className="travel-shelf-toggle" aria-expanded={open} aria-controls={`travel-shelf-${id}`} onClick={() => setOpen(!open)}>
+          <span>{title}</span>
+          <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+            <path d="m3 4.5 3 3 3-3" />
+          </svg>
+        </button>
+        {action}
+      </div>
+      <div id={`travel-shelf-${id}`} hidden={!open}>{children}</div>
+    </section>
+  );
+}
+
 export function TravelTimePanel({
   results, year, onYear, playing, onPlay, band, onBand, origin, destination, onPreset, onSwap, onReset, onClose, picking,
   showReference, onShowReference, mode, onMode, busStatus, onRetryBus, onChoose, streetStatus,
+  tab = "route", onTabChange, recents = EMPTY_TRIPS, onSelectTrip, onClearRecents,
+  candidates = EMPTY_TRIPS, candidateRows = EMPTY_CANDIDATE_ROWS, isCurrentSaved = false, onToggleSaveCurrent,
+  onAddCandidate, onRemoveCandidate, onLoadComparePreset, onClearCandidates,
 }: {
   playing?: boolean;
   onChoose?: (endpoint:TravelEndpoint)=>void;
@@ -309,9 +473,24 @@ export function TravelTimePanel({
   onReset: () => void;
   onClose: () => void;
   picking: "origin" | "destination" | null;
+  tab?: TravelTab;
+  onTabChange?: (tab: TravelTab) => void;
+  recents?: SavedTrip[];
+  onSelectTrip?: (trip: SavedTrip) => void;
+  onClearRecents?: () => void;
+  candidates?: SavedTrip[];
+  candidateRows?: CandidateComparisonRow[];
+  isCurrentSaved?: boolean;
+  onToggleSaveCurrent?: () => void;
+  onAddCandidate?: (origin: TravelEndpoint, destination: TravelEndpoint) => void;
+  onRemoveCandidate?: (id: string) => void;
+  onLoadComparePreset?: (presetId: string) => void;
+  onClearCandidates?: () => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const [tab, setTab] = useState<"route" | "basis">("route");
+  const [localTab, setLocalTab] = useState<TravelTab>(tab);
+  const activeTab = onTabChange ? tab : localTab;
+  const setTab = onTabChange ?? setLocalTab;
   const current = results.find(item => item.year === year)!;
   const baseline = results[0];
   const labelNetwork = results.at(-1)!.network;
@@ -320,6 +499,8 @@ export function TravelTimePanel({
   const stationPair = origin?.kind === "station" && destination?.kind === "station";
   const modeLabel = comparisonLabel(mode, stationPair);
   const missingStation = [origin, destination].some(endpoint => endpoint && routeFailure(endpoint, network));
+  const activeTripId = origin && destination ? tripKey(origin, destination) : null;
+  const idle = !origin && !destination;
 
   return (
     <section className="travel-panel" data-expanded={expanded ? "" : undefined} aria-label="연도별 소요시간 예측">
@@ -342,27 +523,29 @@ export function TravelTimePanel({
       </header>
 
       <div className="travel-summary">
-        {onChoose && picking && <TravelPlaceSearch key={picking} network={labelNetwork} role={picking==="origin" ? "출발지" : "도착지"} choose={onChoose}/>}
         {origin && destination ? <div className="travel-journey">
           <h3><span>{endpointLabel(origin, labelNetwork)}</span><span aria-hidden="true">→</span><span>{endpointLabel(destination, labelNetwork)}</span></h3>
-          <div>
-            <button type="button" onClick={onSwap} aria-label="출발·도착 바꾸기">⇄</button>
-            <button type="button" onClick={onReset}>다시 선택</button>
+          <div className="travel-journey-actions">
+            <button type="button" className="travel-ghost travel-journey-swap" onClick={onSwap} aria-label="출발·도착 바꾸기" title="출발·도착 바꾸기">⇄</button>
+            {onToggleSaveCurrent && (
+              <button
+                type="button"
+                className="travel-save-toggle"
+                aria-pressed={isCurrentSaved}
+                disabled={!isCurrentSaved && candidates.length >= MAX_CANDIDATES}
+                title={!isCurrentSaved && candidates.length >= MAX_CANDIDATES ? `최대 ${MAX_CANDIDATES}개까지 비교할 수 있습니다` : undefined}
+                onClick={onToggleSaveCurrent}
+              >
+                {isCurrentSaved ? "비교함 ✓" : "비교 담기"}
+              </button>
+            )}
+            <button type="button" className="travel-ghost" onClick={onReset}>다시 선택</button>
           </div>
-        </div> : <div className="travel-od" data-picking={picking ?? undefined}>
-          <p data-role="origin"><span aria-hidden="true" />
-            <b>{endpointLabel(origin, labelNetwork) ?? "지도에서 출발지를 누르세요"}</b></p>
-          <p data-role="destination"><span aria-hidden="true" />
-            <b>{endpointLabel(destination, labelNetwork) ?? (origin ? "도착지를 누르세요" : "도착")}</b></p>
-          <div className="travel-od-actions">
-            <button type="button" onClick={onSwap} disabled={!origin || !destination} aria-label="출발·도착 바꾸기">⇅</button>
-            <button type="button" onClick={onReset} disabled={!origin}>다시 선택</button>
-          </div>
-        </div>}
+        </div> : <RouteComposer picking={picking} origin={origin} destination={destination} labelNetwork={labelNetwork}
+          onChoose={onChoose} onSwap={onSwap} onReset={onReset} />}
         {route ? (
           <div className="travel-total" aria-live="polite">
             <strong><AnimatedMinutes seconds={total} /><span>분</span></strong>
-
             <div>
               <b>{year}년 예상 · {modeLabel}</b>
               <small>{journeyModes(route, network)}</small>
@@ -374,35 +557,45 @@ export function TravelTimePanel({
         ) : null}
         {busStatus === "loading" && <p className="travel-bus-status" role="status">서울·경기 버스 노선을 불러오는 중입니다.</p>}
         {busStatus === "error" && <p className="travel-bus-status" role="status">버스 노선을 불러오지 못해 다른 수단만 비교합니다. <button onClick={onRetryBus}>다시 불러오기</button></p>}
-        {onPlay && <button type="button" className="travel-play" aria-pressed={playing} onClick={onPlay}>
-          <span aria-hidden="true">{playing ? "■" : "▶"}</span> {playing ? "연도 흐름 중지" : "연도 흐름 재생"}</button>}
-        <YearSegments year={year} onYear={onYear} results={results} />
+        <div className="travel-timeline">
+          {onPlay && <button type="button" className="travel-play" aria-pressed={playing} onClick={onPlay}
+            aria-label={playing ? "연도 흐름 중지" : "연도 흐름 재생"} title={playing ? "연도 흐름 중지" : "연도 흐름 재생"}>
+            <svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true" fill="currentColor">
+              {playing ? <rect x="2.5" y="2.5" width="7" height="7" rx="1.2" /> : <path d="M3.5 1.9v8.2a.6.6 0 0 0 .9.5l6.4-4.1a.6.6 0 0 0 0-1L4.4 1.4a.6.6 0 0 0-.9.5Z" />}
+            </svg>
+          </button>}
+          <YearSegments year={year} onYear={onYear} results={results} />
+        </div>
       </div>
 
       <div className="travel-tabs" role="tablist" aria-label="소요시간 상세">
-        {(["route", "basis"] as const).map(id => (
-          <button key={id} id={`travel-tab-${id}`} type="button" role="tab" tabIndex={id === tab ? 0 : -1}
-            aria-selected={id === tab} aria-controls={`travel-view-${id}`} onClick={() => setTab(id)}
+        {TRAVEL_TABS.map((id, index) => (
+          <button key={id} id={`travel-tab-${id}`} type="button" role="tab" tabIndex={id === activeTab ? 0 : -1}
+            aria-selected={id === activeTab} aria-controls={`travel-view-${id}`} onClick={() => setTab(id)}
             onKeyDown={event => {
               if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
               event.preventDefault();
-              const next = event.key === "Home" ? "route" : event.key === "End" ? "basis" : id === "route" ? "basis" : "route";
+              const next = event.key === "Home" ? TRAVEL_TABS[0]
+                : event.key === "End" ? TRAVEL_TABS[TRAVEL_TABS.length - 1]
+                : event.key === "ArrowLeft" ? TRAVEL_TABS[(index + TRAVEL_TABS.length - 1) % TRAVEL_TABS.length]
+                : TRAVEL_TABS[(index + 1) % TRAVEL_TABS.length];
               setTab(next);
               document.getElementById(`travel-tab-${next}`)?.focus();
             }}>
-            {id === "route" ? "경로" : "계산 근거"}
+            {id === "route" ? "경로" : id === "basis" ? "계산 근거" : (
+              <>후보 비교{candidates.length > 0 && <span className="travel-tab-count">{candidates.length}</span>}</>
+            )}
           </button>
         ))}
       </div>
-      <div className="travel-panel-body" id="travel-view-route" role="tabpanel" aria-labelledby="travel-tab-route" hidden={tab !== "route"}>
+      <div className="travel-panel-body" id="travel-view-route" role="tabpanel" aria-labelledby="travel-tab-route" hidden={activeTab !== "route"}>
         {route && <>
           <LegList route={route} network={network} start={endpointLabel(origin,labelNetwork) ?? "출발지"} end={endpointLabel(destination,labelNetwork) ?? "도착지"} />
           {streetStatus && <p className="travel-bus-status" role="status">{streetStatus}</p>}
         </>}
         {current.choices.length > 0 && <TravelModeComparison choices={current.choices} mode={mode} stationPair={stationPair} onMode={onMode} />}
         {route && <BreakdownDetails route={route} />}
-        <details className="travel-examples" open={!origin && !destination}>
-          <summary>예시 구간</summary>
+        <ShortcutSection key={`examples-${idle}`} id="examples" title="예시 구간" defaultOpen={idle}>
           <div className="travel-presets" aria-label="예시 구간">
             {TRAVEL_PRESETS.map(preset => (
               <button key={preset.id} type="button"
@@ -410,10 +603,51 @@ export function TravelTimePanel({
                 onClick={() => onPreset(preset.origin, preset.destination)}>{preset.label}</button>
             ))}
           </div>
-        </details>
+        </ShortcutSection>
+        {recents.length > 0 && onSelectTrip && (
+          <ShortcutSection key={`recents-${idle}`} id="recents" title="최근 확인한 구간" defaultOpen={idle}
+            action={onClearRecents && <button type="button" className="travel-text-action" onClick={onClearRecents}>기록 지우기</button>}>
+            <ul className="travel-recent-list" aria-label="최근 확인한 구간">
+              {recents.map(item => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    aria-pressed={activeTripId === item.id}
+                    onClick={() => onSelectTrip(item)}
+                  >
+                    <span>{item.originLabel} → {item.destinationLabel}</span>
+                    <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="m4.5 3 3 3-3 3" />
+                    </svg>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </ShortcutSection>
+        )}
       </div>
-      <div className="travel-panel-body travel-basis" id="travel-view-basis" role="tabpanel" aria-labelledby="travel-tab-basis" hidden={tab !== "basis"}>
-        {tab === "basis" && <TravelBasis network={network} route={route}
+      <div className="travel-panel-body" id="travel-view-compare" role="tabpanel" aria-labelledby="travel-tab-compare" hidden={activeTab !== "compare"}>
+        {activeTab === "compare" && onSelectTrip && onAddCandidate && onToggleSaveCurrent && onRemoveCandidate && onLoadComparePreset && onClearCandidates && (
+          <TravelComparePanel
+            candidates={candidates}
+            rows={candidateRows}
+            year={year}
+            labelNetwork={labelNetwork}
+            origin={origin}
+            destination={destination}
+            busLoading={busStatus === "loading"}
+            activeTripId={activeTripId}
+            onSelectCandidate={onSelectTrip}
+            onAddCandidate={onAddCandidate}
+            onAddCurrent={onToggleSaveCurrent}
+            onRemoveCandidate={onRemoveCandidate}
+            onLoadPreset={onLoadComparePreset}
+            onClearCandidates={onClearCandidates}
+          />
+        )}
+      </div>
+      <div className="travel-panel-body travel-basis" id="travel-view-basis" role="tabpanel" aria-labelledby="travel-tab-basis" hidden={activeTab !== "basis"}>
+        {activeTab === "basis" && <TravelBasis network={network} route={route}
           showReference={showReference} onShowReference={onShowReference} />}
       </div>
     </section>

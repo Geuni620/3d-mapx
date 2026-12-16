@@ -88,7 +88,18 @@ function busStopFeatures(route: TravelRoute | null, theme: MapTheme) {
   };
 }
 
-export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference, route, network, theme, origin, destination, parts, streets }: {
+export interface CandidateMapPin {
+  id: string;
+  coordinate: Coordinate;
+  label: string;
+  minutesText: string;
+  fastest: boolean;
+  onSelect: () => void;
+}
+
+const EMPTY_CANDIDATE_PINS: CandidateMapPin[] = [];
+
+export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference, route, network, theme, origin, destination, parts, streets, candidatePins = EMPTY_CANDIDATE_PINS }: {
   parts: JourneyPart[];
   streets: StreetPaths;
   lines: FutureLine[];
@@ -101,6 +112,7 @@ export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference
   theme: MapTheme;
   origin: TravelEndpoint | null;
   destination: TravelEndpoint | null;
+  candidatePins?: CandidateMapPin[];
 }) {
   // OpeningLines가 이 참조로 선형 측정을 다시 할지 정한다.
   const opening = useMemo(() => reveal ? openingLines(lines, reveal.from, year) : [], [lines, reveal, year]);
@@ -109,8 +121,25 @@ export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference
   const originCoordinate = endpointCoordinate(origin, network);
   const destinationCoordinate = endpointCoordinate(destination, network);
 
-  const routeStops = new Set((route?.legs ?? []).flatMap(leg =>
-    leg.kind === "ride" ? [leg.fromPlatform, leg.toPlatform] : []));
+  // 장래선 GeoJSON 참조를 유지해 무관한 리렌더 때 MapLibre 워커에 재업로드하지 않는다.
+  const futureLineData = useMemo(
+    () => lineFeatures(lines, year, showReference, opening),
+    [lines, year, showReference, opening],
+  );
+  // 장래역 GeoJSON 참조를 유지해 불필요한 MapLibre 소스 갱신을 막는다.
+  const futureStationData = useMemo(
+    () => stationFeatures(lines, year, showReference),
+    [lines, year, showReference],
+  );
+  // 선택한 경로에 포함된 장래역 라벨 소스를 경로가 바뀔 때만 다시 계산한다.
+  const routeFutureStationData = useMemo(() => {
+    const routeStops = new Set((route?.legs ?? []).flatMap(leg =>
+      leg.kind === "ride" ? [leg.fromPlatform, leg.toPlatform] : []));
+    return stationFeatures(network.openFutureLines, year, false, routeStops);
+  }, [network.openFutureLines, year, route]);
+  // 버스 정류장 GeoJSON 소스를 경로·테마 변경 시에만 다시 만든다.
+  const busStopData = useMemo(() => busStopFeatures(route, theme), [route, theme]);
+
   const docks = new Map<string, Coordinate>();
   for (const leg of route?.legs ?? []) {
     if (leg.kind !== "access" || leg.mode !== "ddareungi" || leg.path.length !== 4) continue;
@@ -118,7 +147,7 @@ export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference
   }
 
   return <>
-    <Source id="travel-future-lines" type="geojson" data={lineFeatures(lines, year, showReference, opening)}>
+    <Source id="travel-future-lines" type="geojson" data={futureLineData}>
       <Layer id="travel-future-reference" type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "state"], "reference"]}
         layout={{ "line-cap": "round" }}
         paint={{ "line-color": ["get", "color"], "line-width": 1.25, "line-opacity": 0.45, "line-dasharray": [0.6, 1.8] }} />
@@ -131,7 +160,7 @@ export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference
         layout={{ "line-cap": "round", "line-join": "round" }}
         paint={{ "line-color": ["get", "color"], "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.4, 15, 3.2], "line-opacity": 0.9 }} />
     </Source>
-    <Source id="travel-future-stations" type="geojson" data={stationFeatures(lines, year, showReference)}>
+    <Source id="travel-future-stations" type="geojson" data={futureStationData}>
       <Layer id="travel-future-station-ring" type="circle" beforeId={BUILDING_LAYER_ID}
         paint={{
           "circle-radius": ["interpolate", ["linear"], ["zoom"], 8, 1.1, 11, 1.9, 14, 3.1, 17, 4.0],
@@ -143,7 +172,7 @@ export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference
         }} />
     </Source>
     <Source id="travel-route-future-stops" type="geojson"
-      data={stationFeatures(network.openFutureLines, year, false, routeStops)}>
+      data={routeFutureStationData}>
       <Layer id="travel-future-station-label" type="symbol" minzoom={10.6}
         layout={{
           "text-field": ["format", ["get", "name"], { "font-scale": 1 }, "\n", {}, ["get", "opening"], { "font-scale": 0.82 }],
@@ -161,7 +190,7 @@ export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference
         }} />
     </Source>
     <JourneyTrace parts={resolvedParts(parts,streets)} theme={theme} route={route} network={network}/>
-    <Source id="travel-bus-stops" type="geojson" data={busStopFeatures(route, theme)}>
+    <Source id="travel-bus-stops" type="geojson" data={busStopData}>
       <Layer id="travel-bus-stop-ring" type="circle"
         paint={{ "circle-radius": 4.5, "circle-color": dark ? "#13221c" : "#ffffff",
           "circle-stroke-color": ["get", "color"], "circle-stroke-width": 2.5 }} />
@@ -188,5 +217,21 @@ export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference
     {destinationCoordinate && <Marker longitude={destinationCoordinate[0]} latitude={destinationCoordinate[1]} anchor="center" style={{ zIndex: 4, pointerEvents:"none" }}>
       <span className="travel-pin" data-role="destination"><span>도착</span></span>
     </Marker>}
+    {candidatePins.map(pin => (
+      <Marker key={pin.id} longitude={pin.coordinate[0]} latitude={pin.coordinate[1]} anchor="bottom" style={{ zIndex: 3 }}>
+        <button
+          type="button"
+          className="travel-candidate-pin"
+          data-fastest={pin.fastest ? "" : undefined}
+          onClick={event => {
+            event.stopPropagation();
+            pin.onSelect();
+          }}
+        >
+          <span>{pin.label}</span>
+          <b>{pin.minutesText}</b>
+        </button>
+      </Marker>
+    ))}
   </>;
 }
