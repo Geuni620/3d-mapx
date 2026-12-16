@@ -76,15 +76,16 @@ export function inspectionCamera(map: MapLibreMap) {
       const t = reduced.matches ? 1 : Math.min(1, (now - start) / duration);
       const { clientWidth, clientHeight } = map.getCanvas();
       const meter = MercatorCoordinate.fromLngLat(target.center).meterInMercatorCoordinateUnits();
-      const close = framing === "close" && train && target.length
-        ? closeTrainFraming(clientWidth,map.transform.cameraToCenterDistance,map.transform.tileSize,meter,target.length,active ? 89 : 56,target.bearing + 74,target.body)
-        : undefined;
-      const zoom = close?.zoom ?? 18.9 + Math.min(0, Math.log2(Math.max(.4, clientWidth / Math.max(1, clientHeight)) / 1.45));
       const undergroundTrack = target.elevation < -2;
+      const closePitch = active && undergroundTrack ? 68 : 56;
+      const close = framing === "close" && train && target.length
+        ? closeTrainFraming(clientWidth,map.transform.cameraToCenterDistance,map.transform.tileSize,meter,target.length,closePitch,target.bearing + 74,target.body)
+        : undefined;
+      const sideZoom = Math.min(18.4, (target.zoom ?? 17.9) + 0.25) + Math.min(0, Math.log2(Math.max(.4, clientWidth / Math.max(1, clientHeight)) / 1.45));
+      const zoom = close?.zoom ?? sideZoom;
       const elevation = undergroundTrack ? target.elevation + 1.8 : Math.max(0, target.elevation);
-      // 지상·고가 구간(1호선 코레일 등)에서 수동 엑스레이를 켜도 카메라가 땅 밑(90° 초과)으로 뒤집히지 않게 보정한다.
-      const distance = map.transform.cameraToCenterDistance / (map.transform.tileSize * 2 ** zoom * meter);
-      const undergroundPitch = Math.min(89, Math.max(85, Math.acos(Math.max(-1, Math.min(1, (-1 - elevation) / distance))) * 180 / Math.PI));
+      // 85°~89° 수평 시점은 반투명 지면이 화면 대부분을 가리고 getBounds()를 뒤로 날려 3D 디오라마 사선 각도(66°·68°)로 맞춘다.
+      const undergroundPitch = 66;
       const pitch = undergroundTrack ? undergroundPitch : 64;
       let cabView: MapCamera | undefined;
       if (framing === "cab" && train && target.cab) {
@@ -93,9 +94,7 @@ export function inspectionCamera(map: MapLibreMap) {
         const cabMeter = MercatorCoordinate.fromLngLat(target.cab.center).meterInMercatorCoordinateUnits();
         const cabZoom = Math.min(22, Math.log2(map.transform.cameraToCenterDistance / (cabDistance * map.transform.tileSize * cabMeter)));
         const cabElevation = target.cab.elevation + 1.8;
-        const cabPitch = active
-          ? Math.min(91, Math.max(84, Math.acos(Math.max(-1, Math.min(1, (-1 - cabElevation) / cabDistance))) * 180 / Math.PI))
-          : 78;
+        const cabPitch = active && undergroundTrack ? 76 : 74;
         cabView = {
           center: target.cab.center,
           elevation: cabElevation,
@@ -106,7 +105,7 @@ export function inspectionCamera(map: MapLibreMap) {
       }
       const to: MapCamera = framing === "overview" ? {...target,zoom:target.zoom!,pitch:57} :
         cabView ? cabView :
-        close ? {...target, elevation:active && undergroundTrack ? elevation : target.elevation, zoom:close.zoom, pitch:active && undergroundTrack ? undergroundPitch : 56, bearing:target.bearing + 74 - close.angle} : active ? { ...target, bearing: target.bearing + (train ? 18 : 0), elevation, pitch, zoom: undergroundTrack ? zoom : (target.zoom ?? 17.8) } :
+        close ? {...target, elevation:active && undergroundTrack ? elevation : target.elevation, zoom:close.zoom, pitch:closePitch, bearing:target.bearing + 74 - close.angle} : active ? { ...target, bearing: target.bearing + (train ? 18 : 0), elevation, pitch, zoom: undergroundTrack ? zoom : (target.zoom ?? 17.8) } :
         train ? { ...target, pitch: 52, zoom: target.zoom ?? 17.8 } : original;
       draw(to, t);
       return t < 1;

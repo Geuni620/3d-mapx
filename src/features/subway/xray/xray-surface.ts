@@ -36,7 +36,7 @@ export function xraySurface(map: MapLibreMap, theme: MapTheme, overview = false)
       map.setPaintProperty(id, key + "-transition", { duration });
       map.setPaintProperty(id, key, value);
     }
-    if (!overview && !map.getLayer(outline) && map.getLayer("building")) {
+    if (!overview && !map.getLayer(outline) && map.getLayer("building") && map.getLayersOrder().includes("building") && Boolean(map.getSource("openmaptiles"))) {
       map.addLayer({ id: outline, type: "line", source: "openmaptiles", "source-layer": "building", minzoom: 14,
         paint: { "line-width": .85, "line-color": theme === "light" ? "#788e91" : "#8da9ad", "line-opacity": .48 },
       }, "building");

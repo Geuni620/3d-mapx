@@ -58,10 +58,10 @@ const visibility={isRouteLayerVisible:true,isStationCircleLayerVisible:true,isTr
 const blank:LayersList=[];
 type FacilityModule=typeof import("../features/subway/station-facilities");
 
-export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,drone,closeDrone,vehicles,trains=true,plans,menuOpen,closeTravel,theme,lighting,inspection,inspect,onUserMove}:{
+export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,xray,closeXray,initialXrayStationId,drone,closeDrone,vehicles,trains=true,plans,menuOpen,closeTravel,theme,lighting,inspection,inspect,onUserMove}:{
   inspection: {request: InspectionRequest | "url" | null; key: number}; inspect: (request: InspectionRequest | null) => void;
   mapRef:RefObject<MapRef|null>;entry:ReturnType<typeof mapEntry>;select:(s:AtlasSelection|null,boarding?:boolean)=>void;
-  changeReference:(key:string,close:boolean)=>void;travel:boolean;drone?:boolean;closeDrone?:()=>void;vehicles?:boolean;trains?:boolean;onUserMove?:()=>void;plans?:boolean;menuOpen:boolean;closeTravel:()=>void;theme:MapTheme;lighting?:LightingTime;
+  changeReference:(key:string,close:boolean)=>void;travel:boolean;xray?:boolean;closeXray?:()=>void;initialXrayStationId?:string;drone?:boolean;closeDrone?:()=>void;vehicles?:boolean;trains?:boolean;onUserMove?:()=>void;plans?:boolean;menuOpen:boolean;closeTravel:()=>void;theme:MapTheme;lighting?:LightingTime;
 }) {
   // 스타일을 통째로 바꾸면 React로 붙인 소스·레이어가 지워지므로 첫 스타일만 쓰고 색은 MapThemeColors가 바꾼다.
   const [initialStyle]=useState(()=>SEOUL_TRANSIT_STYLES[theme]);
@@ -75,9 +75,8 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,drone
   const selectedLine=focusedOperatingLine(selection);
   const effectiveActiveTrain = !travel && !drone && !inspection.request && !closeup ? activeTrain : null;
   const focusedLineId = selectedLine?.id ?? (effectiveActiveTrain ? String(trainLineNumber(effectiveActiveTrain)) : undefined);
-  const overview = Boolean(inspection.request && inspection.request !== "url" && "mode" in inspection.request && inspection.request.mode === "overview");
   // 열차 레이어 effect가 노선 목록 참조에 의존한다.
-  const trainLines=useMemo(()=>mapTrainLines(overview ? undefined : focusedLineId),[focusedLineId,overview]);
+  const trainLines=useMemo(()=>mapTrainLines(focusedLineId),[focusedLineId]);
   const [zoom,setZoom]=useState(entry.camera?.zoom ?? INITIAL_VIEW_STATE.zoom);
   const [phase,setPhase]=useState("");
   // 광역 열차 점은 2MB대 시간표를 읽으므로 첫 화면 타일이 그려진 뒤에 붙인다.
@@ -86,7 +85,7 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,drone
   const showTrains=trains || travel;
   const [railBounds,setRailBounds]=useState<RailBounds|null>(null);
   const boundsRef=useRef<RailBounds|null>(null);
-  const filterTracks=Boolean((vehicles || travel) && !inspection.request && !closeup);
+  const filterTracks=Boolean((vehicles || travel) && !inspection.request && !xray && !closeup);
   // 지도 이벤트와 effect 의존성에 쓰여 매 렌더 다시 구독하지 않게 한다.
   const syncRailBounds=useCallback((map:LibreMap)=>{
     const previous=boundsRef.current;
@@ -124,12 +123,16 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,drone
   // 같은 참조여야 deck 오버레이가 레이어를 다시 설정하지 않는다.
   const decks=useMemo(()=>[...(nearby && facilityModule ? facilityModule.platformLayers(nearby.features,theme,true,true) : blank),...transit],[nearby,facilityModule,transit,theme]);
   const selectedStation=selection?.kind==="station" ? selection.id : undefined;
+  const xrayRef = useRef(xray);
+  xrayRef.current = xray;
+  const inspectingRef = useRef(Boolean(inspection.request));
+  inspectingRef.current = Boolean(inspection.request);
   useEffect(()=>{
     const map=mapRef.current?.getMap();
-    if(!map || selection || travel || drone || overview) return;
+    if(!map || selection || travel || drone || xrayRef.current || inspectingRef.current) return;
     if(entry.camera) map.jumpTo(entry.camera);
     else {map.jumpTo({elevation:0});map.fitBounds(capitalBounds,{duration:0,padding:38,pitch:0,bearing:0});}
-  },[entry,mapRef,selection,travel,drone,overview]);
+  },[entry,mapRef,selection,travel,drone]);
   // 열차 레이어 effect 의존성으로 내려가 매 렌더 다시 구독하지 않게 한다.
   const handleSelectTrain = useCallback((train: InspectableTrain) => {
     onUserMove?.();
@@ -150,9 +153,9 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,drone
     // 휠 확대의 movestart에는 originalEvent가 없어 입력 이벤트로 직접 조작을 감지한다.
     onMouseDown={onUserMove} onTouchStart={onUserMove} onWheel={onUserMove}
     onRender={loaded ? undefined : e=>{if(e.target.isStyleLoaded() && e.target.areTilesLoaded()) setLoaded(true);}}
-    onLoad={e=>{syncRailBounds(e.target);if(!selection && !travel && !drone && !inspection.request) {
+    onLoad={e=>{syncRailBounds(e.target);if(!selection && !travel && !drone && !inspection.request && !initialXrayStationId) {
       if (entry.camera) e.target.jumpTo(entry.camera);
-      else e.target.fitBounds(capitalBounds,{duration:0,padding:38});
+      else e.target.fitBounds(capitalBounds,{duration:0,padding:38,pitch:xray?50:0});
     }}}
     onZoom={e=>{
       const z=e.viewState.zoom;
@@ -190,15 +193,15 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,drone
     {!travel && (plans || selection?.kind==="rail") && <Suspense fallback={null}><Plans dark={theme==="dark"} railId={selection?.kind==="rail"?selection.id:""} routeFocused={Boolean(selectedLine)}/></Suspense>}
     <CapitalRailLayers theme={theme} routes={!closeup} stations={!closeup} focusedLineId={focusedLineId}/>
     <SeoulSubwayLayers stations={stations} theme={theme} showRouteLabels={false} focusedLineId={focusedLineId}/>
-    {!overview && selectedLine && !closeup && <Suspense fallback={null}><FocusedLineStops line={selectedLine} stationId={selectedStation} theme={theme}/></Suspense>}
-    <InterchangeStationLayers theme={theme} visible={!overview && !closeup} focusedLineId={focusedLineId}/>
-    <TunnelPortalLayers theme={theme} visible={!overview && !closeup} focusedLineId={focusedLineId}/>
-    <DeckRouteOverlay layers={overview ? blank : decks}/>
-    {!overview && zoom>=14.3 && <Suspense fallback={null}><Volumes theme={theme} selected={selectedStation} reference={reference} closeup={closeup} onFacilities={setNearby} onPhase={setPhase}/></Suspense>}
+    {selectedLine && !closeup && <Suspense fallback={null}><FocusedLineStops line={selectedLine} stationId={selectedStation} theme={theme}/></Suspense>}
+    <InterchangeStationLayers theme={theme} visible={!closeup} focusedLineId={focusedLineId}/>
+    <TunnelPortalLayers theme={theme} visible={!closeup} focusedLineId={focusedLineId}/>
+    <DeckRouteOverlay layers={decks}/>
+    {zoom>=14.3 && <Suspense fallback={null}><Volumes theme={theme} selected={selectedStation} reference={reference} closeup={closeup} onFacilities={setNearby} onPhase={setPhase}/></Suspense>}
     {vehicles && !travel && !inspection.request && <Suspense fallback={null}><BusVehicles theme={theme}/></Suspense>}
     {showTrains && loaded && !inspection.request && zoom < 13 && <Suspense fallback={null}><RegionalTrains lines={trainLines} theme={theme} interactive={!travel && !drone} selectedTrain={effectiveActiveTrain} onSelectTrain={handleSelectTrain}/></Suspense>}
-    {reference!=="boarding" && (inspection.request || showTrains && zoom>=13 && trainLines.length>0) && <Suspense fallback={null}>
-      <MapTrains zoom={zoom} lines={trainLines} inspection={inspection} inspect={inspect} interactive={!travel && !drone} stationId={selectedStation} theme={theme} onSelectTrain={travel || drone ? undefined : handleSelectTrain}/>
+    {reference!=="boarding" && (inspection.request || xray || (showTrains && zoom>=13 && trainLines.length>0)) && <Suspense fallback={null}>
+      <MapTrains zoom={zoom} lines={trainLines} showTrains={showTrains} inspection={inspection} inspect={inspect} interactive={!travel && !drone} stationId={selectedStation} theme={theme} xray={xray} closeXray={closeXray} initialXrayStationId={initialXrayStationId} focusedLineId={focusedLineId} onSelectTrain={travel || drone ? undefined : handleSelectTrain}/>
     </Suspense>}
     {effectiveActiveTrain && (
       <ActiveTrainRoute
@@ -219,11 +222,11 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,drone
       onLocate={onUserMove}
       onSelectStation={id => { setActiveTrain(null); select({ kind: "station", id }); }}
     />
-    {selection && !overview && <Suspense fallback={null}><Focus selection={selection} reference={reference} closeup={closeup} phase={phase} restore={entry.camera}
+    {selection && <Suspense fallback={null}><Focus selection={selection} reference={reference} closeup={closeup} phase={phase} restore={entry.camera}
       change={changeReference} inspect={inspect} onSelect={select} onClose={()=>select(null)}/></Suspense>}
     {travel && <Suspense fallback={null}><TravelRoute theme={theme} settingsOpen={menuOpen} onClose={closeTravel}/></Suspense>}
     {drone && closeDrone && <Suspense fallback={null}><DroneMode theme={theme} onClose={closeDrone}/></Suspense>}
-    {!selection && !travel && !drone && !inspection.request && zoom>=13.4 && (
+    {!selection && !travel && !drone && !xray && !inspection.request && zoom>=13.4 && (
       <small className="station-map-key" aria-label="지상과 지하 선로 구분 범례">
         <span className="station-key-item"><i className="station-key-solid" aria-hidden="true" />지상</span>
         <span className="station-key-item"><i className="station-key-dash" aria-hidden="true" />지하</span>

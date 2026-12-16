@@ -37,3 +37,28 @@ export function overviewStation(station: CapitalStation) {
   const elevation = lines.reduce((sum,l)=>sum+l.elevation,0) / Math.max(lines.length,1);
   return {center,elevation,lines};
 }
+
+let cachedUndergroundBounds: [[number, number], [number, number]] | undefined;
+const SEOUL_CORE_FALLBACK: [[number, number], [number, number]] = [[126.82, 37.47], [127.16, 37.66]];
+
+/** 서울 도심권 1~8호선 지하 구간의 전체 경계를 계산해 '전체 보기' 카메라 맞춤에 쓴다. */
+export function undergroundNetworkBounds(): [[number, number], [number, number]] {
+  if (cachedUndergroundBounds) return cachedUndergroundBounds;
+  let west = Infinity;
+  let south = Infinity;
+  let east = -Infinity;
+  let north = -Infinity;
+  for (const span of getSubwayMapPaths()) {
+    if (span.position !== "underground") continue;
+    for (const [lng, lat] of span.path) {
+      // 1호선 천안·동두천 등 시외 지하 구간까지 포함하면 전체 보기가 지나치게 멀어진다.
+      if (lng < 126.79 || lng > 127.19 || lat < 37.45 || lat > 37.69) continue;
+      if (lng < west) west = lng;
+      if (lng > east) east = lng;
+      if (lat < south) south = lat;
+      if (lat > north) north = lat;
+    }
+  }
+  cachedUndergroundBounds = west === Infinity ? SEOUL_CORE_FALLBACK : [[west, south], [east, north]];
+  return cachedUndergroundBounds;
+}

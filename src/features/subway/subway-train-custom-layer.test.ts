@@ -189,3 +189,34 @@ it("GLB 도착 전의 시간표 편성도 동일 위치·수량의 입체 차체
     load.mockRestore();
   }
 });
+
+it("지하 고피치 시점에서 getBounds가 중심을 놓쳐도 카메라 중심 좌표를 컬링 범위에 포함한다", () => {
+  const f = setup();
+  f.map.getCenter = () => ({ lng: 127.01, lat: 37.56 });
+  f.map.getBounds = () => ({
+    getSouth: () => 37.40,
+    getNorth: () => 37.42,
+    getWest: () => 126.90,
+    getEast: () => 126.92,
+  });
+  f.add();
+  f.draw();
+  expect(f.content.update).toHaveBeenCalledWith(
+    expect.any(Number),
+    expect.anything(),
+    expect.objectContaining({
+      south: expect.any(Number),
+      north: expect.any(Number),
+      west: expect.any(Number),
+      east: expect.any(Number),
+    }),
+  );
+  const bounds = (f.content.update as ReturnType<typeof vi.fn>).mock.calls[0][2] as {
+    south: number; north: number; west: number; east: number;
+  };
+  expect(bounds.south).toBeLessThan(37.56);
+  expect(bounds.north).toBeGreaterThan(37.56);
+  expect(bounds.west).toBeLessThan(127.01);
+  expect(bounds.east).toBeGreaterThan(127.01);
+  f.remove();
+});

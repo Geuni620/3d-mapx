@@ -143,12 +143,13 @@ it("검색 결과·환승 링·번호/광역 역 라벨에 노선색 뱃지와 �
       toggleVehicles={() => {}}
       plans={false}
       togglePlans={() => {}}
-      openXray={() => {}}
-      openOverview={() => {}}
+      xray={false}
+      toggleXray={() => {}}
     />,
   );
   expect(viewSheetHtml).toContain("장래 철도 계획선");
-  expect(viewSheetHtml).toContain("지하 엑스레이");
+  expect(viewSheetHtml).toContain("지하 X-ray");
+  expect(viewSheetHtml).not.toContain("지하 전체 보기");
   expect(findMapEntries("2호선 구의역", "station")[0].color).toBe("#00A84D");
   expect(findMapEntries("GTX-A", "operating")[0].color).toBe("#9A6292");
 
