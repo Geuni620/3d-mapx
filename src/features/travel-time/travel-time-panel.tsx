@@ -208,64 +208,102 @@ function BusRideDetails({ ride, minutes }: { ride: BusRide; minutes: (seconds: n
   </div>;
 }
 
-function LegList({ route, network, start, end }: { route: TravelRoute; network: TravelNetwork; start: string; end: string }) {
+function LegList({
+  route,
+  network,
+  start,
+  end,
+  selectedLegIndex = null,
+  onSelectLeg,
+}: {
+  route: TravelRoute;
+  network: TravelNetwork;
+  start: string;
+  end: string;
+  selectedLegIndex?: number | null;
+  onSelectLeg?: (index: number | null) => void;
+}) {
+  const hasSelection = selectedLegIndex !== null && selectedLegIndex !== undefined
+    && selectedLegIndex >= 0 && selectedLegIndex < route.legs.length;
+
   return (
-    <ol className="travel-legs" aria-label="경로 구간">
-      {route.legs.map((leg, index) => {
-        if (leg.kind === "access") {
-          const { mode } = leg;
-          const station = leg.name.endsWith("역") ? leg.name : `${leg.name}역`;
-          const color = leg.bus?.length ? busColor(leg.bus[0]) : ACCESS_COLORS[mode];
-          // 세부 시간 합이 구간 시간과 같도록 나눈 분을 버스 요약 줄에도 그대로 쓴다.
-          const minutes = partMinutes(leg.parts.map(part => part.seconds));
-          const partText = (seconds: number) => {
-            const i = leg.parts.findIndex(part => part.seconds === seconds);
-            return minutesText(seconds, i < 0 ? undefined : minutes[i]);
+    <div className="travel-legs-group">
+      {hasSelection && onSelectLeg && (
+        <div className="travel-leg-focus-bar" role="status">
+          <span>선택 구간 지도 표시 중</span>
+          <button type="button" className="travel-text-action" onClick={() => onSelectLeg(null)}>전체 경로 보기</button>
+        </div>
+      )}
+      <ol className="travel-legs" aria-label="경로 구간">
+        {route.legs.map((leg, index) => {
+          const selected = selectedLegIndex === index;
+          const toggle = () => onSelectLeg?.(selected ? null : index);
+          const legState = {
+            "data-selected": selected ? "" : undefined,
+            "data-dimmed": hasSelection && !selected ? "" : undefined,
           };
-          return <li key={index} className="travel-leg" data-mode={mode} style={{ "--leg-color": `light-dark(${color.light}, ${color.dark})` } as CSSProperties}>
-            <span className="travel-leg-chip"><TravelModeIcon mode={mode} />
-              {ACCESS_MODE_LABELS[mode]} <EstimateBadge /></span>
-            <div>
-              {mode === "bus" ? leg.bus.map((ride, i) => <BusRideDetails key={i} ride={ride} minutes={partText} />) :
-                <b>{leg.role === "access" ? `${start} → ${station}` : leg.role === "egress" ? `${station} → ${end}` : `${start} → ${end}`}
-                  {mode === "car" && leg.role === "access" && " · 환승주차"}</b>}
-              <small>{leg.streetMeters === undefined ? "예상 이동거리" : "도로망 기준 거리"} {leg.meters < 1000 ? `${Math.round(leg.meters)}m` : `${(leg.meters / 1000).toFixed(1)}km`}</small>
+
+          if (leg.kind === "access") {
+            const { mode } = leg;
+            const station = leg.name.endsWith("역") ? leg.name : `${leg.name}역`;
+            const color = leg.bus?.length ? busColor(leg.bus[0]) : ACCESS_COLORS[mode];
+            // 세부 시간 합이 구간 시간과 같도록 나눈 분을 버스 요약 줄에도 그대로 쓴다.
+            const minutes = partMinutes(leg.parts.map(part => part.seconds));
+            const partText = (seconds: number) => {
+              const i = leg.parts.findIndex(part => part.seconds === seconds);
+              return minutesText(seconds, i < 0 ? undefined : minutes[i]);
+            };
+            return <li key={index} className="travel-leg" data-mode={mode} {...legState} style={{ "--leg-color": `light-dark(${color.light}, ${color.dark})` } as CSSProperties}>
+              <button type="button" className="travel-leg-trigger" aria-pressed={selected} onClick={toggle}>
+                <span className="travel-leg-chip"><TravelModeIcon mode={mode} />
+                  {ACCESS_MODE_LABELS[mode]} <EstimateBadge /></span>
+                <span className="travel-leg-time">{minutesText(leg.seconds)}분</span>
+                <div>
+                  {mode === "bus" ? leg.bus.map((ride, i) => <BusRideDetails key={i} ride={ride} minutes={partText} />) :
+                    <b>{leg.role === "access" ? `${start} → ${station}` : leg.role === "egress" ? `${station} → ${end}` : `${start} → ${end}`}
+                      {mode === "car" && leg.role === "access" && " · 환승주차"}</b>}
+                  <small>{leg.streetMeters === undefined ? "예상 이동거리" : "도로망 기준 거리"} {leg.meters < 1000 ? `${Math.round(leg.meters)}m` : `${(leg.meters / 1000).toFixed(1)}km`}</small>
+                </div>
+              </button>
               {leg.parts.length > 0 && <details className="travel-leg-parts">
                 <summary>세부 시간</summary>
                 <ul>{leg.parts.map((part, i) => <li key={i}><span>{part.label}</span><span>{minutesText(part.seconds, minutes[i])}분</span></li>)}</ul>
               </details>}
-            </div>
-            <span className="travel-leg-time">{minutesText(leg.seconds)}분</span>
-          </li>;
-        }
-        if (leg.kind === "transfer") return (
-          <li key={index} className="travel-leg" data-kind="transfer">
-            <span className="travel-leg-chip"><TravelModeIcon mode="transfer" />환승 {assumedTransfer(leg.rule) && <EstimateBadge />}</span>
-            <div>
-              <b>{leg.at} 환승</b>
-              {!assumedTransfer(leg.rule) && <small>{TRANSFER_RULE_LABELS[leg.rule]}</small>}
-            </div>
-            <span className="travel-leg-time">{minutesText(leg.seconds)}분</span>
-          </li>
-        );
-        const service = network.services.get(leg.service)!;
-        return (
-          <li key={index} className="travel-leg" data-kind="ride" style={{ "--leg-color": service.color } as CSSProperties}>
-            <span className="travel-leg-chip"><TravelModeIcon mode="rail" /><span className="sr-only">지하철 </span>{service.label}
-              {(leg.assumedRide || leg.assumedWait) && <EstimateBadge />}</span>
-            <div>
-              <b>{platformName(network, leg.fromPlatform)} 승차 → {platformName(network, leg.toPlatform)} 하차</b>
-              <small>
-                {leg.stops}개 역 이동 · 대기 {minutesText(leg.waitSeconds)}분
-                {service.future && " · 장래선"}
-                {leg.approxMeters > 0 && ` · 개략선형 ${(leg.approxMeters / 1000).toFixed(1)}km`}
-              </small>
-            </div>
-            <span className="travel-leg-time">탑승 {minutesText(leg.seconds)}분</span>
-          </li>
-        );
-      })}
-    </ol>
+            </li>;
+          }
+          if (leg.kind === "transfer") return (
+            <li key={index} className="travel-leg" data-kind="transfer" {...legState}>
+              <button type="button" className="travel-leg-trigger" aria-pressed={selected} onClick={toggle}>
+                <span className="travel-leg-chip"><TravelModeIcon mode="transfer" />환승 {assumedTransfer(leg.rule) && <EstimateBadge />}</span>
+                <span className="travel-leg-time">{minutesText(leg.seconds)}분</span>
+                <div>
+                  <b>{leg.at} 환승</b>
+                  {!assumedTransfer(leg.rule) && <small>{TRANSFER_RULE_LABELS[leg.rule]}</small>}
+                </div>
+              </button>
+            </li>
+          );
+          const service = network.services.get(leg.service)!;
+          return (
+            <li key={index} className="travel-leg" data-kind="ride" {...legState} style={{ "--leg-color": service.color } as CSSProperties}>
+              <button type="button" className="travel-leg-trigger" aria-pressed={selected} onClick={toggle}>
+                <span className="travel-leg-chip"><TravelModeIcon mode="rail" /><span className="sr-only">지하철 </span>{service.label}
+                  {(leg.assumedRide || leg.assumedWait) && <EstimateBadge />}</span>
+                <span className="travel-leg-time">탑승 {minutesText(leg.seconds)}분</span>
+                <div>
+                  <b>{platformName(network, leg.fromPlatform)} 승차 → {platformName(network, leg.toPlatform)} 하차</b>
+                  <small>
+                    {leg.stops}개 역 이동 · 대기 {minutesText(leg.waitSeconds)}분
+                    {service.future && " · 장래선"}
+                    {leg.approxMeters > 0 && ` · 개략선형 ${(leg.approxMeters / 1000).toFixed(1)}km`}
+                  </small>
+                </div>
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 
@@ -447,6 +485,7 @@ function ShortcutSection({ id, title, defaultOpen, action, children }: {
 export function TravelTimePanel({
   results, year, onYear, playing, onPlay, band, onBand, origin, destination, onPreset, onSwap, onReset, onClose, picking,
   showReference, onShowReference, mode, onMode, busStatus, onRetryBus, onChoose, streetStatus,
+  selectedLegIndex = null, onSelectLeg,
   tab = "route", onTabChange, recents = EMPTY_TRIPS, onSelectTrip, onClearRecents,
   candidates = EMPTY_TRIPS, candidateRows = EMPTY_CANDIDATE_ROWS, isCurrentSaved = false, onToggleSaveCurrent,
   onAddCandidate, onRemoveCandidate, onLoadComparePreset, onClearCandidates,
@@ -454,6 +493,8 @@ export function TravelTimePanel({
   playing?: boolean;
   onChoose?: (endpoint:TravelEndpoint)=>void;
   streetStatus?: string;
+  selectedLegIndex?: number | null;
+  onSelectLeg?: (index: number | null) => void;
   onPlay?: () => void;
   busStatus: "loading" | "ready" | "error";
   onRetryBus: () => void;
@@ -590,7 +631,14 @@ export function TravelTimePanel({
       </div>
       <div className="travel-panel-body" id="travel-view-route" role="tabpanel" aria-labelledby="travel-tab-route" hidden={activeTab !== "route"}>
         {route && <>
-          <LegList route={route} network={network} start={endpointLabel(origin,labelNetwork) ?? "출발지"} end={endpointLabel(destination,labelNetwork) ?? "도착지"} />
+          <LegList
+            route={route}
+            network={network}
+            start={endpointLabel(origin,labelNetwork) ?? "출발지"}
+            end={endpointLabel(destination,labelNetwork) ?? "도착지"}
+            selectedLegIndex={selectedLegIndex}
+            onSelectLeg={onSelectLeg}
+          />
           {streetStatus && <p className="travel-bus-status" role="status">{streetStatus}</p>}
         </>}
         {current.choices.length > 0 && <TravelModeComparison choices={current.choices} mode={mode} stationPair={stationPair} onMode={onMode} />}

@@ -14,7 +14,7 @@ import { defaultMode, modeApplies } from "./travel-mode-display";
 import { TRAVEL_YEARS } from "./travel-years";
 import { getBusNetwork, loadBusNetwork, loadBusShapes } from "./load-bus-network";
 import { useYearTimeline } from "./year-timeline";
-import { journeyParts, resolvedParts } from "./journey-paths";
+import { journeyParts, legFocusTarget, resolvedParts } from "./journey-paths";
 import { nearbyComplexes } from "./travel-access";
 import { streetKey, type StreetPaths, type StreetRequest } from "./street-data";
 import { COMPARE_PRESET_SETS, evaluateCandidates } from "./travel-compare";
@@ -60,6 +60,9 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
   useEffect(() => () => { worker.current?.terminate(); worker.current=null; requested.current.clear(); }, []);
   const [showReference, setShowReference] = useState(false);
   const [tab, setTab] = useState<TravelTab>("route");
+  const [selectedLegIndex, setSelectedLegIndex] = useState<number | null>(null);
+  const selectedLegRef = useRef<number | null>(null);
+  selectedLegRef.current = selectedLegIndex;
   const [recents, setRecents] = useState<SavedTrip[]>(() => loadRecentTrips());
   const [candidates, setCandidates] = useState<SavedTrip[]>(() => loadCandidates());
   const lastSavedRecentRef = useRef("");
@@ -231,14 +234,75 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
       });
     };
     fit(true);
-    fitUpdatedRoute.current = () => { if (!userMoved) fit(true); };
+    fitUpdatedRoute.current = () => { if (!userMoved && selectedLegRef.current === null) fit(true); };
     map.on("movestart", manualMove);
-    const observer = new ResizeObserver(() => fit(true));
+    const observer = new ResizeObserver(() => { if (selectedLegRef.current === null) fit(true); });
     observer.observe(container);
     if (panel) observer.observe(panel);
     return () => { observer.disconnect(); map.off("movestart", manualMove); fitUpdatedRoute.current=undefined; };
   }, [mapRef, od, band, mode, networkStatus]);
   useEffect(() => { fitUpdatedRoute.current?.(); }, [parts, streets]);
+
+  useEffect(() => {
+    setSelectedLegIndex(null);
+  }, [od, year, band, mode]);
+  useEffect(() => {
+    if (tab !== "route") setSelectedLegIndex(null);
+  }, [tab]);
+  useEffect(() => {
+    if (selectedLegIndex === null) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSelectedLegIndex(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [selectedLegIndex]);
+
+  const getLegFocus = useEffectEvent(() =>
+    legFocusTarget(current.route, selectedLegIndex, parts, streets, current.network),
+  );
+  const prevSelectedLegRef = useRef<number | null>(null);
+  useEffect(() => {
+    const prev = prevSelectedLegRef.current;
+    prevSelectedLegRef.current = selectedLegIndex;
+    const map = mapRef?.getMap();
+    if (!map) return;
+    if (selectedLegIndex === null) {
+      if (prev !== null) {
+        lastLayoutRef.current = "";
+        fitUpdatedRoute.current?.();
+      }
+      return;
+    }
+    const target = getLegFocus();
+    if (!target) return;
+    const container = map.getContainer();
+    const panel = container.querySelector<HTMLElement>(".travel-panel");
+    const shown = panel?.getClientRects().length ? panel : null;
+    const padding = travelFitPadding(container.clientWidth, shown && { width: shown.offsetWidth, height: shown.offsetHeight });
+    const reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (map.getCenterElevation()) map.jumpTo({ elevation: 0 });
+    if (target.center && target.zoom) {
+      map.easeTo({
+        center: target.center,
+        zoom: Math.max(map.getZoom(), target.zoom),
+        bearing: 0,
+        pitch: 0,
+        padding,
+        duration: reduced ? 0 : 480,
+        easing: t => 1 - (1 - t) ** 3,
+      });
+      return;
+    }
+    map.fitBounds(target.bounds, {
+      padding: { top: padding.top + 32, bottom: padding.bottom + 46, left: padding.left + 32, right: padding.right + 32 },
+      maxZoom: 15.1,
+      bearing: 0,
+      pitch: 0,
+      duration: reduced ? 0 : 520,
+      easing: t => 1 - (1 - t) ** 3,
+    });
+  }, [mapRef, selectedLegIndex]);
 
   // BusVehicles의 렌더러 effect가 이 참조에 의존한다.
   const rides = useMemo(() => current.route?.legs.flatMap(leg => leg.kind === "access" && leg.mode === "bus" ? leg.bus : []) ?? [], [current.route]);
@@ -309,7 +373,7 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
     {rides.length > 0 && <Suspense fallback={null}><BusVehicles theme={theme} rides={rides} band={band}/></Suspense>}
     <TravelTimeLayers lines={FUTURE_LINES.lines} year={year} reveal={timeline.reveal} endReveal={timeline.clearReveal} showReference={showReference}
       route={current.route} network={current.network} theme={theme} origin={od.origin} destination={od.destination} parts={parts} streets={streets}
-      candidatePins={candidatePins} />
+      candidatePins={candidatePins} selectedLegIndex={selectedLegIndex} />
     <TravelTimePanel
       streetStatus={missingStreets ? "보행로와 도로 경로를 찾는 중…" : failedStreets ? "일부 구간의 도로 경로를 확인할 수 없습니다. 해당 시간은 거리 기반 추정입니다." : undefined}
       onChoose={endpoint=>{setMode(null);setOd(previous=>previous.origin && !previous.destination ?
@@ -332,6 +396,8 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
       origin={od.origin}
       destination={od.destination}
       picking={picking}
+      selectedLegIndex={selectedLegIndex}
+      onSelectLeg={setSelectedLegIndex}
       tab={tab}
       onTabChange={setTab}
       recents={recents}
