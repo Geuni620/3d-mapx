@@ -481,7 +481,7 @@ function getRequestedLineNumber() {
 }
 
 async function mapWithConcurrency(items, concurrency, mapper) {
-  const results = new Array(items.length);
+  const results = Array.from({ length: items.length });
   let currentIndex = 0;
 
   async function worker() {

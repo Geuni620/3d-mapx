@@ -26,6 +26,8 @@ export function fitBridgeToTracks(group: Group) {
   const stretch = bridgeLength / 1360;
   addApproaches(group, stretch);
   const matrix = new Matrix4();
+  // 반복 중 자식 목록이 바뀌어도 안전하도록 복사본을 돈다.
+  // oxlint-disable-next-line unicorn/no-useless-spread
   for (const part of [...group.children]) {
     if (!(part instanceof InstancedMesh)) continue;
     const matrices: Matrix4[] = [];
