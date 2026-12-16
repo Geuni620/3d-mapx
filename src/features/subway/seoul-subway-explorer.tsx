@@ -18,8 +18,11 @@ import type { InspectionRequest } from "./xray/xray-state";
 
 const urlInspection = () => {
   const params = new URLSearchParams(location.search);
-  if (params.get("xray") === "overview") return {mode:"overview" as const};
-  return params.get("xray") === "1" || params.get("follow") === "1" ? "url" as const : null;
+  return params.get("follow") === "1" ? "url" as const : null;
+};
+const readXray = (search: string) => {
+  const value = new URLSearchParams(search).get("xray");
+  return value === "1" || value === "overview";
 };
 const MapSearch=lazy(()=>import("../atlas/map-search"));
 // 사생활 보호 모드 등에서는 localStorage 접근 자체가 예외를 던진다.
@@ -49,7 +52,43 @@ export function SeoulSubwayExplorer() {
     setPlans(!plans);
   }
   const [travel,setTravel]=useState(()=>travelEntry(location.search));
+  const [xray,setXray]=useState(()=>readXray(location.search));
+  const [xrayInitialStationId,setXrayInitialStationId]=useState<string|undefined>(()=>{
+    const params=new URLSearchParams(location.search);
+    if (params.get("xray")!=="overview") return undefined;
+    return entry.selection?.kind==="station" ? entry.selection.id : "osm-node-5935738069";
+  });
   const [drone,setDrone]=useState(()=>new URLSearchParams(location.search).get("drone")==="1");
+  function syncXrayUrl(next:boolean) {
+    const url=new URL(location.href);
+    if (next) url.searchParams.set("xray","1");
+    else url.searchParams.delete("xray");
+    if (url.href!==location.href) history.replaceState(history.state,"",url);
+  }
+  function closeXray() {
+    syncXrayUrl(false);
+    setXrayInitialStationId(undefined);
+    setXray(false);
+  }
+  function toggleXray() {
+    if (xray) {
+      closeXray();
+      return;
+    }
+    if (entry.reference === "boarding") select(entry.selection, false, true);
+    setTravel(false);
+    setDrone(false);
+    syncDroneUrl(false);
+    if (inspection.request) setInspection(previous => ({ request: null, key: previous.key + 1 }));
+    setXrayInitialStationId(undefined);
+    const url = new URL(location.href);
+    url.searchParams.set("xray", "1");
+    url.searchParams.delete("follow");
+    url.searchParams.delete("close");
+    url.searchParams.delete("cab");
+    history.replaceState(history.state, "", url);
+    setXray(true);
+  }
   function syncDroneUrl(next:boolean) {
     const url=new URL(location.href);
     if (next) url.searchParams.set("drone","1");
@@ -65,6 +104,7 @@ export function SeoulSubwayExplorer() {
     setLeftPanel("none");
     if (entry.selection) select(null);
     else inspect(null);
+    closeXray();
     setTravel(false);
     syncDroneUrl(true);
     setDrone(true);
@@ -82,27 +122,20 @@ export function SeoulSubwayExplorer() {
   }
   function inspect(request: InspectionRequest | "url" | null) {
     closeViewSheet();
-    if (request) setLeftPanel("none");
-    if (request && request !== "url" && "mode" in request && request.mode === "overview") {
-      if (request.stationId && (entry.selection?.kind !== "station" || entry.selection.id !== request.stationId))
-        select({kind:"station",id:request.stationId});
-      const url = new URL(location.href);
-      url.searchParams.set("xray","overview");
-      url.searchParams.delete("follow"); url.searchParams.delete("close"); url.searchParams.delete("cab");
-      history.replaceState(history.state,"",url);
-      setTravel(false);
-    }
     if (request) {
+      setLeftPanel("none");
+      setXray(false);
+      setXrayInitialStationId(undefined);
       setDrone(false);
       syncDroneUrl(false);
     }
     setInspection(previous => ({ request, key: previous.key + 1 }));
     if (!request) {
       const url = new URL(location.href);
-      url.searchParams.delete("xray");
       url.searchParams.delete("follow");
       url.searchParams.delete("close");
       url.searchParams.delete("cab");
+      if (!xray) url.searchParams.delete("xray");
       if (url.href !== location.href) history.replaceState(history.state, "", url);
     }
   }
@@ -157,6 +190,7 @@ export function SeoulSubwayExplorer() {
       setEntry({...restored, camera:e.state?.mapCamera ?? restored.camera, reference:e.state?.mapReference ?? restored.reference,
         closeup:e.state?.mapCloseup ?? restored.closeup});
       setTravel(travelEntry(location.search));
+      setXray(readXray(location.search));
       setDrone(new URLSearchParams(location.search).get("drone")==="1");
     };
     window.addEventListener("popstate",back);return ()=>window.removeEventListener("popstate",back);
@@ -167,9 +201,14 @@ export function SeoulSubwayExplorer() {
     setInspection(previous => ({ request: null, key: previous.key + 1 }));
     setTravel(false);
     setDrone(false);
+    const keepXray = xray && !boarding;
+    if (!keepXray) {
+      setXray(false);
+      setXrayInitialStationId(undefined);
+    }
     const url=selectionUrl(location.href,next,boarding);
     url.searchParams.delete("drone");
-    url.searchParams.delete("xray");
+    if (!keepXray) url.searchParams.delete("xray");
     url.searchParams.delete("follow");
     url.searchParams.delete("close");
     url.searchParams.delete("cab");
@@ -181,20 +220,14 @@ export function SeoulSubwayExplorer() {
     } else history.replaceState(null,"",url);
     setEntry({selection:next,reference:boarding?"boarding":"",closeup:boarding,camera:undefined});
   }
-  function openXray() {
-    closeViewSheet();
-    if (entry.reference === "boarding") select(entry.selection, false, true);
-    setTravel(false);
-    closeDrone();
-    inspect({mode:"manual"});
-  }
   function toggleTravel() {
-    if(travel){setTravel(false);return;}
-    closeDrone();
-    closeViewSheet();
-    setLeftPanel("none");
-    if(entry.selection) select(null);
-    else inspect(null);
+    if (travel) { setTravel(false); return; }
+    if (drone) closeDrone();
+    if (xray) closeXray();
+    if (viewSheetOpen) closeViewSheet();
+    if (leftPanel !== "none") setLeftPanel("none");
+    if (entry.selection) select(null);
+    else if (inspection.request) inspect(null);
     setTravel(true);
   }
   function changeReference(key:string,close:boolean) {
@@ -211,7 +244,7 @@ export function SeoulSubwayExplorer() {
   const showLineLegend = !travel && !drone && !inspection.request && !entry.closeup;
   // 소개는 처음 연 기본 화면에서만 보이고, 지도를 움직이거나 모드·선택·탐색을 열면 다시 나오지 않는다.
   const [intro,setIntro]=useState(()=>isMapIntroEntry(location.search));
-  if (intro && (entry.selection || travel || drone || inspection.request || viewSheetOpen || leftPanel !== "none" || lighting)) setIntro(false);
+  if (intro && (entry.selection || travel || drone || xray || inspection.request || viewSheetOpen || leftPanel !== "none" || lighting)) setIntro(false);
   const themeLabel=(value:MapThemePreference)=>THEME_OPTIONS.find(option=>option.value===value)!.label;
   const autoStatus=lighting==="sunset" ? "석양" : "서울 "+(theme==="light" ? "낮" : "밤");
   const themeName=themeLabel(selectedTheme)+(selectedTheme==="auto" ? `(${autoStatus})` : "");
@@ -219,7 +252,7 @@ export function SeoulSubwayExplorer() {
   return <main className="subway-map relative h-dvh w-full" data-map-theme={theme} data-travel={travel ? "" : undefined}>
     <TrainClock.Provider value={clock}>
       <SeoulSubwayMap mapRef={mapRef} entry={entry} select={select} changeReference={changeReference}
-        inspection={inspection} inspect={inspect} travel={travel} drone={drone} closeDrone={closeDrone} vehicles={vehicles} trains={trains} plans={plans} onUserMove={()=>setIntro(false)} menuOpen={viewSheetOpen} closeTravel={()=>setTravel(false)} theme={theme} lighting={lighting}/>
+        inspection={inspection} inspect={inspect} travel={travel} xray={xray} closeXray={closeXray} initialXrayStationId={xrayInitialStationId} drone={drone} closeDrone={closeDrone} vehicles={vehicles} trains={trains} plans={plans} onUserMove={()=>setIntro(false)} menuOpen={viewSheetOpen} closeTravel={()=>setTravel(false)} theme={theme} lighting={lighting}/>
     </TrainClock.Provider>
     {intro && <MapIntro/>}
     {showLineLegend && (
@@ -268,8 +301,8 @@ export function SeoulSubwayExplorer() {
             toggleVehicles={toggleVehicles}
             plans={plans}
             togglePlans={togglePlans}
-            openXray={openXray}
-            openOverview={() => inspect({ mode: "overview", stationId: entry.selection?.kind === "station" ? entry.selection.id : "osm-node-5935738069" })}
+            xray={xray}
+            toggleXray={toggleXray}
           />
         )}
       </div>

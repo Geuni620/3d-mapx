@@ -72,6 +72,9 @@ describe("지하 엑스레이", () => {
       expect(pose.elevation).toBeGreaterThanOrEqual(0);
       camera.update({ ...initial, elevation: -10 }, true, 1000, true);
       expect(pose.pitch).toBeLessThanOrEqual(89);
+      camera.update({ ...initial, elevation: -20 }, true, 2000, true);
+      expect(pose.pitch).toBeGreaterThanOrEqual(60);
+      expect(pose.pitch).toBeLessThanOrEqual(75);
       camera.release();
     } finally { vi.unstubAllGlobals(); }
   });

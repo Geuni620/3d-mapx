@@ -11,26 +11,60 @@ import type { InspectableTrain, InspectionRequest } from "../features/subway/xra
 const Overview = lazy(() => import("../features/subway/xray/xray-overview"));
 const Inspection = lazy(() => import("../features/subway/xray/xray-inspection"));
 const noop=()=>{};
-export default function MapTrains({zoom,lines,inspection,inspect,stationId,theme,interactive=true,onSelectTrain}:{
-  interactive?:boolean;zoom:number;lines:readonly SubwayLineNumber[];theme:MapTheme;stationId?:string;
+const EMPTY_LINES: readonly SubwayLineNumber[] = [];
+export default function MapTrains({
+  zoom,
+  lines,
+  showTrains = true,
+  inspection,
+  inspect,
+  stationId,
+  theme,
+  interactive = true,
+  onSelectTrain,
+  xray = false,
+  closeXray,
+  initialXrayStationId,
+  focusedLineId,
+}:{
+  interactive?:boolean;showTrains?:boolean;zoom:number;lines:readonly SubwayLineNumber[];theme:MapTheme;stationId?:string;
   inspection:{request:InspectionRequest|"url"|null;key:number};inspect:(request:InspectionRequest|null)=>void;
-  onSelectTrain?:(train:InspectableTrain)=>void;
+  onSelectTrain?:(train:InspectableTrain)=>void;xray?:boolean;closeXray?:()=>void;initialXrayStationId?:string;focusedLineId?:string;
 }) {
   // 열차 시계는 지도 전체가 공유한다(자동 테마가 같은 재생 시각을 따른다).
   const [trains]=useState<RenderedTrains>(()=>new Set());
+  // 하위 열차 호버·오버레이가 매 렌더 다시 바인딩되지 않게 콜백 참조를 유지한다.
   const choose = useCallback((train: InspectableTrain) => {
     if (onSelectTrain) onSelectTrain(train);
     else inspect({train});
   }, [inspect, onSelectTrain]);
-  const overview = inspection.request && inspection.request !== "url" && "mode" in inspection.request && inspection.request.mode === "overview";
-  const showLine2=lines.includes(2);
+  const showLine2 = showTrains && lines.includes(2);
+  const fleetLines = showTrains ? lines : EMPTY_LINES;
+  const focusedLine = focusedLineId && /^[1-8]$/.test(focusedLineId) ? Number(focusedLineId) as SubwayLineNumber : undefined;
   return <Line2RealtimeProvider enabled={showLine2} showStatus={false}>
-    {(zoom >= 13 || inspection.request) && <SubwayFleetOverview interactive={interactive && !overview} inspectTrain={interactive ? choose : undefined} selectedTrip={null} onSelectTrip={noop} selectedLines={lines}
-      onLine2Focus={noop} renderedTrains={trains} showOverview={!overview && zoom < DETAIL_START}/>}
+    {(zoom >= 13 || Boolean(inspection.request) || xray) && (
+      <SubwayFleetOverview
+        interactive={interactive && showTrains}
+        inspectTrain={interactive && showTrains ? choose : undefined}
+        selectedTrip={null}
+        onSelectTrip={noop}
+        selectedLines={fleetLines}
+        onLine2Focus={noop}
+        renderedTrains={trains}
+        showOverview={showTrains && zoom >= 13 && zoom < DETAIL_START}
+      />
+    )}
     {zoom >= 13 && showLine2 && <Line2Service zoom={zoom} requestedTrain={null} renderedTrains={trains} boardOpen={false}
       onInspect={noop} initialTrainView="keep" selectedId={null} select={noop} controlsHost={null} mapOnly/>}
-    {overview && <Suspense fallback={null}><Overview stationId={stationId} theme={theme} choose={id=>inspect({mode:"overview",stationId:id})} close={()=>inspect(null)}/></Suspense>}
-    {!overview && inspection.request && <Suspense fallback={null}><Inspection key={inspection.key} request={inspection.request}
-      theme={theme} stationId={stationId} close={()=>inspect(null)} /></Suspense>}
+    {xray && !inspection.request && (
+      <Suspense fallback={null}>
+        <Overview theme={theme} focusedLine={focusedLine} initialStationId={initialXrayStationId} close={closeXray ?? noop} />
+      </Suspense>
+    )}
+    {inspection.request && (
+      <Suspense fallback={null}>
+        <Inspection key={inspection.key} request={inspection.request} theme={theme} stationId={stationId} close={() => inspect(null)} />
+      </Suspense>
+    )}
   </Line2RealtimeProvider>;
 }

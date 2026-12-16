@@ -1,82 +1,133 @@
-import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { useMap } from "react-map-gl/maplibre";
 import type { MapTheme } from "../../../app/seoul-daylight";
-import { useTrainClockStore } from "../../../app/train-clock";
-import { stationById } from "../capital-network";
-import { SUBWAY_LINE_COLORS } from "../subway-constants";
-import { createSubwayScreenProjector } from "../subway-screen-projection";
-import { DepthReading } from "./depth-reading";
-import { stationDepth } from "./station-depth";
-import { inspectionCamera } from "./xray-camera";
-import { overviewStation, overviewStations } from "./overview-station";
+import { stationById, type CapitalStation } from "../capital-network";
+import type { SubwayLineNumber } from "../subway-constants";
+import { overviewStation, overviewStations, undergroundNetworkBounds } from "./overview-station";
 import { xraySurface } from "./xray-surface";
+import "./xray.css";
 
 const Tubes = lazy(() => import("./tunnel-tubes"));
 
-export default function XrayOverview({stationId,theme,choose,close}: {
-  stationId?: string; theme: MapTheme; choose: (id:string)=>void; close:()=>void;
+function prefersReducedMotion(): boolean {
+  return typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function spotLabel(station: CapitalStation): string {
+  const base = station.name.split("(")[0];
+  return base === "동대문역사문화공원" ? "동대문" : base;
+}
+
+export default function XrayOverview({
+  theme,
+  focusedLine,
+  initialStationId,
+  close,
+}: {
+  theme: MapTheme;
+  focusedLine?: SubwayLineNumber;
+  initialStationId?: string;
+  close: () => void;
 }) {
-  const {current} = useMap();
-  const map = current!.getMap();
-  const clock = useTrainClockStore();
-  const station = stationById.get(stationId ?? "") ?? overviewStations[0];
-  // 카메라 애니메이션 effect가 이 참조에 의존한다.
-  const view = useMemo(()=>overviewStation(station),[station]);
-  const labels = useRef<HTMLDivElement>(null);
+  const { current } = useMap();
+  const map = current?.getMap();
+  const [activeSpotId, setActiveSpotId] = useState<string | "network" | null>(() => initialStationId ?? null);
   const finish = useRef(close);
-  useEffect(()=>{finish.current=close;},[close]);
-  useEffect(()=>{
-    const surface = xraySurface(map,theme,true);
+  finish.current = close;
+  const initialStationRef = useRef(initialStationId);
+
+  useEffect(() => {
+    if (!map) return;
+    const surface = xraySurface(map, theme, false);
     surface.set(true);
     return () => surface.dispose();
-  },[map,theme]);
-  useEffect(()=>{
-    const camera = inspectionCamera(map);
-    const project = createSubwayScreenProjector(map);
-    const media = matchMedia("(prefers-reduced-motion: reduce)");
-    let frame = 0;
-    const started = clock.now();
-    const draw = () => {
-      const now = performance.now();
-      const elapsed = media.matches ? 0 : (clock.now()-started)/1000;
-      const zoom = Math.min(17.25, Math.max(16.05, 17 + Math.log2(Math.min(map.getCanvas().clientWidth/1000,map.getCanvas().clientHeight/650))));
-      camera.update({...view,zoom,bearing:25 + elapsed*2.4},true,now,false,"overview");
-      for (const [i,anchor] of view.lines.entries()) {
-        const tag = labels.current?.children[i] as HTMLElement | undefined;
-        if (!tag) continue;
-        const {x,y,clipped} = project(anchor.point,anchor.elevation);
-        tag.hidden = Boolean(clipped);
-        tag.style.transform = `translate(${x}px,${y}px)`;
-      }
-      if (!media.matches) frame = requestAnimationFrame(draw);
+  }, [map, theme]);
+
+  useEffect(() => {
+    if (!map) return;
+    const duration = prefersReducedMotion() ? 0 : 650;
+    const initialId = initialStationRef.current;
+    if (initialId) {
+      const station = stationById.get(initialId) ?? overviewStations[0];
+      const view = overviewStation(station);
+      map.easeTo({ center: view.center, zoom: 16.8, pitch: 58, bearing: 25, duration });
+    } else if (map.getPitch() < 35) {
+      map.easeTo({ pitch: 50, duration });
+    }
+
+    const clearSpot = (event: { originalEvent?: unknown }) => {
+      if (event.originalEvent) setActiveSpotId(null);
     };
-    const refresh = () => {cancelAnimationFrame(frame); frame=requestAnimationFrame(draw);};
-    const escape = (e:KeyboardEvent) => {if(e.key==="Escape") finish.current();};
-    const gesture = (e:{originalEvent?:unknown}) => {if(e.originalEvent) finish.current();};
-    refresh();
-    media.addEventListener("change",refresh);
-    map.on("resize",refresh);
-    map.on("dragstart",gesture); map.on("zoomstart",gesture); map.on("rotatestart",gesture);
-    window.addEventListener("keydown",escape);
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") finish.current();
+    };
+    map.on("dragstart", clearSpot);
+    map.on("zoomstart", clearSpot);
+    map.on("rotatestart", clearSpot);
+    window.addEventListener("keydown", escape);
     return () => {
-      cancelAnimationFrame(frame);
-      media.removeEventListener("change",refresh); map.off("resize",refresh);
-      map.off("dragstart",gesture); map.off("zoomstart",gesture); map.off("rotatestart",gesture);
-      window.removeEventListener("keydown",escape); camera.release();
+      map.off("dragstart", clearSpot);
+      map.off("zoomstart", clearSpot);
+      map.off("rotatestart", clearSpot);
+      window.removeEventListener("keydown", escape);
     };
-  },[map,clock,view]);
-  const options = overviewStations.some(s=>s.id===station.id) ? overviewStations : [station,...overviewStations];
-  return <>
-    <Suspense fallback={null}><Tubes theme={theme}/></Suspense>
-    <div className="xray-tube-labels" ref={labels}>{view.lines.map(({line},i)=>
-      <div key={line}><span style={{borderColor:SUBWAY_LINE_COLORS[line],marginTop:i%2 ? 8 : -30}}>{line}호선</span></div>)}</div>
-    <aside className="xray-card" data-xray="true" aria-label="지하 전체 보기">
-      <header><b>지하 전체 보기</b><button type="button" aria-label="엑스레이 보기 닫기" onClick={close}>×</button></header>
-      <select aria-label="지하 조망 역" value={station.id} onChange={e=>choose(e.target.value)}>
-        {options.map(s=><option key={s.id} value={s.id}>{s.name.split("(")[0]}</option>)}</select>
-      {stationDepth(station.id) && <div className="xray-platform-depth"><small>{station.lineLabel} 승강장</small><DepthReading depth={stationDepth(station.id)}/></div>}
-      <small>{view.lines.length ? "터널 단면 · 앱 추정" : "이 역에는 표시할 지하 선형이 없습니다."}</small>
-      <div className="xray-line-key">{view.lines.map(({line})=><span key={line}><i style={{background:SUBWAY_LINE_COLORS[line]}}/>{line}호선</span>)}</div>
-    </aside>
-  </>;
+  }, [map]);
+
+  function focusNetwork() {
+    if (!map) return;
+    setActiveSpotId("network");
+    map.fitBounds(undergroundNetworkBounds(), {
+      padding: { top: 76, bottom: 92, left: 48, right: 48 },
+      pitch: 48,
+      bearing: 0,
+      duration: prefersReducedMotion() ? 0 : 750,
+    });
+  }
+
+  function focusSpot(stationId: string) {
+    const station = stationById.get(stationId);
+    if (!map || !station) return;
+    setActiveSpotId(stationId);
+    const view = overviewStation(station);
+    map.easeTo({
+      center: view.center,
+      zoom: 16.8,
+      pitch: 58,
+      bearing: 25,
+      duration: prefersReducedMotion() ? 0 : 750,
+    });
+  }
+
+  return (
+    <>
+      <Suspense fallback={null}><Tubes theme={theme} line={focusedLine} /></Suspense>
+      <div className="xray-dock" role="region" aria-label="지하 X-ray 탐색">
+        <span className="xray-dock-badge"><i aria-hidden="true" />지하 X-ray</span>
+        <span className="xray-dock-divider" aria-hidden="true" />
+        <button
+          type="button"
+          className="xray-dock-btn"
+          aria-pressed={activeSpotId === "network"}
+          onClick={focusNetwork}
+        >
+          전체
+        </button>
+        <div className="xray-dock-spots" role="group" aria-label="주요 지하 환승역">
+          {overviewStations.map(spot => (
+            <button
+              key={spot.id}
+              type="button"
+              className="xray-dock-btn"
+              title={spot.name.split("(")[0]}
+              aria-pressed={activeSpotId === spot.id}
+              onClick={() => focusSpot(spot.id)}
+            >
+              {spotLabel(spot)}
+            </button>
+          ))}
+        </div>
+        <button type="button" className="xray-dock-close" aria-label="지하 X-ray 끄기" onClick={close}>×</button>
+      </div>
+    </>
+  );
 }

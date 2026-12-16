@@ -253,10 +253,12 @@ export function createSubwayTrainCustomLayer({
         return;
       }
       const bounds = map.getBounds();
-      south = bounds.getSouth() - 0.0022;
-      north = bounds.getNorth() + 0.0022;
-      west = bounds.getWest() - 0.0028;
-      east = bounds.getEast() + 0.0028;
+      const center = map.getCenter();
+      // 지하 고피치 시점에서는 화면 모서리의 지표(z=0) 교점이 카메라 뒤로 투영될 수 있어 중심 좌표를 항상 포함한다.
+      south = Math.min(bounds.getSouth(), center.lat) - 0.0022;
+      north = Math.max(bounds.getNorth(), center.lat) + 0.0022;
+      west = Math.min(bounds.getWest(), center.lng) - 0.0028;
+      east = Math.max(bounds.getEast(), center.lng) + 0.0028;
       const timestamp = clock.now();
       const fleet = content?.update(timestamp, anchor, { south, north, west, east });
       const line2 = updateLine2(getLine2(timestamp), anchor);
