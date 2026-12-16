@@ -487,11 +487,29 @@
 .travel-mode-options button:disabled b { font-size: 12px; font-weight: 400; }
 .travel-mode-icon { display: inline-block; flex-shrink: 0; }
 .travel-leg-chip > svg { color: var(--leg-color, currentColor); }
-.travel-leg-parts { margin-top: 5px; }
+.travel-legs-group { display: grid; gap: 8px; }
+.travel-leg-parts { grid-column: 1 / -1; margin: 2px 0 4px; padding-left: 10px; }
 .travel-leg-parts summary { padding-block: 3px; color: var(--map-control-accent); font-size: 12px; }
 .travel-leg-parts ul { display: grid; gap: 4px; margin-top: 3px; padding: 7px 10px; border-radius: 6px; background: var(--travel-row); list-style: none; }
 .travel-leg-parts li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 12px; }
 .travel-leg-parts li span:last-child { white-space: nowrap; }
+
+.travel-leg-focus-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 30px;
+  padding: 4px 8px 4px 10px;
+  border-radius: 7px;
+  background: var(--map-control-selected);
+  color: var(--map-control-accent);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.travel-leg-focus-bar > span { display: inline-flex; align-items: center; gap: 6px; }
+.travel-leg-focus-bar > span::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.travel-leg-focus-bar .travel-text-action { color: inherit; font-weight: 600; }
 .travel-facility { display: grid; place-items: center; width: 19px; height: 19px; border: 1.5px solid currentColor; border-radius: 5px; background: var(--map-control-bg); }
 .travel-facility svg { width: 14px; height: 14px; }
 
@@ -566,21 +584,53 @@
 .travel-bar-legend li span { width: 8px; height: 8px; border-radius: 2px; }
 .travel-bar-legend b { color: var(--map-control-ink); font-weight: 600; }
 
-.travel-legs { display: grid; margin: 0; padding: 0; list-style: none; }
+.travel-legs { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; }
 .travel-leg {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 4px 12px;
-  align-items: baseline;
-  padding: 8px 0 12px 18px;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0 0 0 18px;
   --track-color: var(--leg-color, var(--map-control-muted));
+  transition: opacity 140ms ease;
 }
-.travel-leg::before { content: ""; position: absolute; left: 3px; top: 17px; bottom: -17px; width: 2px; background: var(--track-color); opacity: .65; }
-.travel-leg:last-child::before { bottom: 15px; }
-.travel-leg::after { content: ""; position: absolute; left: 0; top: 13px; width: 8px; height: 8px; border: 2px solid var(--track-color); border-radius: 50%; background: var(--map-control-bg); }
+.travel-leg::before { content: ""; position: absolute; left: 4px; top: 23px; bottom: -15px; width: 2px; background: var(--track-color); opacity: .65; }
+.travel-leg:last-child::before { bottom: 12px; }
+.travel-leg::after {
+  content: "";
+  position: absolute;
+  box-sizing: border-box;
+  left: 0;
+  top: 13px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--track-color);
+  border-radius: 50%;
+  background: var(--map-control-bg);
+  transition: background-color 140ms ease, box-shadow 140ms ease;
+}
+.travel-leg[data-selected]::after { background: var(--track-color); box-shadow: 0 0 0 3px color-mix(in srgb, var(--track-color) 28%, transparent); }
+.travel-leg[data-dimmed] { opacity: .55; }
+.travel-leg[data-dimmed]:hover { opacity: .92; }
+.travel-leg-trigger {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 3px 12px;
+  align-items: baseline;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: inherit;
+  text-align: left;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.travel-leg-trigger:hover { background: var(--travel-row); border-color: var(--travel-hairline); }
+.travel-leg[data-selected] .travel-leg-trigger {
+  background: color-mix(in srgb, var(--track-color) 14%, transparent);
+  border-color: color-mix(in srgb, var(--track-color) 42%, transparent);
+}
 .travel-leg-chip { color: var(--map-control-muted); font-size: 12px; font-weight: 500; }
-.travel-leg > div { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
+.travel-leg-trigger > div { grid-column: 1 / -1; grid-row: 2; min-width: 0; }
 .travel-leg b { display: block; color: var(--map-control-ink); font-weight: 600; font-size: 14px; overflow-wrap: anywhere; }
 .travel-leg small { display: block; margin-top: 2px; color: var(--map-control-muted); font-size: 12px; }
 .travel-leg-time { grid-column: 2; grid-row: 1; font-size: 13px; font-weight: 600; white-space: nowrap; }
@@ -775,6 +825,30 @@
 }
 .travel-pin[data-role="destination"] > span { top: calc(100% + 6px); bottom: auto; }
 
+.travel-leg-focus-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-block: 10px;
+  padding: 5px 10px;
+  border: 1.5px solid color-mix(in srgb, var(--leg-focus-color, #03744d) 65%, #fff);
+  border-radius: 999px;
+  background: var(--map-control-bg);
+  box-shadow: 0 3px 12px #09131870;
+  color: var(--map-control-ink);
+  font: 700 12px/1 var(--map-font);
+  white-space: nowrap;
+  backdrop-filter: blur(8px);
+}
+.travel-leg-focus-pin > i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--leg-focus-color, #03744d);
+  flex: none;
+}
+.travel-leg-focus-pin[data-role="end"] > i { border-radius: 2px; }
+
 .travel-delta { display: flex; align-items: baseline; gap: 6px; min-width: 0; font-size: 12px; white-space: nowrap; }
 .travel-delta-note { min-width: 0; overflow: hidden; color: var(--map-control-muted); text-overflow: ellipsis; }
 .travel-delta b { color: var(--map-control-accent); font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -828,5 +902,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .travel-panel { animation: none; }
-  .travel-bar span, .travel-year-segments button, .travel-shelf-toggle svg, .travel-panel summary::after { transition: none; }
+  .travel-bar span, .travel-year-segments button, .travel-shelf-toggle svg, .travel-panel summary::after,
+  .travel-leg, .travel-leg::after, .travel-leg-trigger { transition: none; }
 }

@@ -99,7 +99,7 @@ export interface CandidateMapPin {
 
 const EMPTY_CANDIDATE_PINS: CandidateMapPin[] = [];
 
-export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference, route, network, theme, origin, destination, parts, streets, candidatePins = EMPTY_CANDIDATE_PINS }: {
+export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference, route, network, theme, origin, destination, parts, streets, candidatePins = EMPTY_CANDIDATE_PINS, selectedLegIndex = null }: {
   parts: JourneyPart[];
   streets: StreetPaths;
   lines: FutureLine[];
@@ -113,6 +113,7 @@ export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference
   origin: TravelEndpoint | null;
   destination: TravelEndpoint | null;
   candidatePins?: CandidateMapPin[];
+  selectedLegIndex?: number | null;
 }) {
   // OpeningLines가 이 참조로 선형 측정을 다시 할지 정한다.
   const opening = useMemo(() => reveal ? openingLines(lines, reveal.from, year) : [], [lines, reveal, year]);
@@ -189,7 +190,7 @@ export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference
           "text-opacity": ["case", ["==", ["get", "state"], "open"], 1, 0.7],
         }} />
     </Source>
-    <JourneyTrace parts={resolvedParts(parts,streets)} theme={theme} route={route} network={network}/>
+    <JourneyTrace parts={resolvedParts(parts,streets)} theme={theme} route={route} network={network} selectedLegIndex={selectedLegIndex}/>
     <Source id="travel-bus-stops" type="geojson" data={busStopData}>
       <Layer id="travel-bus-stop-ring" type="circle"
         paint={{ "circle-radius": 4.5, "circle-color": dark ? "#13221c" : "#ffffff",
