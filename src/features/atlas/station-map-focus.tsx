@@ -104,7 +104,6 @@ export default function StationMapFocus({selection,reference,closeup,restore,cha
     {project && <small>{project.stage}</small>}
     {station && <div className="map-selection-actions"><button type="button" onClick={()=>change(boarding?"":BOARDING_VIEW,!boarding)}>{boarding?"지도로 돌아가기":"승강장 보기"}</button>
       {!closeup && inspect && /^[1-8]$/.test(station.line) && <button type="button" onClick={()=>inspect({mode:"nearby"})}>가까운 열차 추적</button>}
-      {!closeup && inspect && <button type="button" onClick={()=>inspect({mode:"manual"})}>지하 엑스레이</button>}
       {!closeup && <button type="button" onClick={()=>change(lineOverview ? "" : "route",false)}>{lineOverview ? "선택역으로" : station.lineLabel+" 전체 보기"}</button>}</div>}
     {part && !boarding && !lineOverview && <div className="map-selection-actions">
       {options.length>1 && <select aria-label="지도에 표시할 관찰 자료" value={part.key} onChange={e=>change(e.target.value,true)}>
