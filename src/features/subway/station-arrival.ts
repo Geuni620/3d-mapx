@@ -48,9 +48,9 @@ export function stationApproach(s:CapitalStation,berth:StationPlacement) {
       for(const [a,b] of segments) {
         const f=(x-a[0])/(b[0]-a[0]);
         if(f<0 || f>1) continue;
-        const lateral=a[1]+f*(b[1]-a[1]);
-        const diff=Math.abs(lateral-last);
-        if(diff<best && diff<12) {best=diff;z=lateral;}
+        const offset=a[1]+f*(b[1]-a[1]);
+        const diff=Math.abs(offset-last);
+        if(diff<best && diff<12) {best=diff;z=offset;}
       }
       last=z;
       // 정차 중에는 대차 양쪽이 모두 승강장과 평행하게 놓인다.

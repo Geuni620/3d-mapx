@@ -102,6 +102,7 @@ export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference
   origin: TravelEndpoint | null;
   destination: TravelEndpoint | null;
 }) {
+  // OpeningLines가 이 참조로 선형 측정을 다시 할지 정한다.
   const opening = useMemo(() => reveal ? openingLines(lines, reveal.from, year) : [], [lines, reveal, year]);
   const dark = theme === "dark";
 

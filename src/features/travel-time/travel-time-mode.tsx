@@ -57,6 +57,7 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
     () => TRAVEL_YEARS.map(value => buildTravelNetwork(BASE_GRAPH, FUTURE_LINES.lines, value, band, REGIONAL_LINES, REGIONAL_TIMINGS)),
     [band],
   );
+  // 경로 탐색 비용이 커서 출발·도착·도로 자료가 바뀔 때만 다시 계산한다.
   const comparisons = useMemo(() => networks.map(network => {
     const { origin, destination } = od;
     return origin && destination && busStatus !== "loading" ? compareAccessModes(network, origin, destination, getBusNetwork(), streets) : [];
@@ -64,11 +65,12 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
   // 출발·도착 종류상 해당 없는 수단은 결과에서 빼고, 명시적인 선택도 해당될 때만 따른다.
   const explicitMode = selectedMode && modeApplies(selectedMode, od.origin, od.destination) ? selectedMode : null;
   const mode = explicitMode ?? defaultMode(od.origin, od.destination);
-  const results = useMemo<YearResult[]>(() => networks.map((network, i) => ({
+  const results: YearResult[] = networks.map((network, i) => ({
     year: network.year, network, choices: comparisons[i].filter(choice => modeApplies(choice.mode, od.origin, od.destination)),
     route: comparisons[i].find(choice => choice.mode === mode)?.route ?? null,
-  })), [networks, comparisons, mode, od]);
+  }));
   const current = results.find(result => result.year === year)!;
+  // 도로 형상 요청 effect와 경로 맞춤 effect가 이 참조에 의존한다.
   const parts = useMemo(()=>journeyParts(current.route,current.network,theme),[current.route,current.network,theme]);
   useEffect(()=>{
     if (!od.origin || !od.destination || !current.route) return;
@@ -196,6 +198,7 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
   }, [mapRef, od, band, mode, networkStatus]);
   useEffect(() => { fitUpdatedRoute.current?.(); }, [parts, streets]);
 
+  // BusVehicles의 렌더러 effect가 이 참조에 의존한다.
   const rides = useMemo(() => current.route?.legs.flatMap(leg => leg.kind === "access" && leg.mode === "bus" ? leg.bus : []) ?? [], [current.route]);
   const picking = !od.origin ? "origin" : !od.destination ? "destination" : null;
 

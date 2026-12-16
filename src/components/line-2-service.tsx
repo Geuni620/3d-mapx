@@ -58,6 +58,7 @@ export function Line2Service({ zoom, requestedTrain, renderedTrains, boardOpen, 
     select(null);
     setFollowing(false);
   }, [selectedId, selected, select]);
+  // 초기 열차 보기 effect 의존성에 들어가 매 렌더 다시 실행되지 않게 한다.
   const inspect = useCallback(
     (train: ScheduledTrain, animate = true) => {
       const map = mapRef?.getMap();
@@ -96,15 +97,15 @@ export function Line2Service({ zoom, requestedTrain, renderedTrains, boardOpen, 
     function follow(frameTime: number) {
       frame = requestAnimationFrame(follow);
       if (document.hidden || map!.isMoving() || map!.isEasing()) return;
-      const time = clock.now();
+      const now = clock.now();
       const { playing, rate } = clock.getSnapshot();
       // 일시정지나 탐색 직후, 고배속에서는 화면을 현재 운행 위치에 바로 맞춘다.
       if (!playing || rate !== 1 || reducedMotion.matches ||
-          (previousTime !== undefined && (time < previousTime || time - previousTime > 1000))) {
+          (previousTime !== undefined && (now < previousTime || now - previousTime > 1000))) {
         follower.reset();
       }
-      previousTime = time;
-      const motion = train.getMotion(time);
+      previousTime = now;
+      const motion = train.getMotion(now);
       const distance = motion.frontDistanceMeters - (LINE_2_MAIN_CAR_COUNT - 1) * SUBWAY_TRAIN_CAR_SPACING_METERS / 2;
       const coordinate = follower.next(train.sampler.sample(distance).coordinate, frameTime);
       const elevation = train.sampler.elevationAt?.(distance) ?? 0;
@@ -127,6 +128,7 @@ export function Line2Service({ zoom, requestedTrain, renderedTrains, boardOpen, 
   }, [mapRef, following, selected, clock, boardOpen]);
   useEffect(() => { if (boardOpen) setFollowing(false); }, [boardOpen]);
 
+  // 초기 열차 보기 effect 의존성에 들어가 매 렌더 다시 실행되지 않게 한다.
   const overview = useCallback(
     (animate = true) => {
       const map = mapRef?.getMap();
@@ -234,7 +236,7 @@ export function Line2Service({ zoom, requestedTrain, renderedTrains, boardOpen, 
             aria-label="시간표 열차 선택"
             value={selected?.id ?? ""}
             onChange={(e) => {
-              const t = fleet.find((t) => t.id === e.target.value);
+              const t = fleet.find((candidate) => candidate.id === e.target.value);
               if (t) {
                 controlsHost.closest<HTMLElement>("[popover]")?.hidePopover();
                 inspect(t);

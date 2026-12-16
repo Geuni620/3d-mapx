@@ -180,7 +180,7 @@ export function solidsForStation(s:CapitalStation,detailed:boolean) {
         if (!mappedTracks) rect("approach-deck",x,0,25,7.6,bed-1.00,bed,"#7a8c94");
         rect("approach-pier",sign*(length/2+22),0,2.05,2.80,0,beamBottom,"#adafa4");
         rect("approach-cap",sign*(length/2+22),0,2.35,7.25,beamBottom,level.rail-.52,"#8c9a98");
-        for(const side of [-1,1]) rect("approach-girder",x,side*3.15,25,.37,level.rail-1.61,level.rail-.96,"#51666e");
+        for(const flank of [-1,1]) rect("approach-girder",x,flank*3.15,25,.37,level.rail-1.61,level.rail-.96,"#51666e");
       }
       if(detailed && !mappedTracks) for(const z of [-2.1,-.66,.66,2.1]) rect("rail",0,z,length+6,.12,bed,level.rail,"#aab3b1");
     }
@@ -271,7 +271,7 @@ export function solidsForStation(s:CapitalStation,detailed:boolean) {
           let z=-span*.21, stairWidth=2.35;
           if(stairPlatforms.length) {
             const section=stairPlatforms.map(ring=>platformSides(ring,x))
-              .filter(sides=>sides.length>=2 && sides[1]-sides[0]>.6).sort((a,b)=>a[0]-b[0])[0];
+              .filter(sides=>sides.length>=2 && sides[1]-sides[0]>.6).sort((left,right)=>left[0]-right[0])[0];
             if(!section) continue;
             z=(section[0]+section[1])/2;
             stairWidth=Math.min(stairWidth,section[1]-section[0]-.35);

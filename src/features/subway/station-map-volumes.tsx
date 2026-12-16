@@ -36,7 +36,7 @@ export default function StationMapVolumes({theme,selected,reference,closeup,onFa
       const pad=.004;
       const stations=mapStationsIn([b.getWest()-pad,b.getSouth()-pad,b.getEast()+pad,b.getNorth()+pad]);
       const distance=(s:CapitalStation)=>(s.latitude-c.lat)**2+((s.longitude-c.lng)*.8)**2;
-      stations.sort((a,b)=>distance(a)-distance(b));
+      stations.sort((first,second)=>distance(first)-distance(second));
       const detail=zoom>=STATION_DETAIL_ZOOM;
       const signature=Number(detail)+":"+stations.map(s=>s.id).join("|");
       setView(old=>old.signature===signature?old:{stations,detail,signature});
@@ -45,8 +45,10 @@ export default function StationMapVolumes({theme,selected,reference,closeup,onFa
     map.on("move",queue);map.on("moveend",update);update();
     return ()=>{map.off("move",queue);map.off("moveend",update);clearTimeout(timer);};
   },[ref]);
+  // onFacilities effect가 이 참조에 의존한다.
   const facilities=useMemo(()=>visibleFacilities(view.stations),[view.stations]);
   useEffect(()=>{onFacilities(view.detail?facilities:null);return ()=>onFacilities(null);},[facilities,view.detail,onFacilities]);
+  // 역 배치 계산이 크고, 모델 로더(Assets)가 이 참조로 다시 불러올지 정한다.
   const items=useMemo(()=>{
     if(!view.detail) return emptyItems;
     const wanted=new Map<string,StationPlacement>();
@@ -71,6 +73,7 @@ export default function StationMapVolumes({theme,selected,reference,closeup,onFa
     return [...wanted.values()];
   },[view,selected,reference,closeup]);
   const [loaded,setLoaded]=useState<string[]>([]);
+  // 같은 참조여야 MapLibre가 소스 자료를 다시 올리지 않는다.
   const data=useMemo(()=>{
     if(!view.stations.length) return emptyVolume;
     const hidden=new Set(items.filter(i=>loaded.includes(i.key)&&i.buildingWay).map(i=>"building:way/"+i.buildingWay));
@@ -99,6 +102,7 @@ export default function StationMapVolumes({theme,selected,reference,closeup,onFa
     }));
     return {type:"FeatureCollection" as const,features};
   },[view,loaded,items,selected,reference,closeup]);
+  // 같은 참조여야 MapLibre가 소스 자료를 다시 올리지 않는다.
   const exits=useMemo(()=>({type:"FeatureCollection" as const,features:facilities.features.filter(f=>f.properties.kind==="entrance" && f.geometry.type==="Point").map(f=>({
     ...f,properties:{ref:f.properties.ref,station:facilityStationIds(f)[0]}
   }))}),[facilities]);

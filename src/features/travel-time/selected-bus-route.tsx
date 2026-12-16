@@ -13,8 +13,10 @@ export function SelectedBusRoute({ selection, theme }: {selection:BusSelection; 
   const {current}=useMap();
   const before=current?.getMap().getLayer(BUS_LAYER) ? BUS_LAYER : BUILDING_LAYER_ID;
   const dark=theme==="dark", color=route.color[theme];
+  // 같은 참조여야 MapLibre가 소스 자료를 다시 올리지 않는다.
   const path=useMemo(()=>({type:"Feature" as const,properties:{},
     geometry:{type:"LineString" as const,coordinates:smoothBusRouteCoordinates(direction.path)}}),[direction]);
+  // 같은 참조여야 MapLibre가 소스 자료를 다시 올리지 않는다.
   const stops=useMemo(()=>({type:"FeatureCollection" as const,features:direction.stops.map((stop,i)=>({
     type:"Feature" as const,properties:{name:stop.name,role:i===0 ? "기점" : i===direction.stops.length-1 ? "종점" : ""},
     geometry:{type:"Point" as const,coordinates:stop.coordinate},

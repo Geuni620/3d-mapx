@@ -64,7 +64,7 @@ export function SubwayTrainHover({ selectedTrip, onSelectTrip, selectedLines, on
     let line2Trains: ReturnType<typeof getLine2Fleet> = [];
     const project = createSubwayScreenProjector(map);
 
-    const pick = (pointer: Pixel, intent: "hover" | "select"): HoveredTrain | null => {
+    const pick = (at: Pixel, intent: "hover" | "select"): HoveredTrain | null => {
       const timestamp = clock.now();
       const second = Math.floor(timestamp / 1000);
       if (lastSecond !== second) {
@@ -81,13 +81,13 @@ export function SubwayTrainHover({ selectedTrip, onSelectTrip, selectedLines, on
         journey: () => Pick<HoveredTrain, "origin" | "destination" | "headsign" | "section" | "trip" | "focus">,
       ) => {
         if (!icon) return;
-        const score = trainHitScore(pointer, icon, train === hovered?.train, intent);
+        const score = trainHitScore(at, icon, train === hovered?.train, intent);
         if (score >= bestScore) return;
         // 긴 편성은 가리킨 차량에, 전경의 점은 열차 선두에 말풍선을 붙인다.
         let anchor = icon.front;
         for (const car of icon.cars ?? []) {
-          if (Math.hypot(car.front.x - pointer.x, car.front.y - pointer.y) <
-              Math.hypot(anchor.x - pointer.x, anchor.y - pointer.y)) anchor = car.front;
+          if (Math.hypot(car.front.x - at.x, car.front.y - at.y) <
+              Math.hypot(anchor.x - at.x, anchor.y - at.y)) anchor = car.front;
         }
         const tooltip = {
           x: Math.max(8, Math.min(anchor.x + 14, viewport.width - 232)),
@@ -229,6 +229,7 @@ function TripCard({ trip, onClose }: { trip: TimetableTrip; onClose: () => void 
     ? sampleSubwayTrip(trip, getSubwayServiceSecond(time))
     : undefined;
   const midnight = getSubwayServiceMidnight(time);
+  // 말풍선이 매초 다시 그려져도 정차역 목록은 열차가 바뀔 때만 계산한다.
   const stops = useMemo(() => getTripRouteStops(trip, midnight), [trip, midnight]);
   const { origin, destination } = getSubwayTripJourney(trip);
   const line1 = trip[0] === 1;

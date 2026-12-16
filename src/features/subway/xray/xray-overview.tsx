@@ -20,6 +20,7 @@ export default function XrayOverview({stationId,theme,choose,close}: {
   const map = current!.getMap();
   const clock = useTrainClockStore();
   const station = stationById.get(stationId ?? "") ?? overviewStations[0];
+  // 카메라 애니메이션 effect가 이 참조에 의존한다.
   const view = useMemo(()=>overviewStation(station),[station]);
   const labels = useRef<HTMLDivElement>(null);
   const finish = useRef(close);

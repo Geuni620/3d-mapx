@@ -42,8 +42,8 @@ export default function StationMapFocus({selection,reference,closeup,restore,cha
         const [dx,dy,dz]=part.direction ?? [.35,.17,1];
         const rot=part.rotation*Math.PI/180;
         const east=111320*Math.cos(part.anchor[1]*Math.PI/180);
-        const geo=(x:number,z:number):[number,number]=>[part.anchor[0]+(x*Math.cos(rot)+z*Math.sin(rot))/east,
-          part.anchor[1]+(x*Math.sin(rot)-z*Math.cos(rot))/111320];
+        const geo=(px:number,pz:number):[number,number]=>[part.anchor[0]+(px*Math.cos(rot)+pz*Math.sin(rot))/east,
+          part.anchor[1]+(px*Math.sin(rot)-pz*Math.cos(rot))/111320];
         const distance=(part.span ?? 8)*1.7/(Math.min(1,map.getCanvas().clientWidth/map.getCanvas().clientHeight));
         const length=Math.hypot(dx,dz)||1;
         const from=geo(x+dx/length*distance,z+dz/length*distance);

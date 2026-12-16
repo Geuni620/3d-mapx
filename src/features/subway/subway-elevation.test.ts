@@ -20,7 +20,7 @@ describe("서울 지하철 선로의 상대 고도", () => {
     expect(stationAltitude(2, "합정")).toBeCloseTo(-14.2);
     expect(stationAltitude(6, "합정")).toBeCloseTo(-27.88);
     const altitudes = ([2, 6] as const).map(line => {
-      const path = SEOUL_SUBWAY_OSM_NETWORK.routes.find(route => route.lineNumber === line)!
+      const path = SEOUL_SUBWAY_OSM_NETWORK.routes.find(candidate => candidate.lineNumber === line)!
         .pathSegments.reduce((longest, segment) => segment.length > longest.length ? segment : longest);
       const route = createElevatedSubwayRoute(line, path, line === 2)!;
       return route.elevationAt(route.project(hapjeongCrossing).distanceMeters);
@@ -31,8 +31,8 @@ describe("서울 지하철 선로의 상대 고도", () => {
 
   it("2호선 본선과 6호선 운행 경로 모두 합정에서 서로 다른 높이를 사용한다", () => {
     const line2 = getScheduledFleet(rushHour)[0].sampler;
-    const trip = getActiveSubwayTrips(rushHour, [6]).find(trip => {
-      const train = sampleSubwayTrip(trip, getSubwayServiceSecond(rushHour));
+    const trip = getActiveSubwayTrips(rushHour, [6]).find(candidate => {
+      const train = sampleSubwayTrip(candidate, getSubwayServiceSecond(rushHour));
       return (train?.sampler.project(hapjeongCrossing).offsetMeters ?? Infinity) < 15;
     })!;
     const line6 = sampleSubwayTrip(trip, getSubwayServiceSecond(rushHour))!.sampler;
@@ -51,14 +51,14 @@ describe("서울 지하철 선로의 상대 고도", () => {
   it("1~8호선 경로에 유한한 높이가 들어가며 자료 밖 1호선 구간은 0m에 이어진다", () => {
     expect(stationAltitude(8, "암사역사공원")).toBeCloseTo(-18.38);
     for (const line of SUBWAY_LINES) {
-      const route = SEOUL_SUBWAY_OSM_NETWORK.routes.find(route => route.lineNumber === line)!;
+      const route = SEOUL_SUBWAY_OSM_NETWORK.routes.find(candidate => candidate.lineNumber === line)!;
       const coordinates = route.pathSegments.flatMap(path => createElevatedSubwayPath(line, path).vertices);
       expect(coordinates.every(point => point.every(Number.isFinite))).toBe(true);
       expect(coordinates.some(([, , z]) => z < 0)).toBe(true);
     }
     const station = SEOUL_SUBWAY_OSM_NETWORK.stations.find(s => s.lineNumber === 1 && s.name === "수원")!;
-    const path = SEOUL_SUBWAY_OSM_NETWORK.routes[0].pathSegments.find(path =>
-      path.some(([lng, lat]) => lng === station.longitude && lat === station.latitude))!;
+    const path = SEOUL_SUBWAY_OSM_NETWORK.routes[0].pathSegments.find(segment =>
+      segment.some(([lng, lat]) => lng === station.longitude && lat === station.latitude))!;
     const sampler = createElevatedSubwayRoute(1, path, false)!;
     expect(sampler.elevationAt(sampler.project([station.longitude, station.latitude]).distanceMeters)).toBe(0);
   });

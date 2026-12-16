@@ -63,7 +63,7 @@ describe("연도별 노선 반영 기준", () => {
 
   it("지연 위험 네 노선은 2030 경로에 남고 위험 배지를 별도로 갖는다", () => {
     const ids = ["WOLPAN", "SBD_HOMAESIL", "INDONG", "DOBONG_OKJEONG"];
-    expect(FUTURE_LINES.lines.filter(line => line.delayRisk).map(line => line.id).sort()).toEqual(ids.toSorted());
+    expect(FUTURE_LINES.lines.filter(entry => entry.delayRisk).map(entry => entry.id).sort()).toEqual(ids.toSorted());
     for (const id of ids) {
       expect(isLineOpen(byId(id), 2030), id).toBe(true);
       expect(byId(id).delayRisk?.note).toBeTruthy();

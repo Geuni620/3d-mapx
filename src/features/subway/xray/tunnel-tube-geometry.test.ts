@@ -69,7 +69,7 @@ it("곡선과 고도 보정점을 보존하고 컬링 배치 경계에서 좌표
 it("삼성에서 종합운동장까지 2001열차 10량이 실제 지하 튜브의 단면 안에 들어간다", () => {
   const departure = Date.parse("2026-11-20T05:30:00+09:00");
   const train = getScheduledFleet(departure).find(t => t.number === "2001")!;
-  const batches = indexTunnelBatches(getSubwayMapPaths()).filter(b => b.line === 2);
+  const batches = indexTunnelBatches(getSubwayMapPaths()).filter(batch => batch.line === 2);
   const inverse = tunnelToMercator.clone().invert();
   const edge = new Line3(), closest = new Vector3();
   for (const seconds of [0, 30, 60, 90]) {
@@ -113,12 +113,12 @@ it("1~8호선에서 열린 터널 끝의 수평 좌표가 원본 지하 구간 �
     }
   }
   const fromGeometry = new Set<string>();
-  for (const b of batches) {
-    for (const i of [b.start, b.end]) {
-      if (i !== 0 && i !== b.rings.length - 1) continue;
-      const m = b.rings[i].center.clone().applyMatrix4(tunnelToMercator);
+  for (const batch of batches) {
+    for (const i of [batch.start, batch.end]) {
+      if (i !== 0 && i !== batch.rings.length - 1) continue;
+      const m = batch.rings[i].center.clone().applyMatrix4(tunnelToMercator);
       const { lng, lat } = new MercatorCoordinate(m.x, m.y, m.z).toLngLat();
-      fromGeometry.add(key(b.line, lng, lat));
+      fromGeometry.add(key(batch.line, lng, lat));
     }
   }
   for (const endpoint of fromData) expect(fromGeometry.has(endpoint), endpoint).toBe(true);

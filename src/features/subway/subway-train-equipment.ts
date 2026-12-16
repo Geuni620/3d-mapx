@@ -102,8 +102,8 @@ export function createCarBody(cab: boolean, powered: boolean) {
       box(pieces, [0.04, 1.49, 0.21], [side * 0.64, y, 1.39], "#535f5d");
       box(pieces, [0.96, 1.36, 0.07], [side * 1.04, y, 1.04], "#787f78");
       box(pieces, [0.1, 1.3, 0.035], [side * 1.48, y, 1.09], "#deb34d");
-      for (const end of [-1, 1]) {
-        box(pieces, [0.91, 0.04, 1.98], [side * 1.03, y + end * 0.67, 2.04], "#4b5152");
+      for (const edge of [-1, 1]) {
+        box(pieces, [0.91, 0.04, 1.98], [side * 1.03, y + edge * 0.67, 2.04], "#4b5152");
       }
     }
   }

@@ -154,13 +154,13 @@ function resolveTiming(line: RegionalLine, timing: ServiceTiming | undefined, ca
     if (start < 0 || end <= start) continue;
     let meters = 0;
     for (let i = start; i < end; i++) meters += runMeters.get(`${service.stops[i]}>${service.stops[i + 1]}`) ?? 0;
-    const kmh = Math.round((meters / (timing.parameter.value * 60)) * 3.6 * 10) / 10;
+    const speedKmh = Math.round((meters / (timing.parameter.value * 60)) * 3.6 * 10) / 10;
     return {
       timing: timing.parameter,
       speed: {
         ...timing.parameter,
         label: `${line.shortName} ${timing.from}–${timing.to} 표정속도`,
-        value: kmh,
+        value: speedKmh,
         unit: "km/h",
         note: `${timing.from}–${timing.to} ${timing.parameter.value}분 ÷ OSM 선로 ${(meters / 1000).toFixed(1)}km로 산출`,
       },

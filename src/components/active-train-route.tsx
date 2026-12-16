@@ -45,6 +45,7 @@ export function ActiveTrainRoute({
   // 전체 경로 GeoJSON은 열차 선택 시 딱 1회만 생성해 MapLibre에 올린다(lineMetrics: true).
   const staticPath = useMemo(() => buildStaticActiveTrainPath(train, clock.now()), [train, clock]);
 
+  // 같은 참조여야 MapLibre가 소스 자료를 다시 올리지 않는다.
   const pathGeoJson = useMemo<GeoJSON.FeatureCollection<GeoJSON.LineString> | null>(() => {
     if (!staticPath || staticPath.fullCoordinates.length < 2) return null;
     return {
@@ -57,11 +58,13 @@ export function ActiveTrainRoute({
     };
   }, [staticPath]);
 
+  // 정차역 계산을 열차·시각 버킷이 바뀔 때만 다시 한다.
   const stops = useMemo(
     () => (staticPath ? resolveActiveTrainStops(staticPath, train, bucketTime) : []),
     [staticPath, train, bucketTime],
   );
 
+  // 같은 참조여야 MapLibre가 소스 자료를 다시 올리지 않는다.
   const stopsGeoJson = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(() => ({
     type: "FeatureCollection",
     features: stops.map(stop => ({

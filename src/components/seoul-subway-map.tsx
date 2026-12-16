@@ -68,6 +68,7 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,drone
   // 프로덕션 배포본에서도 실측할 수 있도록 DEV 제한 없이 ?debug=1일 때만 오버레이를 동적 로드한다.
   const [debugPerf]=useState(()=>typeof location!=="undefined" && new URLSearchParams(location.search).get("debug")==="1");
   const cinematic = Boolean(lighting);
+  // 모델 공급원 Map이 바뀌면 시네마틱 레이어가 등록한 모델을 잃는다.
   const sources = useMemo<ModelSources | undefined>(() => cinematic ? new Map() : undefined, [cinematic]);
   const {selection,reference,closeup}=entry;
   const [activeTrain, setActiveTrain] = useState<InspectableTrain | null>(null);
@@ -75,6 +76,7 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,drone
   const effectiveActiveTrain = !travel && !drone && !inspection.request && !closeup ? activeTrain : null;
   const focusedLineId = selectedLine?.id ?? (effectiveActiveTrain ? String(trainLineNumber(effectiveActiveTrain)) : undefined);
   const overview = Boolean(inspection.request && inspection.request !== "url" && "mode" in inspection.request && inspection.request.mode === "overview");
+  // 열차 레이어 effect가 노선 목록 참조에 의존한다.
   const trainLines=useMemo(()=>mapTrainLines(overview ? undefined : focusedLineId),[focusedLineId,overview]);
   const [zoom,setZoom]=useState(entry.camera?.zoom ?? INITIAL_VIEW_STATE.zoom);
   const [phase,setPhase]=useState("");
@@ -85,6 +87,7 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,drone
   const [railBounds,setRailBounds]=useState<RailBounds|null>(null);
   const boundsRef=useRef<RailBounds|null>(null);
   const filterTracks=Boolean((vehicles || travel) && !inspection.request && !closeup);
+  // 지도 이벤트와 effect 의존성에 쓰여 매 렌더 다시 구독하지 않게 한다.
   const syncRailBounds=useCallback((map:LibreMap)=>{
     const previous=boundsRef.current;
     if (!filterTracks || map.getZoom()<15) {
@@ -109,6 +112,7 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,drone
   useEffect(()=>{
     if(nearby && !facilityModule) void import("../features/subway/station-facilities").then(setFacilityModule);
   },[nearby,facilityModule]);
+  // deck 레이어 생성 비용이 크고, 같은 참조여야 deck이 레이어를 다시 비교하지 않는다.
   const transit=useMemo(()=>{
     if (closeup) return blank;
     if (!railBounds || !filterTracks) return createSubwayDeckLayers(paths,circles,visibility,level,focusedLineId,theme);
@@ -117,6 +121,7 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,drone
     const visibleCircles=circles.filter(c=>c.longitude>=west && c.longitude<=east && c.latitude>=south && c.latitude<=north);
     return createSubwayDeckLayers(visiblePaths,visibleCircles,visibility,level,focusedLineId,theme);
   },[level,closeup,focusedLineId,railBounds,filterTracks,theme]);
+  // 같은 참조여야 deck 오버레이가 레이어를 다시 설정하지 않는다.
   const decks=useMemo(()=>[...(nearby && facilityModule ? facilityModule.platformLayers(nearby.features,theme,true,true) : blank),...transit],[nearby,facilityModule,transit,theme]);
   const selectedStation=selection?.kind==="station" ? selection.id : undefined;
   useEffect(()=>{
@@ -125,6 +130,7 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,drone
     if(entry.camera) map.jumpTo(entry.camera);
     else {map.jumpTo({elevation:0});map.fitBounds(capitalBounds,{duration:0,padding:38,pitch:0,bearing:0});}
   },[entry,mapRef,selection,travel,drone,overview]);
+  // 열차 레이어 effect 의존성으로 내려가 매 렌더 다시 구독하지 않게 한다.
   const handleSelectTrain = useCallback((train: InspectableTrain) => {
     onUserMove?.();
     setActiveTrain(train);

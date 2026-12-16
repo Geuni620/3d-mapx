@@ -87,7 +87,7 @@ const regional = REGIONAL_LINES.map(line => {
     paths:tracks.filter(t=>!t.properties.limited).map(t=>t.geometry.coordinates),
     limitedPaths:tracks.filter(t=>t.properties.limited).map(t=>t.geometry.coordinates),source, sections:[],
     stations:line.stations.map(s => {
-      const stop=line.supplementalStops?.find(stop=>stop.name===s.name);
+      const stop=line.supplementalStops?.find(extra=>extra.name===s.name);
       const center=axes.get(s.id)?.center ?? s.coordinate;
       return {id:s.id,name:s.name,line:line.id,lineLabel:line.shortName,longitude:center[0],latitude:center[1],
         sourceUrl:stop ? `https://www.openstreetmap.org/node/${stop.osmNodeId}` : source,

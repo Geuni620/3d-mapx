@@ -66,6 +66,7 @@ export function TunnelPortalLayers({
   const { current: mapRef } = useMap();
   const dark = theme === "dark";
   const iconId = portalIconId(theme);
+  // 같은 참조여야 MapLibre가 소스 자료를 다시 올리지 않는다.
   const data = useMemo(() => tunnelPortalsGeoJson(), []);
 
   useEffect(() => {

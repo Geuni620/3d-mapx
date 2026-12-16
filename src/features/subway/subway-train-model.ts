@@ -155,12 +155,12 @@ export function createSubwayTrainModel({
     setUnderground(car, underground) {
       if (Boolean(car.userData.underground) === underground) return;
       car.userData.underground = underground;
-      car.traverse(part => {
-        if (!(part instanceof Mesh)) return;
-        if (part.material === materials.body || part.material === tunnelBody)
-          part.material = underground ? tunnelBody : materials.body;
-        if (part.material === materials.skin || part.material === tunnelSkin)
-          part.material = underground ? tunnelSkin : materials.skin;
+      car.traverse(child => {
+        if (!(child instanceof Mesh)) return;
+        if (child.material === materials.body || child.material === tunnelBody)
+          child.material = underground ? tunnelBody : materials.body;
+        if (child.material === materials.skin || child.material === tunnelSkin)
+          child.material = underground ? tunnelSkin : materials.skin;
       });
     },
     dispose() {
