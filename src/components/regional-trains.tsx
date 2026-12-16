@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import type { MapMouseEvent } from "maplibre-gl";
 import { useMap } from "react-map-gl/maplibre";
 import type { MapTheme } from "../app/seoul-daylight";
-import { useTrainClockStore } from "../features/night-pulse/train-clock";
+import { useTrainClockStore } from "../app/train-clock";
 import { getCapitalLineColor } from "../features/subway/capital-line-colors";
 import { getScheduledFleet, type ScheduledTrain } from "../features/subway/line-2-timetable";
 import type { SubwayLineNumber } from "../features/subway/subway-constants";

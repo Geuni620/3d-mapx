@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef } from "react";
 import { useMap } from "react-map-gl/maplibre";
 import type { MapTheme } from "../../../app/seoul-daylight";
-import { useTrainClockStore } from "../../night-pulse/train-clock";
+import { useTrainClockStore } from "../../../app/train-clock";
 import { stationById } from "../capital-network";
 import { SUBWAY_LINE_COLORS } from "../subway-constants";
 import { createSubwayScreenProjector } from "../subway-screen-projection";

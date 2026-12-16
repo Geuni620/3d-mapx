@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ScheduledStop, ScheduledTrain } from "../features/subway/line-2-timetable";
-import { formatSeoulClock } from "../features/night-pulse/train-clock";
+import { formatSeoulClock } from "../app/train-clock";
 import { describeArrival } from "../features/subway/line-2-presentation";
 import "./train-route-strip.css";
 

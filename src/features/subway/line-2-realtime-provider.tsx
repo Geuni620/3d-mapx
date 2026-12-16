@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { LINE_2_POSITION_PATH, type SubwayPositionResult } from "../../../shared/subway-position";
-import { useTrainClockStore, useTrainTime } from "../night-pulse/train-clock";
+import { useTrainClockStore, useTrainTime } from "../../app/train-clock";
 import { createLine2Realtime, line2Freshness } from "./line-2-realtime";
 import { Line2FleetContext } from "./line-2-fleet-context";
 

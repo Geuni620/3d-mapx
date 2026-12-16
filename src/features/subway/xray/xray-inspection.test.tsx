@@ -12,7 +12,7 @@ const f = vi.hoisted(() => {
     clock:{now:() => 1000}, train:[8,0,3600,0,6,0] satisfies TimetableTrip };
 });
 vi.mock("react-map-gl/maplibre", () => ({useMap:() => ({current:f.ref})}));
-vi.mock("../../night-pulse/train-clock", () => ({useTrainClockStore:() => f.clock,useTrainTime:() => ({time:1000})}));
+vi.mock("../../../app/train-clock", () => ({useTrainClockStore:() => f.clock,useTrainTime:() => ({time:1000})}));
 vi.mock("./xray-camera", () => ({inspectionCamera:() => ({update:vi.fn(),release:f.release})}));
 vi.mock("./xray-surface", () => ({xraySurface:() => ({set:f.set,dispose:f.dispose})}));
 vi.mock("./tunnel-tube-layer", () => ({attachTunnelTubeLayer:f.attach}));

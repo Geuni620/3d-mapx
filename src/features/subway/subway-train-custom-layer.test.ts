@@ -4,7 +4,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { createSubwayTrainCustomLayer } from "./subway-train-custom-layer";
 import { MIN_SUBWAY_RAIL_ALTITUDE } from "./subway-elevation";
-import { createTrainClock } from "../night-pulse/train-clock";
+import { createTrainClock } from "../../app/train-clock";
 import { createSubwayRollingStock } from "./subway-rolling-stock";
 import { getActiveSubwayTrips, getSubwayServiceSecond, sampleSubwayTrip } from "./subway-timetable";
 
@@ -14,7 +14,7 @@ vi.mock("three", async original => ({
   WebGLRenderer: class { constructor(options: unknown) { return rendererCreated(options); } },
 }));
 
-function setup({ pulse = false, playing = false, sources }: {pulse?:boolean;playing?:boolean;sources?:Map<Scene,Matrix4>} = {}) {
+function setup({ playing = false, sources }: {playing?:boolean;sources?:Map<Scene,Matrix4>} = {}) {
   vi.useFakeTimers();
   const pending = new Map<number, FrameRequestCallback>();
   let nextFrame = 0;
@@ -50,7 +50,7 @@ function setup({ pulse = false, playing = false, sources }: {pulse?:boolean;play
     getBounds: () => ({ getSouth: () => 37.5, getNorth: () => 37.6, getWest: () => 127, getEast: () => 127.2 }),
   };
   const content = { update: vi.fn(() => true), dispose: vi.fn() };
-  const layer = createSubwayTrainCustomLayer({ pulse, clock, sources, renderedTrains: new Set(), getLine2: () => null, createContent: () => content });
+  const layer = createSubwayTrainCustomLayer({ clock, sources, renderedTrains: new Set(), getLine2: () => null, createContent: () => content });
   const input = { nearZ: 7, farZ: 900, defaultProjectionData: { mainMatrix: new Matrix4().makeScale(2, 3, 4).toArray() } } as CustomRenderMethodInput;
   const add = () => layer.onAdd!(map as unknown as MapLibreMap, context);
   const prepare = () => layer.prerender?.(context, input);
@@ -145,21 +145,6 @@ it("재생 타이머는 지도 프레임만 요청하고 빈 화면·일시정�
   f.doc.dispatchEvent(new Event("visibilitychange"));
   expect(f.pending.size).toBe(0);
   f.remove();
-});
-
-it("야간 맥박은 전용 캔버스의 합성·해상도와 자원 소유권을 유지한다", () => {
-  const f = setup({ pulse: true });
-  f.add();
-  expect(rendererCreated).toHaveBeenCalledWith({ canvas: f.surface, alpha: true, antialias: true });
-  expect(f.canvas.after).toHaveBeenCalledWith(f.surface);
-  f.draw();
-  expect(f.renderer.setSize).toHaveBeenCalledWith(320, 180, false);
-  expect(f.renderer.render).toHaveBeenCalledOnce();
-  expect(f.map.transform.autoCalculateNearFarZ).toBe(true);
-  f.remove();
-  expect(f.surface.remove).toHaveBeenCalledOnce();
-  expect(f.renderer.forceContextLoss).toHaveBeenCalledOnce();
-  expect(f.canvas.remove).not.toHaveBeenCalled();
 });
 
 it("GLB 도착 전의 시간표 편성도 동일 위치·수량의 입체 차체에서 실차 모형으로 교체된다", () => {

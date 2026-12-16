@@ -6,7 +6,7 @@ import { BusNetwork, type PackedBusNetwork } from "./bus-network";
 import { prepareBusPaths } from "./bus-motion";
 import type { BusPick } from "./bus-motion-layer";
 import * as busLoader from "./load-bus-network";
-import { createTrainClock, TrainClock } from "../night-pulse/train-clock";
+import { createTrainClock, TrainClock } from "../../app/train-clock";
 import BusVehicles from "./bus-vehicles";
 
 const fixture: PackedBusNetwork = {

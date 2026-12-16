@@ -3,9 +3,7 @@ import { getTripRouteStops } from "../features/subway/train-route-stops";
 import { TrainRouteStrip } from "./train-route-strip";
 import { trackPositionLabel } from "../features/subway/track-position";
 import { useLine2Fleet } from "../features/subway/line-2-fleet-context";
-import type { RefObject } from "react";
-import type { CinemaTrainInput } from "../features/cinema/cinema-tour";
-import { useTrainClockStore, useTrainTime } from "../features/night-pulse/train-clock";
+import { useTrainClockStore, useTrainTime } from "../app/train-clock";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { useMap } from "react-map-gl/maplibre";
 import type { MapMouseEvent } from "maplibre-gl";
@@ -41,12 +39,10 @@ interface HoveredTrain {
 
 const HOVER_REFRESH_MS = 90;
 
-export function SubwayTrainHover({ selectedTrip, onSelectTrip, cinemaInput, selectedLines, onLine2Focus, pulse, inspectTrain }: {
+export function SubwayTrainHover({ selectedTrip, onSelectTrip, selectedLines, onLine2Focus, inspectTrain }: {
   inspectTrain?: (train: HoveredTrain["train"]) => void;
   selectedTrip: TimetableTrip | null;
   onSelectTrip: (trip: TimetableTrip | null) => void;
-  pulse: boolean;
-  cinemaInput: RefObject<CinemaTrainInput>;
   selectedLines: readonly SubwayLineNumber[];
   onLine2Focus: (train: { id: string | null; clearStation?: boolean }) => void;
 }) {
@@ -104,7 +100,7 @@ export function SubwayTrainHover({ selectedTrip, onSelectTrip, cinemaInput, sele
       for (const trip of otherTrips) {
         const pose = sampleSubwayTrip(trip, seconds);
         if (!pose) continue;
-        const icon = sampleOverviewTrainIcon(pose.sampler, pose.frontDistanceMeters, pose.carCount, project, viewport, zoom, pose.front, { pulse });
+        const icon = sampleOverviewTrainIcon(pose.sampler, pose.frontDistanceMeters, pose.carCount, project, viewport, zoom, pose.front);
         consider(trip, icon, pose.line, () => {
           const journey = getSubwayTripJourney(trip);
           const presentation = trip[0] === 1 ? {
@@ -126,7 +122,7 @@ export function SubwayTrainHover({ selectedTrip, onSelectTrip, cinemaInput, sele
       }
       for (const train of line2Trains) {
         const motion = train.getMotion(timestamp);
-        const icon = sampleOverviewTrainIcon(train.sampler, motion.frontDistanceMeters, LINE_2_MAIN_CAR_COUNT, project, viewport, zoom, undefined, { pulse });
+        const icon = sampleOverviewTrainIcon(train.sampler, motion.frontDistanceMeters, LINE_2_MAIN_CAR_COUNT, project, viewport, zoom);
         consider(train, icon, 2, () => ({
           origin: train.origin,
           destination: train.destination,
@@ -170,7 +166,6 @@ export function SubwayTrainHover({ selectedTrip, onSelectTrip, cinemaInput, sele
       onSelectTrip(train?.trip ?? null);
       if (train) {
         event.preventDefault();
-        cinemaInput.current.restoreBeforeFocus?.();
         if (inspectTrain) inspectTrain(train.train);
         else train.focus();
       } else {
@@ -179,8 +174,6 @@ export function SubwayTrainHover({ selectedTrip, onSelectTrip, cinemaInput, sele
       }
     };
 
-    const input = cinemaInput.current;
-    input.hasTrainAt = point => Boolean(pick(point, "select"));
     map.on("mousemove", move);
     map.on("mouseout", leave);
     map.on("click", click);
@@ -189,7 +182,6 @@ export function SubwayTrainHover({ selectedTrip, onSelectTrip, cinemaInput, sele
     canvas.addEventListener("pointerdown", leave);
     window.addEventListener("blur", leave);
     return () => {
-      delete input.hasTrainAt;
       map.off("mousemove", move);
       map.off("mouseout", leave);
       map.off("click", click);
@@ -199,7 +191,7 @@ export function SubwayTrainHover({ selectedTrip, onSelectTrip, cinemaInput, sele
       window.removeEventListener("blur", leave);
       leave();
     };
-  }, [mapRef, onLine2Focus, selectedLines, clock, cinemaInput, pulse, getLine2Fleet, onSelectTrip, inspectTrain]);
+  }, [mapRef, onLine2Focus, selectedLines, clock, getLine2Fleet, onSelectTrip, inspectTrain]);
 
   const card = selectedTrip && selectedLines.includes(selectedTrip[0]) &&
     <TripCard trip={selectedTrip} onClose={() => onSelectTrip(null)} />;

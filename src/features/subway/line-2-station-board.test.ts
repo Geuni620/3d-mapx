@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { getLine2StationBoard } from "./line-2-station-board";
 import { getLine2StationDirections } from "./line-2-timetable";
-import { formatSeoulClock } from "../night-pulse/train-clock";
+import { formatSeoulClock } from "../../app/train-clock";
 
 it("평일 합정 21시 02분의 방향별 다음 편성을 공표 정차 패턴 순서로 보여준다", () => {
   const time = Date.parse("2026-11-23T21:02:00+09:00");

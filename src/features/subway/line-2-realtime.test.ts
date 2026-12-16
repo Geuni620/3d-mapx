@@ -1,5 +1,3 @@
-import { getReplayProfile } from "../night-pulse/day-profile";
-import { selectTrainShot } from "../cinema/cinema-sequence";
 import { describe, expect, it } from "vitest";
 import type { SubwayPosition } from "../../../shared/subway-position";
 import { createLine2Realtime, LINE_2_POSITION_MAX_AGE_MS, matchLine2Position, line2Freshness } from "./line-2-realtime";
@@ -77,13 +75,12 @@ describe("2호선 본선 실시간 보정", () => {
 
 const kstField = (time: number) => new Date(time + 9 * 3_600_000).toISOString().slice(0, 19).replace("T", " ");
 
-it("리플레이 메뉴의 날짜별 통계 조회 후에도 같은 객체와 보정 궤적을 따른다", () => {
+it("같은 시각을 다시 조회해도 같은 객체와 보정 궤적을 따른다", () => {
   const model = createLine2Realtime(() => true);
   model.update([row], at(220));
   const time = at(305);
   const live = byNumber(model.getFleet(time));
   const location = live.getMotion(time);
-  getReplayProfile(Date.parse("2026-11-23T00:00:00+09:00"));
   expect(byNumber(model.getFleet(time))).toBe(live);
   expect(live.getMotion(time)).toEqual(location);
   expect(model.status(time).newest).toBe(at(180));
@@ -137,19 +134,6 @@ it("다음 역과 도착 예상 시각은 보정 시계로, 공표 시각은 원
   const arrival = live.serviceClock!.toWallTime(stops[0].arrivalMs);
   expect(arrival).toBe(stops[0].arrivalMs + 60_000);
   expect(getUpcomingStops(live, arrival, 1)[0]).toBe(stops[1]);
-});
-
-it("감상 모드가 선택과 이후 카메라 프레임에 같은 보정 편성을 사용한다", () => {
-  const time = Date.parse("2026-12-01T21:02:00+09:00");
-  const model = createLine2Realtime(() => true);
-  const observed = time - 220_000;
-  model.update([{ ...row, trainNo: "2455", updnLine: "1", statnNm: "합정", recptnDt: kstField(observed) }], observed);
-  const live = model.getFleet(time).find(t => t.number === "2455")!;
-  const shot = selectTrainShot(time, () => [live]);
-  expect(shot.kind).toBe("side");
-  if (shot.kind !== "side") throw new Error("측면 추적 대상 없음");
-  expect(shot.train.sample(time)?.frontDistanceMeters).toBe(live.getMotion(time).frontDistanceMeters);
-  expect(shot.train.arrival).toBe(live.serviceClock!.toWallTime(getUpcomingStops(live, time, 1)[0].arrivalMs));
 });
 
 it("중계 실패·관측 만료·시간표 합류를 실제 열차 상태에 맞춰 표시한다", () => {

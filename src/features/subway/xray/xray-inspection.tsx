@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, 
 import { useMap } from "react-map-gl/maplibre";
 import type { MapTheme } from "../../../app/seoul-daylight";
 import { TrainRouteStrip } from "../../../components/train-route-strip";
-import { useTrainClockStore, useTrainTime } from "../../night-pulse/train-clock";
+import { useTrainClockStore, useTrainTime } from "../../../app/train-clock";
 import { stationById } from "../capital-network";
 import { useLine2Fleet } from "../line-2-fleet-context";
 import { describeArrival } from "../line-2-presentation";
