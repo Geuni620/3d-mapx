@@ -125,11 +125,11 @@ export function createStationPhotoModel(photo: StationPhoto, repaint: () => void
     }
     if (p.hangingSign === "transfer-exit" && !surfacesForPhoto(photo.page).some(s=>s.surface==="sign")) {
       for (const x of [-1.42,1.03]) solid(x,3.29,-0.51,0.035,0.46,0.035,"#4a4e46");
-      sign(-0.2,2.99,-0.5,3.1,0.42,ctx => {
-        ctx.fillStyle = "#dadbd1"; ctx.fillRect(0,0,512,80);
-        ctx.fillStyle = "#eabd52"; ctx.fillRect(284,0,228,80);
-        ctx.fillStyle = "#28302b"; ctx.font = "bold 34px sans-serif";
-        ctx.fillText("← ⑨ 갈아타는 곳",12,53); ctx.fillText("나가는 곳 ↑",305,53);
+      sign(-0.2,2.99,-0.5,3.1,0.42,sc => {
+        sc.fillStyle = "#dadbd1"; sc.fillRect(0,0,512,80);
+        sc.fillStyle = "#eabd52"; sc.fillRect(284,0,228,80);
+        sc.fillStyle = "#28302b"; sc.font = "bold 34px sans-serif";
+        sc.fillText("← ⑨ 갈아타는 곳",12,53); sc.fillText("나가는 곳 ↑",305,53);
       });
     }
   } else if (photo.facade === "green-grid") {
@@ -276,6 +276,7 @@ export function createStationPhotoModel(photo: StationPhoto, repaint: () => void
       } else if (photo.facade==="rounded-glass") {
         plane.position.set(-2.0,3.08,1.58);
       } else if (photo.publicSpace==="gray-street-entrance") {
+        // oxlint-disable-next-line oxc/approx-constant -- 실측 좌표(m)이며 LN10과 무관하다.
         if (sample.surface==="sign") plane.position.set(-2.86,3.28-height/2,2.302);
         else if (sample.surface==="door") plane.position.set(0,.45+height/2,1.65);
         else if (sample.surface==="wall") {

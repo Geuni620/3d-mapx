@@ -241,7 +241,7 @@ export function createElevatedSubwayPath(line: SubwayLineNumber, path: SubwayCoo
   for (let i = 0; i < curve.points.length; i++) {
     const distance=curve.measures[i];
     // 보정점이 늘어도 운영 구간 경계는 원래 OSM 꼭짓점을 가리켜야 한다.
-    while (route && controlIndex < route.controls.length && route.controls[controlIndex].distance < distance) {
+    if (route) while (controlIndex < route.controls.length && route.controls[controlIndex].distance < distance) {
       const control = route.controls[controlIndex++];
       vertices.push([...route.sample(control.distance).coordinate, control.altitude]);
     }

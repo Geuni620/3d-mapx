@@ -15,6 +15,8 @@ async function resolve({from,to,mode}: StreetRequest) {
       if (x+1<bounds[0]*4 || y+1<bounds[1]*4 || x>bounds[2]*4 || y>bounds[3]*4) continue;
       let tile = cache.get(key);
       if (!tile) {
+        // 캐시를 8칸으로 유지하려고 타일을 하나씩 받는다.
+        // oxlint-disable-next-line eslint/no-await-in-loop
         tile = new DataView(await streetFile(key+".bin.gz"));
         if (cache.size >= 8) cache.delete(cache.keys().next().value!);
         cache.set(key,tile);
@@ -30,6 +32,8 @@ async function resolve({from,to,mode}: StreetRequest) {
 self.onmessage = async (event: MessageEvent<StreetRequest[]>) => {
   const paths: Record<string, Awaited<ReturnType<typeof resolve>>> = {};
   for (const request of event.data) {
+    // 앞 요청이 채운 타일 캐시를 뒤 요청이 재사용하도록 차례로 푼다.
+    // oxlint-disable-next-line eslint/no-await-in-loop
     try { paths[request.key] = await resolve(request); }
     catch { paths[request.key] = null; }
   }

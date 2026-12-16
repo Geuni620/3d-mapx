@@ -40,6 +40,21 @@
     "unicorn/no-array-sort": "off",
     "unicorn/no-array-reverse": "off",
     "unicorn/prefer-add-event-listener": "off",
-    "unicorn/require-post-message-target-origin": "off"
-  }
+    "unicorn/require-post-message-target-origin": "off",
+    // 캔버스 context.fill(path)를 Array.fill로 오인한다.
+    "unicorn/no-array-fill-with-reference-type": "off",
+    // 불러올 때 한 번 만드는 자료라 복사 비용보다 불변 복사가 읽기 쉽다.
+    "oxc/no-map-spread": "off",
+    // 목록은 매번 새로 계산해 통째로 바꾸고, 항목 순서가 바뀌지 않는다.
+    "react/no-array-index-key": "off"
+  },
+  "overrides": [
+    {
+      // 데이터 스크립트와 테스트는 외부 API 부하·파일 순서 때문에 일부러 차례로 기다린다.
+      "files": ["scripts/**", "**/*.test.ts", "**/*.test.tsx"],
+      "rules": {
+        "eslint/no-await-in-loop": "off"
+      }
+    }
+  ]
 }

@@ -84,7 +84,7 @@ export function createSubwayRouteSampler(
 
   coordinates.slice(0, -1).forEach((start, index) => {
     if(curve) while(sourceIndex+1<curve.sourceIndices.length && curve.sourceIndices[sourceIndex+1]<=index) sourceIndex++;
-    while(ranges && rangeIndex<ranges.length-1 && ranges[rangeIndex][0]<=(curve?sourceIndex:index)) rangeIndex++;
+    if(ranges) while(rangeIndex<ranges.length-1 && ranges[rangeIndex][0]<=(curve?sourceIndex:index)) rangeIndex++;
     const end = coordinates[index + 1];
     const lengthMeters = curve && index+1<curve.measures.length ? curve.measures[index+1]-curve.measures[index] : calculateCoordinateDistanceMeters(start,end);
 
