@@ -25,7 +25,7 @@
 
 </details>
 
-[원본 MP4 보기](https://github.com/Geuni620/x-media/blob/main/2026-12/3d-mapx-viral.mp4) · [2호선 당산철교를 건너는 차창 풍경 보기 (27초)](dangsan-window/week-ending-v2/week-ending-v2.mp4)
+[원본 MP4 보기](https://github.com/Geuni620/x-media/blob/main/2026-12/3d-mapx-viral.mp4)
 
 ## 빠른 사용법
 
@@ -91,7 +91,6 @@ Web Mercator 전역 좌표는 `[0, 1]` 범위이므로 상세 배율(`z16+`)에�
 | **X-ray 반투명 터널** | 프레넬 림(`pow(1 - abs(dot(N, V)), 2)`), 화면 공간 미분 `fwidth`로 안티앨리어싱한 12m 간격 링 이음매, 8m 출입구 페이드, 600~1250m 거리 감쇠, RGB 스크린·알파 합집합 기반 **순서 독립 `CustomBlending`**으로 프레임당 삼각형 정렬 없이 다층 터널을 합성합니다. | [`tunnel-tube-layer.ts`](../src/features/subway/xray/tunnel-tube-layer.ts) |
 | **접지 그림자 (SSAO 계열)** | 고체 모델(레이어 1)을 절반 해상도 `DepthTexture`로 렌더한 뒤 `inverseProjection`과 `cross(dFdx(p), dFdy(p))`로 뷰 공간 법선을 복원하고, 황금각 12샘플(`1.65m` 반경) 차폐를 `gl_FragDepth = z`로 공유 깊이 버퍼 위에 합성합니다. | [`contact-shadows.ts`](../src/features/cinematic/contact-shadows.ts) |
 | **높이 기반 대기 안개** | 단일 `InstancedMesh`로 카메라 앞 지수 간격 9개 단면(`85m × 1.5^k`)을 그리며, 월드 고도 감쇠(`exp(-y / 85)`)와 광학 두께를 공유 깊이 버퍼에 테스트해 기본 지도 건물에도 낮은 안개가 자연스럽게 걸리게 합니다. | [`ground-haze.ts`](../src/features/cinematic/ground-haze.ts) |
-| **선택적 블룸 및 시네마 후처리** | 당산철교 차창 풍경에 적용: `HalfFloatType` MSAA 뷰티+깊이 타깃과 `userData.glow` 메시만 분리한 `0.38×` 마스크 패스(`UnrealBloomPass`)를 결합하고, 에지 방향 AA·8샘플 깊이 AO·비네트·ACES 톤매핑을 단일 풀스크린 패스로 출력합니다. | [`cinema-post.ts`](../src/features/dangsan/cinema-post.ts) |
 | **GPU 텍스처 이진 탐색 버스 보간** | 전체 버스 도로 정점 `(x, y, 누적거리)`을 `FloatType` `DataTexture`에 패킹하고, `zoom < 15`에서는 단일 `Points` 버텍스 셰이더가 출발 슬롯별 `texelFetch` 이진 탐색으로 위치를 직접 보간해 프레임당 CPU 정점 업로드를 없앱니다. | [`bus-motion-layer.ts`](../src/features/travel-time/bus-motion-layer.ts) |
 | **절차적 하늘·구름** | 별도 `WebGPURenderer` + Three.js TSL `SkyMesh`·`mx_fractal_noise_float`로 흐르는 구름을 그리며, `camera.setViewOffset`으로 지평선 위 하늘 띠만 저해상도(`scale ≤ 0.75`) 렌더링하고 지평선이 벗어나면 즉시 중단합니다. | [`cloud-sky.ts`](../src/app/cloud-sky.ts) |
 

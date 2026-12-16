@@ -25,7 +25,7 @@ See the map in motion, from buses and trains above ground to the tunnels below a
 
 </details>
 
-[Watch the original MP4](https://github.com/Geuni620/x-media/blob/main/2026-12/3d-mapx-viral.mp4) · [View from a Line 2 carriage crossing Dangsan Railway Bridge (27 seconds)](docs/dangsan-window/week-ending-v2/week-ending-v2.mp4)
+[Watch the original MP4](https://github.com/Geuni620/x-media/blob/main/2026-12/3d-mapx-viral.mp4)
 
 ## Cheat Sheet
 
@@ -93,7 +93,6 @@ Web Mercator world coordinates sit in `[0, 1]`, where 32-bit floats on the GPU l
 | **X-ray translucent tunnels** | Fresnel rim (`pow(1 - abs(dot(N, V)), 2)`), screen-space derivative `fwidth` anti-aliased 12 m ring seams, 8 m portal fade, 600–1250 m distance fade, and order-independent `CustomBlending` (RGB screen + alpha union coverage) without per-frame triangle sorting. | [`tunnel-tube-layer.ts`](src/features/subway/xray/tunnel-tube-layer.ts) |
 | **Contact shadows (SSAO)** | Half-resolution `DepthTexture` pass of solid models (`MeshDepthMaterial`), view-space normal reconstruction via `cross(dFdx(p), dFdy(p))`, 12 golden-angle spiral taps (`1.65 m` radius), composited with `gl_FragDepth = z` onto the shared depth buffer. | [`contact-shadows.ts`](src/features/cinematic/contact-shadows.ts) |
 | **Height-based ground haze** | Single `InstancedMesh` drawing 9 exponential depth slices (`85 m × 1.5^k`), attenuating mist by world altitude (`exp(-y / 85)`) and Beer–Lambert optical depth against the shared MapLibre + Three.js depth buffer. | [`ground-haze.ts`](src/features/cinematic/ground-haze.ts) |
-| **Selective bloom & cinema post** | Used in the Dangsan Railway Bridge window view: `HalfFloatType` MSAA beauty + depth target, `0.38×` glow-only mask pass (`userData.glow`) into `UnrealBloomPass`, combined with edge-directed AA, 8-tap depth AO, vignette, and ACES tone mapping. | [`cinema-post.ts`](src/features/dangsan/cinema-post.ts) |
 | **GPU bus point interpolation** | Packs all bus road vertices `(x, y, cumulativeMeters)` into a `FloatType` `DataTexture`; at `zoom < 15`, a single `Points` vertex shader runs a `texelFetch` binary search per scheduled departure slot with zero per-frame CPU vertex uploads. | [`bus-motion-layer.ts`](src/features/travel-time/bus-motion-layer.ts) |
 | **Procedural sky & clouds** | Separate `WebGPURenderer` + Three.js TSL `SkyMesh` with `mx_fractal_noise_float` drifting clouds, synced via `camera.setViewOffset` to only the visible horizon band (`scale ≤ 0.75`) and paused when the horizon is off-screen. | [`cloud-sky.ts`](src/app/cloud-sky.ts) |
 
