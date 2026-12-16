@@ -34,8 +34,6 @@ interface TimetableData {
 }
 
 const data: TimetableData = JSON.parse(timetableJson);
-export const LINE_2_TIMETABLE_EDITION = data.edition;
-export const LINE_2_TIMETABLE_SOURCE = data.source;
 export interface ScheduledStop {
   station: string;
   arrivalMs: number | null;

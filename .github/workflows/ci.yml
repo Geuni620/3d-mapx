@@ -34,5 +34,7 @@ jobs:
         run: pnpm exec tsc -b
       - name: 린트
         run: pnpm lint
+      - name: 미사용 코드
+        run: pnpm knip
       - name: 테스트
         run: pnpm test

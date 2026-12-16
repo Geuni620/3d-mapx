@@ -12,12 +12,8 @@ for (const material of catalog.materials) {
   byPhoto.set(material.page,surfaces);
 }
 export const floorSprites = catalog.floors;
-export const surfaceKindNames: Record<SurfaceKind,string> = {
-  floor:"바닥",roof:"지붕·천장",door:"문",wall:"벽면",entrance:"출입구",sign:"표지",facade:"외벽",fascia:"차양 앞면",panel:"외장 패널",
-};
 const empty: PhotoSurface[] = [];
 export function surfacesForPhoto(page: number) { return byPhoto.get(page) ?? empty; }
-export function surfaceForPhoto(page: number) { return surfacesForPhoto(page)[0]; }
 export function surfaceUrl(surface: PhotoSurface) { return `/station-surfaces-2026/${surface.file}`; }
 export function platformFloor(ids: string[]) {
   // 공용 승강장은 촬영본 자체에 두 노선이 명시된 경우에만 마감을 공유한다.

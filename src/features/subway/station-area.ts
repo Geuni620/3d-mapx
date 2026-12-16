@@ -46,5 +46,3 @@ export function stationArea(station: CapitalStation) {
   return {station,facilities,polygons,canopies,site,bounds,center,local,elevation,depth,level,
     physical,section,hasShape: Boolean(polygons.length || canopies.length || site)};
 }
-
-export type StationArea = ReturnType<typeof stationArea>;

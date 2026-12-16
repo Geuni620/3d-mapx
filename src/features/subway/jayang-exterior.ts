@@ -40,5 +40,3 @@ export async function loadSceneAsset(url:string) {
   }
   return { scene, dispose };
 }
-
-export const loadJayangExterior = () => loadStationExterior();

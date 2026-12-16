@@ -42,12 +42,6 @@ const speedReport = {
   checkedAt: accessCheckedAt,
 };
 
-export const DOCK_SOURCE = {
-  sourceLabel: "서울 열린데이터광장 따릉이 대여소 정보 (2026년 6월)",
-  sourceUrl: "https://data.seoul.go.kr/dataList/OA-13252/F/1/datasetView.do",
-  checkedAt: accessCheckedAt,
-};
-
 function accessAssumption(label: string, value: number, unit: string, note: string): TravelParameter {
   return { label, value, unit, status: "가정값", sourceLabel: "앱 모델 가정", sourceUrl: undefined, checkedAt: accessCheckedAt, note };
 }
@@ -174,19 +168,6 @@ export const BUS_HEADWAYS = {
   SAT: [TRAVEL_PARAMETERS.saturdayBusHeadway, TRAVEL_PARAMETERS.saturdayRegionalBusHeadway],
   END: [TRAVEL_PARAMETERS.holidayBusHeadway, TRAVEL_PARAMETERS.holidayRegionalBusHeadway],
 } satisfies Record<ServiceDay, [TravelParameter, TravelParameter]>;
-
-export const WALK_SENSITIVITY = [
-  {
-    value: 1.0,
-    status: "문헌 가정",
-    sourceLabel: "KR T-03011 Rev.2 5장 표1 주 \"도보속도는 1.0m/sec로 가정\"",
-  },
-  {
-    value: 0.8,
-    status: "문헌 가정",
-    sourceLabel: "신민정 외, 한국철도학회 2016 추계(KSR2016A307) 대림역 환승통로 실측 LOS D",
-  },
-] satisfies { value: number; status: ParameterStatus; sourceLabel: string }[];
 
 export type FutureServiceKind = "gtx" | "metro";
 
