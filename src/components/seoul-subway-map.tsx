@@ -29,6 +29,7 @@ import type { VisibleFacilities } from "../features/subway/station-map-volumes";
 import { lightingProfiles, mapAtmosphere, type LightingTime } from "../features/cinematic/lighting-preset";
 import { CinematicSources, type ModelSources } from "../features/cinematic/model-sources";
 import { nightBuildingColor } from "../app/night-building-color";
+import { preloadTravelMode } from "../features/travel-time/preload-travel-mode";
 
 const CinematicLayer = lazy(() => import("../features/cinematic/cinematic-layer"));
 const PerfOverlay = lazy(() => import("../features/debug/perf-overlay"));
@@ -40,7 +41,7 @@ const Plans=lazy(()=>import("../features/atlas/atlas-layers").then(m=>({default:
 const BusVehicles=lazy(()=>import("../features/travel-time/bus-vehicles"));
 const RegionalTrains=lazy(()=>import("./regional-trains"));
 const MapTrains=lazy(()=>import("./map-trains"));
-const TravelRoute=lazy(()=>import("../features/travel-time/travel-time-mode"));
+const TravelRoute = lazy(preloadTravelMode);
 const DroneMode=lazy(()=>import("../features/drone/drone-mode"));
 const stations=createSubwayDisplayStations(SEOUL_SUBWAY_OSM_NETWORK.stations);
 const paths=getSubwayMapPaths();
@@ -111,15 +112,16 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,xray,
   useEffect(()=>{
     if(nearby && !facilityModule) void import("../features/subway/station-facilities").then(setFacilityModule);
   },[nearby,facilityModule]);
+  const activeRailBounds = filterTracks ? railBounds : null;
   // deck 레이어 생성 비용이 크고, 같은 참조여야 deck이 레이어를 다시 비교하지 않는다.
   const transit=useMemo(()=>{
     if (closeup) return blank;
-    if (!railBounds || !filterTracks) return createSubwayDeckLayers(paths,circles,visibility,level,focusedLineId,theme);
-    const {west,east,south,north}=railBounds;
+    if (!activeRailBounds) return createSubwayDeckLayers(paths,circles,visibility,level,focusedLineId,theme);
+    const {west,east,south,north}=activeRailBounds;
     const visiblePaths=paths.filter((_,i)=>{const b=pathBounds[i];return b.east>=west && b.west<=east && b.north>=south && b.south<=north;});
     const visibleCircles=circles.filter(c=>c.longitude>=west && c.longitude<=east && c.latitude>=south && c.latitude<=north);
     return createSubwayDeckLayers(visiblePaths,visibleCircles,visibility,level,focusedLineId,theme);
-  },[level,closeup,focusedLineId,railBounds,filterTracks,theme]);
+  },[level,closeup,focusedLineId,activeRailBounds,theme]);
   // 같은 참조여야 deck 오버레이가 레이어를 다시 설정하지 않는다.
   const decks=useMemo(()=>[...(nearby && facilityModule ? facilityModule.platformLayers(nearby.features,theme,true,true) : blank),...transit],[nearby,facilityModule,transit,theme]);
   const selectedStation=selection?.kind==="station" ? selection.id : undefined;
@@ -224,7 +226,11 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,xray,
     />
     {selection && <Suspense fallback={null}><Focus selection={selection} reference={reference} closeup={closeup} phase={phase} restore={entry.camera}
       change={changeReference} inspect={inspect} onSelect={select} onClose={()=>select(null)}/></Suspense>}
-    {travel && <Suspense fallback={null}><TravelRoute theme={theme} settingsOpen={menuOpen} onClose={closeTravel}/></Suspense>}
+    {travel && (
+      <Suspense fallback={<TravelLoadingShell onClose={closeTravel} />}>
+        <TravelRoute theme={theme} settingsOpen={menuOpen} onClose={closeTravel}/>
+      </Suspense>
+    )}
     {drone && closeDrone && <Suspense fallback={null}><DroneMode theme={theme} onClose={closeDrone}/></Suspense>}
     {!selection && !travel && !drone && !xray && !inspection.request && zoom>=13.4 && (
       <small className="station-map-key" aria-label="지상과 지하 선로 구분 범례">
@@ -326,4 +332,16 @@ function DeckRouteOverlay({ layers }: DeckRouteOverlayProps) {
   }, [layers, mapReference, overlay]);
 
   return null;
+}
+
+function TravelLoadingShell({ onClose }: { onClose: () => void }) {
+  return (
+    <section className="travel-panel-shell" role="status" aria-label="소요시간 예측 불러오는 중">
+      <header className="travel-panel-shell-header">
+        <h2>소요시간 예측</h2>
+        <button type="button" className="travel-panel-shell-close" aria-label="소요시간 모드 닫기" onClick={onClose}>×</button>
+      </header>
+      <p className="travel-panel-shell-body">소요시간 계산 준비 중…</p>
+    </section>
+  );
 }
