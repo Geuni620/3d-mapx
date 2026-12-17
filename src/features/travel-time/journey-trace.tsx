@@ -1,8 +1,15 @@
-import { useMemo, type CSSProperties } from "react";
-import { Layer, Marker, Source } from "react-map-gl/maplibre";
+import { useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { Layer, Marker, Source, useMap } from "react-map-gl/maplibre";
 import type { MapTheme } from "../../app/seoul-daylight";
 import { busColor } from "./bus-ride-display";
 import type { JourneyPart } from "./journey-paths";
+import {
+  ROUTE_FLOW_ARROWS_LAYER_ID,
+  createRouteFlowArrowsController,
+  prepareFlowTracks,
+  type FlowArrowRenderState,
+  type RouteFlowArrowsController,
+} from "./route-flow-arrows";
 import { haversineMeters } from "./travel-distance";
 import { ACCESS_COLORS } from "./travel-mode-display";
 import type { TravelNetwork } from "./travel-network";
@@ -27,6 +34,8 @@ const cap = { "line-cap": "round", "line-join": "round" } as const;
 export function JourneyTrace({parts,theme,route,network,selectedLegIndex = null}: {
   parts:JourneyPart[]; theme:MapTheme; route:TravelRoute|null; network:TravelNetwork; selectedLegIndex?: number | null;
 }) {
+  const { current: mapRef } = useMap();
+  const map = mapRef?.getMap();
   const dark = theme === "dark";
   const activeLeg = selectedLegIndex !== null && selectedLegIndex !== undefined && route
     && selectedLegIndex >= 0 && selectedLegIndex < route.legs.length
@@ -85,6 +94,75 @@ export function JourneyTrace({parts,theme,route,network,selectedLegIndex = null}
 
     return { segments: computedSegments, routeGeoJson: routeCollection, stopsGeoJson: stopsCollection };
   }, [parts, theme, route, network]);
+
+  // 폴리라인 Mercator 길이 누적을 경로 변경 시에만 계산해 60fps 화살표 프레임 비용을 줄인다.
+  const flowTracks = useMemo(
+    () =>
+      prepareFlowTracks(
+        segments.map(({ part }) => ({
+          legIndex: part.legIndex,
+          path: part.path,
+          kind: part.type,
+          mode: part.mode,
+        })),
+      ),
+    [segments],
+  );
+  const controllerRef = useRef<RouteFlowArrowsController | null>(null);
+  const latestFlowStateRef = useRef<FlowArrowRenderState>({
+    tracks: flowTracks,
+    theme,
+    hasSelection,
+    focusLegId,
+  });
+  latestFlowStateRef.current = { tracks: flowTracks, theme, hasSelection, focusLegId };
+
+  useEffect(() => {
+    if (!map || typeof map.addLayer !== "function" || typeof map.getLayer !== "function") return;
+    const controller = createRouteFlowArrowsController(latestFlowStateRef.current);
+    controllerRef.current = controller;
+
+    const ensureAttached = () => {
+      if (typeof map.isStyleLoaded === "function" && !map.isStyleLoaded()) return;
+      const anchorId = map.getLayer("travel-transfer-ring")
+        ? "travel-transfer-ring"
+        : map.getLayer("travel-boarding-ring")
+          ? "travel-boarding-ring"
+          : undefined;
+      if (!map.getLayer(ROUTE_FLOW_ARROWS_LAYER_ID)) {
+        map.addLayer(controller.layer, anchorId);
+        return;
+      }
+      if (
+        anchorId &&
+        typeof map.moveLayer === "function" &&
+        typeof map.getLayersOrder === "function"
+      ) {
+        const order = map.getLayersOrder();
+        const arrowIndex = order.indexOf(ROUTE_FLOW_ARROWS_LAYER_ID);
+        const anchorIndex = order.indexOf(anchorId);
+        if (arrowIndex >= 0 && anchorIndex >= 0 && arrowIndex > anchorIndex) {
+          map.moveLayer(ROUTE_FLOW_ARROWS_LAYER_ID, anchorId);
+        }
+      }
+    };
+
+    ensureAttached();
+    if (typeof map.on === "function") map.on("styledata", ensureAttached);
+
+    return () => {
+      if (typeof map.off === "function") map.off("styledata", ensureAttached);
+      controller.dispose();
+      controllerRef.current = null;
+      if (typeof map.removeLayer === "function" && map.getLayer(ROUTE_FLOW_ARROWS_LAYER_ID)) {
+        map.removeLayer(ROUTE_FLOW_ARROWS_LAYER_ID);
+      }
+    };
+  }, [map]);
+
+  useEffect(() => {
+    controllerRef.current?.update({ tracks: flowTracks, theme, hasSelection, focusLegId });
+  }, [flowTracks, theme, hasSelection, focusLegId]);
 
   // 선택한 구간이 바뀔 때만 MapLibre 스포트라이트 정류장/환승역 소스를 갱신한다.
   const focusStopsGeoJson = useMemo<GeoJSON.FeatureCollection<GeoJSON.Point>>(() => {
@@ -146,7 +224,7 @@ export function JourneyTrace({parts,theme,route,network,selectedLegIndex = null}
     <Source id="travel-route" type="geojson" data={routeGeoJson}>
       {/* 110ms 9fps 점선 타이머 대신 매끄러운 얇은 중심 하이라이트로 덜컥거림을 제거한다. */}
       <Layer id={flowId} type="line" layout={cap} filter={["==",["get","kind"],"rail"]}
-        paint={{"line-color":"#fff","line-width":1.4,"line-opacity":hasSelection ? .14 : (dark ? .45 : .55)}}/>
+        paint={{"line-color":"#fff","line-width":1.4,"line-opacity":hasSelection ? .12 : (dark ? .24 : .30)}}/>
       <Layer id="travel-route-corridor" type="line" beforeId={flowId} layout={cap}
         filter={["in",["get","kind"],["literal",["rail","bus","street"]]]}
         paint={{
@@ -159,23 +237,12 @@ export function JourneyTrace({parts,theme,route,network,selectedLegIndex = null}
           "line-width":["interpolate",["linear"],["zoom"],8,19,13,28,17,36],
           "line-blur":4,
         }}/>
-      <Layer id="travel-route-direction" type="symbol"
-        filter={["all",["in",["get","kind"],["literal",["rail","bus","street"]]],["!=",["get","mode"],"walk"]]}
-        layout={{"symbol-placement":"line","symbol-spacing":140,"text-field":"›","text-font":["Noto Sans Regular"],
-          "text-size":18,"text-keep-upright":false,"text-rotation-alignment":"map","text-ignore-placement":true}}
-        paint={{"text-color":dark ? "#102630" : "#fff","text-halo-color":dark ? "#e1f3f7" : "#2c4450","text-halo-width":.8,
-          "text-opacity": hasSelection ? .1 : 1}}/>
       <Layer id="travel-route-focus-casing" type="line" layout={cap}
         filter={["all", ["==", ["get", "legIndex"], focusLegId], ["in", ["get", "kind"], ["literal", ["rail", "bus"]]]]}
         paint={{"line-color":dark ? "#08161c" : "#ffffff","line-width":13.5,"line-opacity":.96}}/>
       <Layer id="travel-route-focus-line" type="line" layout={cap}
         filter={["all", ["==", ["get", "legIndex"], focusLegId], ["in", ["get", "kind"], ["literal", ["rail", "bus"]]]]}
         paint={{"line-color":["case", ["!=", ["get", "color"], ""], ["get", "color"], ["get", "accent"]],"line-width":9.5,"line-opacity":1}}/>
-      <Layer id="travel-route-focus-direction" type="symbol"
-        filter={["all", ["==", ["get", "legIndex"], focusLegId], ["in", ["get", "kind"], ["literal", ["rail", "bus", "street"]]]]}
-        layout={{"symbol-placement":"line","symbol-spacing":68,"text-field":"›","text-font":["Noto Sans Regular"],
-          "text-size":20,"text-keep-upright":false,"text-rotation-alignment":"map","text-allow-overlap":true,"text-ignore-placement":true}}
-        paint={{"text-color":dark ? "#0c1d24" : "#ffffff","text-halo-color":dark ? "#eaf9f3" : "#163038","text-halo-width":1.1}}/>
     </Source>
     <Layer id="travel-route-context" type="background" beforeId="travel-route-corridor" paint={{
       "background-color": dark ? "#091218" : "#f1f3ee",
