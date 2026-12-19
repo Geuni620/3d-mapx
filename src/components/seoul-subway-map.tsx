@@ -43,6 +43,16 @@ const RegionalTrains=lazy(()=>import("./regional-trains"));
 const MapTrains=lazy(()=>import("./map-trains"));
 const TravelRoute = lazy(preloadTravelMode);
 const DroneMode=lazy(()=>import("../features/drone/drone-mode"));
+const ChristmasSnowGround=lazy(()=>import("../features/christmas/christmas-snow-ground").then(m=>({default:m.ChristmasSnowGround})));
+const ChristmasTreeLayer=lazy(()=>import("../features/christmas/christmas-tree-layer").then(m=>({default:m.ChristmasTreeLayer})));
+const ChristmasCinemaReel=lazy(()=>import("../features/christmas/christmas-cinema-reel").then(m=>({default:m.ChristmasCinemaReel})));
+// 크리스마스 모드를 켰을 때 서울광장 대형 트리와 눈 쌓인 주변 도심·지하철 노선이 건물에 가리지 않고 바로 보이도록 맞춘다.
+const CHRISTMAS_TRAIN_VIEW = {
+  center: [126.97797, 37.56568] as [number, number],
+  zoom: 17.5,
+  pitch: 54,
+  bearing: 36,
+};
 const stations=createSubwayDisplayStations(SEOUL_SUBWAY_OSM_NETWORK.stations);
 const paths=getSubwayMapPaths();
 const circles=createSubwayStationCircles(stations);
@@ -59,10 +69,10 @@ const visibility={isRouteLayerVisible:true,isStationCircleLayerVisible:true,isTr
 const blank:LayersList=[];
 type FacilityModule=typeof import("../features/subway/station-facilities");
 
-export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,xray,closeXray,initialXrayStationId,drone,closeDrone,vehicles,trains=true,plans,menuOpen,closeTravel,theme,lighting,inspection,inspect,onUserMove}:{
+export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,xray,closeXray,initialXrayStationId,drone,closeDrone,vehicles,trains=true,plans,christmas=false,menuOpen,closeTravel,theme,lighting,inspection,inspect,onUserMove}:{
   inspection: {request: InspectionRequest | "url" | null; key: number}; inspect: (request: InspectionRequest | null) => void;
   mapRef:RefObject<MapRef|null>;entry:ReturnType<typeof mapEntry>;select:(s:AtlasSelection|null,boarding?:boolean)=>void;
-  changeReference:(key:string,close:boolean)=>void;travel:boolean;xray?:boolean;closeXray?:()=>void;initialXrayStationId?:string;drone?:boolean;closeDrone?:()=>void;vehicles?:boolean;trains?:boolean;onUserMove?:()=>void;plans?:boolean;menuOpen:boolean;closeTravel:()=>void;theme:MapTheme;lighting?:LightingTime;
+  changeReference:(key:string,close:boolean)=>void;travel:boolean;xray?:boolean;closeXray?:()=>void;initialXrayStationId?:string;drone?:boolean;closeDrone?:()=>void;vehicles?:boolean;trains?:boolean;onUserMove?:()=>void;plans?:boolean;christmas?:boolean;menuOpen:boolean;closeTravel:()=>void;theme:MapTheme;lighting?:LightingTime;
 }) {
   // 스타일을 통째로 바꾸면 React로 붙인 소스·레이어가 지워지므로 첫 스타일만 쓰고 색은 MapThemeColors가 바꾼다.
   const [initialStyle]=useState(()=>SEOUL_TRANSIT_STYLES[theme]);
@@ -78,7 +88,9 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,xray,
   const focusedLineId = selectedLine?.id ?? (effectiveActiveTrain ? String(trainLineNumber(effectiveActiveTrain)) : undefined);
   // 열차 레이어 effect가 노선 목록 참조에 의존한다.
   const trainLines=useMemo(()=>mapTrainLines(focusedLineId),[focusedLineId]);
-  const [zoom,setZoom]=useState(entry.camera?.zoom ?? INITIAL_VIEW_STATE.zoom);
+  const [zoom,setZoom]=useState(entry.camera?.zoom ?? (christmas ? CHRISTMAS_TRAIN_VIEW.zoom : INITIAL_VIEW_STATE.zoom));
+  const [snowProgress, setSnowProgress] = useState(0);
+  const [forcedSnow, setForcedSnow] = useState<number | null>(null);
   const [phase,setPhase]=useState("");
   // 광역 열차 점은 2MB대 시간표를 읽으므로 첫 화면 타일이 그려진 뒤에 붙인다.
   // 라벨 정렬이 매 프레임 스타일을 바꿔 load 이벤트가 오지 않으므로 render에서 직접 확인한다.
@@ -127,14 +139,22 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,xray,
   const selectedStation=selection?.kind==="station" ? selection.id : undefined;
   const xrayRef = useRef(xray);
   xrayRef.current = xray;
+  const christmasRef = useRef(christmas);
+  christmasRef.current = christmas;
   const inspectingRef = useRef(Boolean(inspection.request));
   inspectingRef.current = Boolean(inspection.request);
   useEffect(()=>{
     const map=mapRef.current?.getMap();
-    if(!map || selection || travel || drone || xrayRef.current || inspectingRef.current) return;
+    if(!map || selection || travel || drone || xrayRef.current || christmasRef.current || inspectingRef.current) return;
     if(entry.camera) map.jumpTo(entry.camera);
     else {map.jumpTo({elevation:0});map.fitBounds(capitalBounds,{duration:0,padding:38,pitch:0,bearing:0});}
   },[entry,mapRef,selection,travel,drone]);
+  useEffect(()=>{
+    const map=mapRef.current?.getMap();
+    if(!map || !christmas || entry.camera || selection || travel || drone || inspection.request) return;
+    if(map.getZoom() >= 16.2) return;
+    map.flyTo({ ...CHRISTMAS_TRAIN_VIEW, duration: 950, essential: true });
+  },[christmas,mapRef,entry.camera,selection,travel,drone,inspection.request]);
   // 열차 레이어 effect 의존성으로 내려가 매 렌더 다시 구독하지 않게 한다.
   const handleSelectTrain = useCallback((train: InspectableTrain) => {
     onUserMove?.();
@@ -148,14 +168,22 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,xray,
         pitch: entry.camera.pitch,
         bearing: entry.camera.bearing,
       }
-    : { ...INITIAL_VIEW_STATE, zoom: 9, pitch: 0 };
+    : christmas
+      ? {
+          longitude: CHRISTMAS_TRAIN_VIEW.center[0],
+          latitude: CHRISTMAS_TRAIN_VIEW.center[1],
+          zoom: CHRISTMAS_TRAIN_VIEW.zoom,
+          pitch: CHRISTMAS_TRAIN_VIEW.pitch,
+          bearing: CHRISTMAS_TRAIN_VIEW.bearing,
+        }
+      : { ...INITIAL_VIEW_STATE, zoom: 9, pitch: 0 };
   return <MapView ref={mapRef} initialViewState={initialView} mapStyle={initialStyle}
     transformRequest={transformJayangTile} centerClampedToGround={false} maxPitch={75} maxZoom={24} style={{width:"100%",height:"100%"}}
     onMove={e=>syncRailBounds(e.target)} onResize={e=>syncRailBounds(e.target)}
     // 휠 확대의 movestart에는 originalEvent가 없어 입력 이벤트로 직접 조작을 감지한다.
     onMouseDown={onUserMove} onTouchStart={onUserMove} onWheel={onUserMove}
     onRender={loaded ? undefined : e=>{if(e.target.isStyleLoaded() && e.target.areTilesLoaded()) setLoaded(true);}}
-    onLoad={e=>{syncRailBounds(e.target);if(!selection && !travel && !drone && !inspection.request && !initialXrayStationId) {
+    onLoad={e=>{syncRailBounds(e.target);if(!selection && !travel && !drone && !christmasRef.current && !inspection.request && !initialXrayStationId) {
       if (entry.camera) e.target.jumpTo(entry.camera);
       else e.target.fitBounds(capitalBounds,{duration:0,padding:38,pitch:xray?50:0});
     }}}
@@ -191,6 +219,16 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,xray,
     }}>
     <CinematicSources.Provider value={sources}>
     <MapThemeColors theme={theme} lighting={lighting}/>
+    {christmas && (
+      <Suspense fallback={null}>
+        <ChristmasSnowGround theme={theme} forcedProgress={forcedSnow} onProgress={setSnowProgress}/>
+        <ChristmasTreeLayer snowProgress={snowProgress}/>
+        <ChristmasCinemaReel
+          hidden={Boolean(selection) || travel || Boolean(drone) || Boolean(inspection.request) || closeup}
+          onForceSnow={setForcedSnow}
+        />
+      </Suspense>
+    )}
     <MapSky theme={theme}/>
     {!travel && (plans || selection?.kind==="rail") && <Suspense fallback={null}><Plans dark={theme==="dark"} railId={selection?.kind==="rail"?selection.id:""} routeFocused={Boolean(selectedLine)}/></Suspense>}
     <CapitalRailLayers theme={theme} routes={!closeup} stations={!closeup} focusedLineId={focusedLineId}/>
@@ -203,7 +241,7 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,xray,
     {vehicles && !travel && !inspection.request && <Suspense fallback={null}><BusVehicles theme={theme}/></Suspense>}
     {showTrains && loaded && !inspection.request && zoom < 13 && <Suspense fallback={null}><RegionalTrains lines={trainLines} theme={theme} interactive={!travel && !drone} selectedTrain={effectiveActiveTrain} onSelectTrain={handleSelectTrain}/></Suspense>}
     {reference!=="boarding" && (inspection.request || xray || (showTrains && zoom>=13 && trainLines.length>0)) && <Suspense fallback={null}>
-      <MapTrains zoom={zoom} lines={trainLines} showTrains={showTrains} inspection={inspection} inspect={inspect} interactive={!travel && !drone} stationId={selectedStation} theme={theme} xray={xray} closeXray={closeXray} initialXrayStationId={initialXrayStationId} focusedLineId={focusedLineId} onSelectTrain={travel || drone ? undefined : handleSelectTrain}/>
+      <MapTrains zoom={zoom} lines={trainLines} showTrains={showTrains} inspection={inspection} inspect={inspect} interactive={!travel && !drone} stationId={selectedStation} theme={theme} xray={xray} closeXray={closeXray} initialXrayStationId={initialXrayStationId} focusedLineId={focusedLineId} christmas={christmas} onSelectTrain={travel || drone ? undefined : handleSelectTrain}/>
     </Suspense>}
     {effectiveActiveTrain && (
       <ActiveTrainRoute

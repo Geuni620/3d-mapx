@@ -3,6 +3,7 @@ import { createSubwayTrainMaterials } from "./subway-train-materials";
 import { TUNNEL_BODY_TINT } from "./track-position";
 import { createCabNose, createDoorLamps, createSideSkin } from "./subway-train-shell";
 import { createCarBody, createPantograph, createRunningGear } from "./subway-train-equipment";
+import { createRudolphCarGroup, createRudolphTrainResources } from "../christmas/rudolph-train-decor";
 
 export interface CreateSubwayTrainModelOptions {
   lineColor: string;
@@ -15,6 +16,7 @@ export interface SubwayTrainModel {
   root: Group;
   cars: Group[];
   setUnderground(car: Object3D, underground: boolean): void;
+  setChristmas(car: Object3D, enabled: boolean): void;
   dispose: () => void;
 }
 
@@ -93,6 +95,7 @@ export function createSubwayTrainModel({
   tunnelSkin.transparent = true;
   tunnelSkin.opacity = 0.76;
   const geometries = new Map<string, BufferGeometry>();
+  const rudolphResources = createRudolphTrainResources();
   function part(name: string, key: string, build: () => BufferGeometry, material: Material) {
     const geometry = geometries.get(key) ?? build();
     geometries.set(key, geometry);
@@ -145,6 +148,7 @@ export function createSubwayTrainModel({
     }
     if (type === "M'")
       shell.add(part("train-pantograph", "pantograph", createPantograph, materials.body));
+    shell.add(createRudolphCarGroup(cab, rudolphResources, cab && !tail));
     car.add(shell, part("train-bogie", "bogies", createRunningGear, materials.body));
     return car;
   });
@@ -163,10 +167,17 @@ export function createSubwayTrainModel({
           child.material = underground ? tunnelSkin : materials.skin;
       });
     },
+    setChristmas(car, enabled) {
+      if (Boolean(car.userData.christmas) === enabled) return;
+      car.userData.christmas = enabled;
+      const decor = car.getObjectByName("christmas-train-decor");
+      if (decor) decor.visible = enabled;
+    },
     dispose() {
       tunnelBody.dispose();
       tunnelSkin.dispose();
       geometries.forEach((geometry) => geometry.dispose());
+      rudolphResources.dispose();
       materials.dispose();
       root.clear();
     },

@@ -26,10 +26,11 @@ export default function MapTrains({
   closeXray,
   initialXrayStationId,
   focusedLineId,
+  christmas = false,
 }:{
   interactive?:boolean;showTrains?:boolean;zoom:number;lines:readonly SubwayLineNumber[];theme:MapTheme;stationId?:string;
   inspection:{request:InspectionRequest|"url"|null;key:number};inspect:(request:InspectionRequest|null)=>void;
-  onSelectTrain?:(train:InspectableTrain)=>void;xray?:boolean;closeXray?:()=>void;initialXrayStationId?:string;focusedLineId?:string;
+  onSelectTrain?:(train:InspectableTrain)=>void;xray?:boolean;closeXray?:()=>void;initialXrayStationId?:string;focusedLineId?:string;christmas?:boolean;
 }) {
   // 열차 시계는 지도 전체가 공유한다(자동 테마가 같은 재생 시각을 따른다).
   const [trains]=useState<RenderedTrains>(()=>new Set());
@@ -51,6 +52,7 @@ export default function MapTrains({
         selectedLines={fleetLines}
         onLine2Focus={noop}
         renderedTrains={trains}
+        christmas={christmas}
         showOverview={showTrains && zoom >= 13 && zoom < DETAIL_START}
       />
     )}

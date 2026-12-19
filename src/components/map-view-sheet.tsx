@@ -7,6 +7,8 @@ export function MapViewSheet({
   togglePlans,
   xray,
   toggleXray,
+  christmas = false,
+  toggleChristmas,
 }: {
   trains: boolean;
   toggleTrains: () => void;
@@ -16,6 +18,8 @@ export function MapViewSheet({
   togglePlans: () => void;
   xray: boolean;
   toggleXray: () => void;
+  christmas?: boolean;
+  toggleChristmas?: () => void;
 }) {
   return (
     <div className="map-view-sheet">
@@ -33,6 +37,11 @@ export function MapViewSheet({
         <button type="button" className="vehicle-toggle" aria-pressed={xray} onClick={toggleXray}>
           지하 X-ray <b>{xray ? "켜짐" : "꺼짐"}</b>
         </button>
+        {toggleChristmas && (
+          <button type="button" className="vehicle-toggle" aria-pressed={christmas} onClick={toggleChristmas}>
+            크리스마스 열차 <b>{christmas ? "켜짐" : "꺼짐"}</b>
+          </button>
+        )}
       </section>
     </div>
   );

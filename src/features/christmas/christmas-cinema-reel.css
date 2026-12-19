@@ -1,0 +1,104 @@
+.christmas-reel-button {
+  position: fixed;
+  top: 66px;
+  right: 16px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 13px;
+  border: 1px solid rgba(255, 224, 150, 0.28);
+  border-radius: 999px;
+  background: rgba(12, 18, 26, 0.76);
+  backdrop-filter: blur(12px);
+  color: #f6eedc;
+  font: 600 12px/1 var(--map-font, system-ui, sans-serif);
+  letter-spacing: -0.01em;
+  cursor: pointer;
+  transition: opacity 220ms ease, background-color 180ms ease, border-color 180ms ease;
+}
+
+.christmas-reel-button:hover {
+  background: rgba(24, 34, 48, 0.9);
+  border-color: rgba(255, 224, 150, 0.55);
+}
+
+.christmas-reel-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ffd166;
+  box-shadow: 0 0 8px rgba(255, 209, 102, 0.85);
+}
+
+.christmas-reel-button[aria-pressed="true"] {
+  opacity: 0;
+}
+
+.christmas-reel-button[aria-pressed="true"]:hover {
+  opacity: 0.95;
+}
+
+.christmas-reel-button[aria-pressed="true"] .christmas-reel-dot {
+  background: #ff4757;
+  box-shadow: 0 0 8px rgba(255, 71, 87, 0.9);
+}
+
+.christmas-reel-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background: #08111c;
+}
+
+.christmas-reel-greeting {
+  position: fixed;
+  left: 50%;
+  bottom: 52px;
+  z-index: 6;
+  transform: translateX(-50%) translateY(10px);
+  pointer-events: none;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 900ms ease, transform 900ms ease;
+  text-shadow: 0 2px 18px rgba(4, 10, 18, 0.9), 0 0 28px rgba(255, 204, 102, 0.28);
+}
+
+.christmas-reel-greeting[data-visible="true"] {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.christmas-reel-greeting-main {
+  margin: 0;
+  color: #fff6e4;
+  font: 500 20px/1.45 var(--map-font, system-ui, sans-serif);
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.christmas-reel-greeting-sub {
+  display: inline-block;
+  margin-top: 6px;
+  color: rgba(255, 224, 158, 0.88);
+  font: 600 12px/1.2 var(--map-font, system-ui, sans-serif);
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+/* 릴 재생 중에는 영상 프레임을 깨끗하게 유지하기 위해 주변 UI 컨트롤을 숨긴다. */
+:root[data-christmas-reel="active"] .subway-theme-switch,
+:root[data-christmas-reel="active"] .capital-line-legend,
+:root[data-christmas-reel="active"] .map-camera-dock,
+:root[data-christmas-reel="active"] .map-locate-button,
+:root[data-christmas-reel="active"] .station-map-key,
+:root[data-christmas-reel="active"] .xray-dock,
+:root[data-christmas-reel="active"] .xray-card,
+:root[data-christmas-reel="active"] .bus-motion-key,
+:root[data-christmas-reel="active"] .maplibregl-ctrl-attrib {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 320ms ease;
+}

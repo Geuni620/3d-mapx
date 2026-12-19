@@ -15,6 +15,7 @@ import { getDoorCycle } from "./line-2-door-cycle";
 import type { PlatformSide } from "./line-2-platform-side";
 import { resolveSubwayPlatformSideAtCoordinate } from "./subway-platform-side";
 import type { RenderedTrains, TrainLayerContent } from "./subway-train-custom-layer";
+import { createRudolphFleetDecor, type RudolphFleetDecor } from "../christmas/rudolph-train-decor";
 
 type CarPart = "cab" | "trailer";
 type LampCoordinate = [number, number, number];
@@ -40,6 +41,7 @@ export function createSubwayRollingStock(
   readyLines: Set<SubwayLineNumber>,
   renderedTrains: RenderedTrains,
   depthFallback = false,
+  isChristmas?: () => boolean,
 ): TrainLayerContent {
   const models = new Map<SubwayLineNumber, Record<CarPart, CarAsset>>();
   const nextLoadAt = new Map<SubwayLineNumber, number>();
@@ -62,6 +64,7 @@ export function createSubwayRollingStock(
   const tunnelTint = new Color(TUNNEL_BODY_TINT);
   const fallbackColor = new Color();
   let fallback: InstancedMesh | undefined;
+  let rudolph: RudolphFleetDecor | undefined;
   const openColor = new Color("#62ff7f");
   const closeColor = new Color("#ffb23e");
   scene.add(bogies, lamps);
@@ -151,6 +154,9 @@ export function createSubwayRollingStock(
       bogies.count = 0;
       lamps.count = 0;
       if (fallback) fallback.count = 0;
+      const christmasActive = Boolean(isChristmas?.());
+      if (christmasActive && !rudolph) rudolph = createRudolphFleetDecor(scene);
+      rudolph?.reset();
       for (const model of models.values()) {
         for (const part of [...model.cab.meshes, ...model.trailer.meshes]) part.instance.count = 0;
       }
@@ -199,6 +205,7 @@ export function createSubwayRollingStock(
             continue;
           }
           bogies = append(bogies, matrix, tint);
+          if (christmasActive && rudolph) rudolph.appendCar(matrix, i === 0 || tail);
           matrix.multiply(upright);
           const parts = i === 0 || i === train.carCount - 1 ? model.cab : model.trailer;
           // 후미 선두차는 180도 회전돼 있어 진행 방향 좌·우가 모델 로컬 기준과 반전된다.
@@ -240,6 +247,7 @@ export function createSubwayRollingStock(
       bogies.dispose();
       bogieGeometry.dispose();
       bogieMaterial.dispose();
+      rudolph?.dispose();
       lamps.dispose();
       lampGeometry.dispose();
       lampMaterial.dispose();

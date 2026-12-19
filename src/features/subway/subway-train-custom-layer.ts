@@ -30,6 +30,8 @@ import {
   LINE_2_MAIN_CAR_COUNT,
   type SubwayTrainModel,
 } from "./subway-train-model";
+import { animateCarRoofSanta, syncRudolphShaderUniforms } from "../christmas/rudolph-train-decor";
+import { createRudolphTrackTrails, type RudolphTrackTrails } from "../christmas/rudolph-track-trail";
 
 const LINE_2_COLOR = SUBWAY_LINE_COLORS[2];
 export interface TrainLayerBounds {
@@ -50,6 +52,7 @@ interface SubwayTrainCustomLayerOptions {
   sources?: ModelSources;
   clock: Pick<ReturnType<typeof createTrainClock>, "now" | "getSnapshot" | "subscribe">;
   renderedTrains: RenderedTrains;
+  isChristmas?: () => boolean;
   getLine2: (timestamp: number) => { trains: readonly ScheduledTrain[]; timestamp: number } | null;
   createContent: (scene: Scene, map: MapLibreMap) => TrainLayerContent;
 }
@@ -58,6 +61,7 @@ interface SubwayTrainCustomLayerOptions {
 export function createSubwayTrainCustomLayer({
   clock,
   renderedTrains,
+  isChristmas,
   getLine2,
   createContent,
   sources,
@@ -67,6 +71,7 @@ export function createSubwayTrainCustomLayer({
   let releaseRenderer: (() => void) | undefined;
   let prototype: SubwayTrainModel | undefined;
   let content: TrainLayerContent | undefined;
+  let trackTrails: RudolphTrackTrails | undefined;
   const scene = new Scene(),
     camera = new Camera();
   const pool: Group[] = [];
@@ -111,8 +116,17 @@ export function createSubwayTrainCustomLayer({
   }
 
   function updateLine2(line2: ReturnType<SubwayTrainCustomLayerOptions["getLine2"]>, origin: MercatorCoordinate) {
+    const christmasActive = Boolean(isChristmas?.());
+    if (christmasActive) {
+      trackTrails ??= createRudolphTrackTrails(scene);
+      trackTrails.beginFrame();
+    } else if (trackTrails) {
+      trackTrails.beginFrame();
+      trackTrails.endFrame();
+    }
     if (!line2) {
       if (prototype) releaseLine2();
+      trackTrails?.endFrame();
       return false;
     }
     const { trains, timestamp } = line2;
@@ -139,9 +153,14 @@ export function createSubwayTrainCustomLayer({
       const event = train.getStopEvent(timestamp);
       const side = event && getPlatformSide(event.station, train.direction);
       const doors = getDoorCycle(timestamp, side ? event : null);
+      const animTimeSec = performance.now() / 1000;
       state.carPoses.forEach((pose, carIndex) => {
         const car = root.children[carIndex];
         prototype!.setUnderground(car, train.sampler.trackPositionAt?.(pose.distanceMeters) === "underground");
+        prototype!.setChristmas(car, christmasActive);
+        if (christmasActive && carIndex === 0) {
+          animateCarRoofSanta(car, animTimeSec, visible);
+        }
         const { altitude, pitch } = getSubwayCarElevation(train.sampler, pose.distanceMeters);
         const coordinate = MercatorCoordinate.fromLngLat(
           { lng: pose.coordinate[0], lat: pose.coordinate[1] },
@@ -155,9 +174,16 @@ export function createSubwayTrainCustomLayer({
         car.rotation.set(pitch, 0, -pose.headingRadians, "ZXY");
         car.scale.setScalar(meterScale);
       });
+      if (christmasActive && trackTrails && state.carPoses.length > 0) {
+        const leadPose = state.carPoses[0];
+        const tailPose = state.carPoses[state.carPoses.length - 1];
+        const directionSign: 1 | -1 = leadPose.distanceMeters >= tailPose.distanceMeters ? 1 : -1;
+        trackTrails.appendTrain(train.sampler, tailPose.distanceMeters - directionSign * 9.5, directionSign, origin);
+      }
       renderedTrains.add(train);
     }
     for (let i = visible; i < pool.length; i++) pool[i].visible = false;
+    trackTrails?.endFrame();
     return visible > 0;
   }
 
@@ -209,6 +235,8 @@ export function createSubwayTrainCustomLayer({
     renderedTrains.clear();
     content?.dispose();
     content = undefined;
+    trackTrails?.dispose();
+    trackTrails = undefined;
     releaseLine2();
     releaseRenderer?.();
     releaseRenderer = undefined;
@@ -265,6 +293,11 @@ export function createSubwayTrainCustomLayer({
       const visible = Boolean(fleet || line2);
       if (renderer && visible) {
         setCamera(input);
+        if (isChristmas?.()) {
+          const timeSec = performance.now() / 1000;
+          syncRudolphShaderUniforms(camera, timeSec);
+          trackTrails?.syncUniforms(camera, timeSec);
+        }
         const activeRenderer = renderer;
         renderWithMapRenderer(activeRenderer, gl, () => {
           activeRenderer.render(scene, camera);

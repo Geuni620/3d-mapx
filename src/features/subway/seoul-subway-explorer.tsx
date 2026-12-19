@@ -13,6 +13,7 @@ import { nextThemePreference, readThemePreference, resolveMapTheme, saveThemePre
 import { readTrains, trainsUrl } from "./map-motion-url";
 import { MapIntro } from "./map-intro";
 import { isMapIntroEntry } from "./map-intro-entry";
+import { ChristmasSnowOverlay } from "../christmas/christmas-snow-overlay";
 import "./subway-map-theme.css";
 
 import type { InspectionRequest } from "./xray/xray-state";
@@ -33,6 +34,7 @@ export function SeoulSubwayExplorer() {
   const [entry,setEntry]=useState(()=>mapEntry(location.search));
   const [vehicles,setVehicles]=useState(()=>new URLSearchParams(location.search).get("vehicles")==="1");
   const [plans,setPlans]=useState(()=>new URLSearchParams(location.search).get("plans")==="1");
+  const [christmas,setChristmas]=useState(()=>new URLSearchParams(location.search).get("christmas")==="1");
   const [trains,setTrains]=useState(()=>readTrains(location.search));
   function toggleTrains() {
     history.replaceState(history.state, "", trainsUrl(location.href, !trains));
@@ -51,6 +53,21 @@ export function SeoulSubwayExplorer() {
     else url.searchParams.set("plans", "1");
     history.replaceState(history.state, "", url);
     setPlans(!plans);
+  }
+  function toggleChristmas() {
+    const next = !christmas;
+    const url = new URL(location.href);
+    if (next) url.searchParams.set("christmas", "1");
+    else url.searchParams.delete("christmas");
+    history.replaceState(history.state, "", url);
+    if (next) {
+      closeViewSheet();
+      if (!trains) {
+        history.replaceState(history.state, "", trainsUrl(url.href, true));
+        setTrains(true);
+      }
+    }
+    setChristmas(next);
   }
   const [travel,setTravel]=useState(()=>travelEntry(location.search));
   const [xray,setXray]=useState(()=>readXray(location.search));
@@ -197,6 +214,7 @@ export function SeoulSubwayExplorer() {
       setLightingSearch(new URLSearchParams(location.search));
       setVehicles(new URLSearchParams(location.search).get("vehicles")==="1");
       setPlans(new URLSearchParams(location.search).get("plans")==="1");
+      setChristmas(new URLSearchParams(location.search).get("christmas")==="1");
       setTrains(readTrains(location.search));
       const restored=mapEntry(location.search);
       setEntry({...restored, camera:e.state?.mapCamera ?? restored.camera, reference:e.state?.mapReference ?? restored.reference,
@@ -256,7 +274,7 @@ export function SeoulSubwayExplorer() {
   const showLineLegend = !travel && !drone && !inspection.request && !entry.closeup;
   // 소개는 처음 연 기본 화면에서만 보이고, 지도를 움직이거나 모드·선택·탐색을 열면 다시 나오지 않는다.
   const [intro,setIntro]=useState(()=>isMapIntroEntry(location.search));
-  if (intro && (entry.selection || travel || drone || xray || inspection.request || viewSheetOpen || leftPanel !== "none" || lighting)) setIntro(false);
+  if (intro && (entry.selection || travel || drone || xray || christmas || inspection.request || viewSheetOpen || leftPanel !== "none" || lighting)) setIntro(false);
   const themeLabel=(value:MapThemePreference)=>THEME_OPTIONS.find(option=>option.value===value)!.label;
   const autoStatus=lighting==="sunset" ? "석양" : "서울 "+(theme==="light" ? "낮" : "밤");
   const themeName=themeLabel(selectedTheme)+(selectedTheme==="auto" ? `(${autoStatus})` : "");
@@ -264,8 +282,9 @@ export function SeoulSubwayExplorer() {
   return <main className="subway-map relative h-dvh w-full" data-map-theme={theme} data-travel={travel ? "" : undefined}>
     <TrainClock.Provider value={clock}>
       <SeoulSubwayMap mapRef={mapRef} entry={entry} select={select} changeReference={changeReference}
-        inspection={inspection} inspect={inspect} travel={travel} xray={xray} closeXray={closeXray} initialXrayStationId={xrayInitialStationId} drone={drone} closeDrone={closeDrone} vehicles={vehicles} trains={trains} plans={plans} onUserMove={()=>setIntro(false)} menuOpen={viewSheetOpen} closeTravel={()=>setTravel(false)} theme={theme} lighting={lighting}/>
+        inspection={inspection} inspect={inspect} travel={travel} xray={xray} closeXray={closeXray} initialXrayStationId={xrayInitialStationId} drone={drone} closeDrone={closeDrone} vehicles={vehicles} trains={trains} plans={plans} christmas={christmas} onUserMove={()=>setIntro(false)} menuOpen={viewSheetOpen} closeTravel={()=>setTravel(false)} theme={theme} lighting={lighting}/>
     </TrainClock.Provider>
+    {christmas && <ChristmasSnowOverlay theme={theme} />}
     {intro && <MapIntro/>}
     {showLineLegend && (
       <SubwayLineLegend
@@ -324,6 +343,8 @@ export function SeoulSubwayExplorer() {
             togglePlans={togglePlans}
             xray={xray}
             toggleXray={toggleXray}
+            christmas={christmas}
+            toggleChristmas={toggleChristmas}
           />
         )}
       </div>

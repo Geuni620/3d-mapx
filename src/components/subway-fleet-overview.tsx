@@ -19,7 +19,7 @@ import { createSubwayScreenProjector } from "../features/subway/subway-screen-pr
 import { startSubwayOverlayFrames } from "../features/subway/subway-overlay-frames";
 import { SubwayTrainHover } from "./subway-train-hover";
 
-export default function SubwayFleetOverview({ selectedTrip, onSelectTrip, selectedLines, onLine2Focus, renderedTrains, showOverview = true, interactive = true, inspectTrain }: {
+export default function SubwayFleetOverview({ selectedTrip, onSelectTrip, selectedLines, onLine2Focus, renderedTrains, showOverview = true, interactive = true, inspectTrain, christmas = false }: {
   interactive?: boolean;
   inspectTrain?: (train: import("../features/subway/xray/xray-state").InspectableTrain) => void;
   selectedTrip: TimetableTrip | null;
@@ -28,6 +28,7 @@ export default function SubwayFleetOverview({ selectedTrip, onSelectTrip, select
   onLine2Focus: (train: { id: string | null; clearStation?: boolean }) => void;
   renderedTrains: RenderedTrains;
   showOverview?: boolean;
+  christmas?: boolean;
 }) {
   const getLine2Fleet = useLine2Fleet();
   const clock = useTrainClockStore();
@@ -36,12 +37,14 @@ export default function SubwayFleetOverview({ selectedTrip, onSelectTrip, select
   const { current: mapRef } = useMap();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const lines = useRef(selectedLines);
+  const christmasRef = useRef(christmas);
   const ready = useRef(new Set<SubwayLineNumber>());
 
   useEffect(() => {
     lines.current = selectedLines;
+    christmasRef.current = christmas;
     mapRef?.getMap().triggerRepaint();
-  }, [selectedLines, mapRef]);
+  }, [selectedLines, christmas, mapRef]);
 
   useEffect(() => {
     const map = mapRef?.getMap();
@@ -53,12 +56,13 @@ export default function SubwayFleetOverview({ selectedTrip, onSelectTrip, select
         // 기본 건물 다음에 설치한다. 나중에 붙는 불투명 역사·지붕도 같은 깊이 버퍼를 쓴다.
         map.addLayer(createSubwayTrainCustomLayer({
           clock, renderedTrains, sources,
+          isChristmas: () => christmasRef.current,
           getLine2: (frameTime) => {
             if (!lines.current.includes(2)) return null;
             return { trains: getLine2Fleet(frameTime), timestamp: frameTime };
           },
           createContent: (scene, instance) =>
-            createSubwayRollingStock(scene, instance, () => lines.current, ready.current, renderedTrains, true),
+            createSubwayRollingStock(scene, instance, () => lines.current, ready.current, renderedTrains, true, () => christmasRef.current),
         }), SUBWAY_STATION_LABEL_LAYER_ID);
       } catch (error) {
         console.error("Three.js 열차 레이어를 초기화하지 못했습니다.", error);
