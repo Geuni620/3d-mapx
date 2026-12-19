@@ -1,11 +1,11 @@
 import {
-  ACCESS_MODES, estimateAccessLeg, haversineMeters, stationConnections,
+  ACCESS_MODES, estimateAccessLeg, haversineMeters, stationConnections, walkSeconds,
   type AccessLeg, type AccessMode, type StationConnection,
 } from "./travel-access";
 import type { Coordinate } from "./travel-time-data";
 import { getBusNetwork } from "./load-bus-network";
 import { MinHeap } from "./min-heap";
-import type { StreetPaths } from "./street-data";
+import { streetKey, type StreetPaths } from "./street-data";
 import { TRAVEL_PARAMETERS } from "./travel-time-parameters";
 import type { TransferRule, TravelNetwork } from "./travel-network";
 export {  nearbyComplexes,  type AccessMode } from "./travel-access";
@@ -47,6 +47,7 @@ export type RouteLeg =
     waitSeconds: number;
     assumedWait: boolean;
     assumedRide: boolean;
+    express?: boolean;
     seconds: number;
     stops: number;
     approxMeters: number;
@@ -62,7 +63,7 @@ export interface TravelRoute {
   destinationComplex?: string;
 }
 
-type EdgeKind = "entry" | "wait" | "dwell" | "transfer" | "exit";
+type EdgeKind = "entry" | "wait" | "dwell" | "transfer" | "walk-transfer" | "exit";
 
 interface Edge {
   to: string;
@@ -86,15 +87,47 @@ interface RailLabel {
   edge?: Edge;
 }
 
+function walkTransferSeconds(from: Coordinate, to: Coordinate, straightMeters: number, streets?: StreetPaths) {
+  const street = streets?.[streetKey("walk", from, to)];
+  if (street?.length) {
+    const meters = [from, ...street, to].reduce((sum, point, i, all) =>
+      i ? sum + haversineMeters(all[i - 1], point) : sum, 0);
+    return meters / TRAVEL_PARAMETERS.walkSpeed.value;
+  }
+  return walkSeconds(straightMeters);
+}
+
+function walkTransferLeg(
+  network: TravelNetwork, fromComplexId: string, toComplexId: string, role: AccessLeg["role"], streets?: StreetPaths,
+): AccessLeg {
+  const from = network.complexes.get(fromComplexId)!;
+  const to = network.complexes.get(toComplexId)!;
+  const leg = estimateAccessLeg("walk", role, from.coordinate, to.coordinate, to.name, network.band.day, undefined, network.band.hour, streets)!;
+  return role === "transfer" || role === "direct" ? { ...leg, fromName: from.name } : leg;
+}
+
 // 역 사이 간선은 접근 수단과 무관하므로 후보 역들의 탐색에서 공유한다.
-function railEdges(network: TravelNetwork) {
+function railEdges(network: TravelNetwork, streets?: StreetPaths) {
   const cached = new Map<string, Edge[]>();
   function build(node: string): Edge[] {
     const type = node[0];
     const key = node.slice(2);
-    if (type === "g") {
+    if (type === "g" || type === "w") {
       const complex = network.complexes.get(key)!;
-      return complex.platforms.map(platform => ({ to: `p:${platform}`, cost: TRAVEL_PARAMETERS.entry.value, kind: "entry" }));
+      const edges: Edge[] = complex.platforms.map(platform => ({ to: `p:${platform}`, cost: TRAVEL_PARAMETERS.entry.value, kind: "entry" }));
+      // w: 노드는 역 밖 도보·접근 수단 직후의 게이트 밖이라 연쇄 도보 환승을 허용하지 않는다.
+      if (type === "g") {
+        for (const link of network.walkTransfers.get(key) ?? []) {
+          const target = network.complexes.get(link.to);
+          if (!target) continue;
+          edges.push({
+            to: `w:${link.to}`,
+            cost: walkTransferSeconds(complex.coordinate, target.coordinate, link.meters, streets),
+            kind: "walk-transfer",
+          });
+        }
+      }
+      return edges;
     }
     if (type === "p") {
       return (network.runsFrom.get(key) ?? []).map(index => {
@@ -143,12 +176,16 @@ function railSteps(label: RailLabel) {
 // 접근 수단별 다중 출발점 다익스트라. 같은 역 경유가 금지된 조합에는 두 번째로 빠른
 // 다른 출발역이 필요하다. 역이 겹치지 않는 탐색은 노드마다 최단 경로 하나만 보관한다.
 function railPaths(network: TravelNetwork, edgesFrom: (node: string) => Edge[],
-  starts: StationConnection[], destinations: Set<string>, distinctAt: Set<string>) {
-  const remaining = new Set(destinations);
+  starts: StationConnection[], endComplexes: Set<string>, walkArrivalAllowed: Set<string>, distinctAt: Set<string>) {
+  const remaining = new Set(endComplexes);
   const settled = new Map<string, RailLabel[]>();
   const heap = new MinHeap<RailLabel>();
   const limit = distinctAt.size && starts.length > 1 ? 2 : 1;
-  for (const start of starts) heap.push({ cost: start.leg?.seconds ?? 0, node: 'g:' + start.complex.id, start });
+  // 역 밖 접근 수단을 탄 출발역은 w: 노드로 시작해 철도 탑승 전 연쇄 도보를 막는다.
+  for (const start of starts) {
+    const startNode = `${start.leg ? "w" : "g"}:${start.complex.id}`;
+    heap.push({ cost: start.leg?.seconds ?? 0, node: startNode, start });
+  }
   while (heap.size && remaining.size) {
     const label = heap.pop();
     const { node, cost, start } = label;
@@ -159,7 +196,12 @@ function railPaths(network: TravelNetwork, edgesFrom: (node: string) => Edge[],
     } else {
       settled.set(node, [label]);
     }
-    if (limit === 1 || !distinctAt.has(node) || node !== 'g:' + start.complex.id || labels) remaining.delete(node);
+    const type = node[0];
+    const complexId = node.slice(2);
+    const isTarget = (type === "g" && endComplexes.has(complexId)) || (type === "w" && walkArrivalAllowed.has(complexId));
+    if (isTarget && (limit === 1 || !distinctAt.has(complexId) || complexId !== start.complex.id || labels)) {
+      remaining.delete(complexId);
+    }
     if (!remaining.size) break;
     for (const edge of edgesFrom(node)) {
       const known = settled.get(edge.to);
@@ -179,7 +221,14 @@ function connections(
 ): StationConnection[] {
   if (endpoint.kind === "point") return stationConnections(network, endpoint.coordinate, role, modes, buses, streets);
   const complex = network.complexes.get(endpoint.complex);
-  return complex ? [{ complex }] : [];
+  if (!complex) return [];
+  const result: StationConnection[] = [{ complex }];
+  if (modes.includes("bus") && buses) {
+    for (const connection of stationConnections(network, complex.coordinate, role, ["bus"], buses, streets)) {
+      if (connection.complex.id !== complex.id) result.push(connection);
+    }
+  }
+  return result;
 }
 
 type Choice = { seconds: number; route: () => TravelRoute };
@@ -215,8 +264,9 @@ function routeChoices(
 
   const starts = connections(network, origin, "access", modes, buses, streets);
   const ends = connections(network, destination, "egress", modes, buses, streets);
-  const targets = new Set(ends.map(end => `g:${end.complex.id}`));
-  const edgesFrom = railEdges(network);
+  const endComplexes = new Set(ends.map(end => end.complex.id));
+  const walkArrivalAllowed = new Set(ends.filter(end => !end.leg).map(end => end.complex.id));
+  const edgesFrom = railEdges(network, streets);
   const groups = new Map<AccessMode, StationConnection[]>();
   for (const start of starts) {
     const mode = start.leg?.mode ?? "walk";
@@ -227,16 +277,19 @@ function routeChoices(
   for (const [first, group] of groups) {
     const startIds = new Set(group.map(s => s.complex.id));
     const needsRail = (end: StationConnection) => first === "car" ||
-      Boolean(end.leg && origin.kind === "point" && (first !== "walk" || end.leg.mode !== "walk"));
-    const distinctAt = new Set(ends.filter(end => needsRail(end) && startIds.has(end.complex.id)).map(end => "g:" + end.complex.id));
-    const tree = railPaths(network, edgesFrom, group, targets, distinctAt);
+      Boolean(end.leg && (first !== "walk" || (origin.kind === "point" && end.leg.mode !== "walk")));
+    const distinctAt = new Set(ends.filter(end => needsRail(end) && startIds.has(end.complex.id)).map(end => end.complex.id));
+    const tree = railPaths(network, edgesFrom, group, endComplexes, walkArrivalAllowed, distinctAt);
     for (const end of ends) {
-      const endId = `g:${end.complex.id}`;
       const last = end.leg?.mode ?? "walk";
-      const label = tree.get(endId)?.find(item => item.start.complex.id !== end.complex.id || !needsRail(end));
-      if (!label) continue;
+      const candidates = end.leg
+        ? (tree.get(`g:${end.complex.id}`) ?? [])
+        : [...(tree.get(`g:${end.complex.id}`) ?? []), ...(tree.get(`w:${end.complex.id}`) ?? [])];
+      const valid = candidates.filter(item => item.start.complex.id !== end.complex.id || !needsRail(end));
+      if (!valid.length) continue;
+      const label = valid.reduce((best, item) => item.cost < best.cost ? item : best);
       const seconds = label.cost + (end.leg?.seconds ?? 0);
-      const route = () => summarizeRoute(network, railSteps(label), label.start.leg, end.leg, label.start.complex.id, end.complex.id);
+      const route = () => summarizeRoute(network, railSteps(label), label.start.leg, end.leg, label.start.complex.id, end.complex.id, streets);
       consider("auto", seconds, route);
       if ((first === "walk" || first === "bus") && (last === "walk" || last === "bus")) {
         consider("transit", seconds, route);
@@ -270,7 +323,7 @@ export function compareAccessModes(
 
 function summarizeRoute(
   network: TravelNetwork, steps: RailStep[], access?: AccessLeg, egress?: AccessLeg,
-  originComplex?: string, destinationComplex?: string,
+  originComplex?: string, destinationComplex?: string, streets?: StreetPaths,
 ): TravelRoute {
   const breakdown = Object.fromEntries(BREAKDOWN_KEYS.map(key => [key, 0])) as Breakdown;
   const legs: RouteLeg[] = [];
@@ -281,7 +334,7 @@ function summarizeRoute(
     if (access.seconds || access.role === "direct") legs.push(access);
   }
 
-  for (const { from, edge } of steps) {
+  for (const [stepIndex, { from, edge }] of steps.entries()) {
     switch (edge.kind) {
       case "entry":
         breakdown.entry += edge.cost;
@@ -289,6 +342,18 @@ function summarizeRoute(
       case "exit":
         breakdown.exit += edge.cost;
         break;
+      case "walk-transfer": {
+        const hasLaterRide = steps.slice(stepIndex + 1).some(step => step.edge.kind === "wait");
+        const role: AccessLeg["role"] = rode
+          ? (hasLaterRide ? "transfer" : "egress")
+          : (hasLaterRide ? "access" : "direct");
+        const leg = walkTransferLeg(network, from.slice(2), edge.to.slice(2), role, streets);
+        if (role === "transfer") breakdown.transferWalk += leg.seconds;
+        else if (role === "egress") breakdown.walkEgress += leg.seconds;
+        else breakdown.walkAccess += leg.seconds;
+        legs.push(leg);
+        break;
+      }
       case "transfer": {
         breakdown.transferWalk += edge.cost;
         const run = network.runs[Number(from.slice(2))];
@@ -319,6 +384,7 @@ function summarizeRoute(
           waitSeconds: pendingWait,
           assumedWait: Boolean(run.assumedHeadway),
           assumedRide: Boolean(run.assumedSpeed),
+          express: Boolean(run.express),
           seconds: run.seconds,
           stops: 1,
           approxMeters: run.approxMeters,
@@ -334,6 +400,7 @@ function summarizeRoute(
         if (leg?.kind === "ride") {
           leg.toPlatform = run.to;
           leg.assumedRide ||= Boolean(run.assumedSpeed);
+          leg.express = Boolean(leg.express || run.express);
           if (!leg.services.includes(run.service)) leg.services.push(run.service);
           leg.seconds += edge.cost;
           leg.stops += 1;

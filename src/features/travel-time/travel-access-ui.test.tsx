@@ -32,8 +32,8 @@ vi.mock("react-map-gl/maplibre", () => ({
 }));
 
 const paju = "@37.75000_126.69000,@37.55700_126.97270";
-function openTrip(od: string, mode?: string) {
-  const params = new URLSearchParams({ travel: "1", od, year: "2026" });
+function openTrip(od: string, mode?: string, year = "2026") {
+  const params = new URLSearchParams({ travel: "1", od, year });
   if (mode) params.set("access", mode);
   history.replaceState(null, "", "?" + params);
   const clock = createTrainClock({readWall:()=>Date.UTC(2026,11,4,0),reduced:true,replaceTime:()=>{}});
@@ -382,5 +382,66 @@ describe("실제 엔진의 다수단 소요시간 패널과 지도", () => {
     const spec = createRequire(createRequire(import.meta.url).resolve("maplibre-gl"))("@maplibre/maplibre-gl-style-spec");
     const gradient = spec.normalizePropertyExpression(line.paint?.["line-gradient"],spec.latest.paint_line["line-gradient"]);
     expect(gradient.evaluate({zoom:12,lineProgress:0})).not.toEqual(gradient.evaluate({zoom:12,lineProgress:1}));
+  });
+
+  it("금천구청→언주 2030년 역 쌍에서 버스+철도 연계 카드가 활성화되고 150번·신독산·신안산선을 보여 준다", () => {
+    openTrip("금천구청,언주", undefined, "2030");
+    expect(button("역 간 철도 49분").getAttribute("aria-pressed")).toBe("true");
+    const busButton = button(/버스 \d+분/);
+    expect(busButton.hasAttribute("disabled")).toBe(false);
+    fireEvent.click(busButton);
+    expect(legs().textContent).toContain("150");
+    expect(legs().textContent).toContain("신독산");
+    expect(legs().textContent).toContain("신안산선");
+  });
+
+  it("9호선 급행·일반 갈아타기를 구분해 표시하고, 경로 표시 중에는 배경 장래선을 감쇠하며 타지 않은 개통 노선은 덮지 않는다", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+    openTrip("금천구청,언주", undefined, "2026");
+    fireEvent.click(screen.getByRole("radio", { name: /2030/ }));
+    expect(legs().textContent).toContain("급행");
+    expect(legs().textContent).toContain("일반");
+    expect(legs().textContent).toContain("급행→일반 갈아타기");
+    const casing = layers.findLast(layer => layer.id === "travel-future-open-casing");
+    const open = layers.findLast(layer => layer.id === "travel-future-open");
+    if (casing?.type !== "line" || open?.type !== "line") throw new Error("장래선 레이어 누락");
+    expect(casing.paint?.["line-opacity"]).toBe(0);
+    expect(Number(open.paint?.["line-opacity"])).toBeLessThanOrEqual(0.35);
+    expect(layers.some(layer => layer.id === "travel-opening-color")).toBe(false);
+  });
+
+  it("단축되는 연도 버튼에 텍스트 추가 없이 data-improved를 붙인다", () => {
+    openTrip("상계,삼성");
+    expect(screen.getByRole("radio", { name: /2026/ }).hasAttribute("data-improved")).toBe(false);
+    expect(screen.getByRole("radio", { name: /2030/ }).hasAttribute("data-improved")).toBe(true);
+    expect(screen.getByRole("radio", { name: /2035/ }).hasAttribute("data-improved")).toBe(true);
+    expect(screen.getByRole("radio", { name: /2040/ }).hasAttribute("data-improved")).toBe(true);
+    expect(screen.getByRole("radio", { name: /2035/ }).textContent).toBe("203530분");
+  });
+
+  it("연도 전환 시 일시 배너에 연도별 반영 내용을 구분해 보이고, 미탑승 신설 노선은 배경 펄스 레이어로만 띄운다", () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+    openTrip("금천구청,언주", undefined, "2026");
+    fireEvent.click(screen.getByRole("radio", { name: /2030/ }));
+    expect(document.querySelector(".travel-year-feedback")?.textContent).toContain("2030년신설 8개 노선 반영");
+    const pulse = layers.findLast(layer => layer.id === "travel-future-pulse");
+    expect(pulse?.type).toBe("line");
+    expect(pulse?.beforeId).toBeTruthy();
+    expect(layers.some(layer => layer.id === "travel-opening-color")).toBe(false);
+
+    fireEvent.click(screen.getByRole("radio", { name: /2035/ }));
+    expect(document.querySelector(".travel-year-feedback")?.textContent).toContain("GTX-B·GTX-C 반영");
+    fireEvent.click(screen.getByRole("radio", { name: /2040/ }));
+    expect(document.querySelector(".travel-year-feedback")?.textContent).toContain("2035년과 동일 계산망");
+  });
+
+  it("경로 구간 카드 버튼에 aria-hidden 지도 보기 힌트를 두고 선택 시 지도 표시 중으로 바꾼다", () => {
+    openTrip("금천구청,언주", undefined, "2030");
+    const triggers = within(legs()).getAllByRole("button");
+    const firstHint = triggers[0].querySelector(".travel-leg-hint")!;
+    expect(firstHint.getAttribute("aria-hidden")).toBe("true");
+    expect(firstHint.textContent).toBe("지도 보기");
+    fireEvent.click(triggers[0]);
+    expect(triggers[0].querySelector(".travel-leg-hint")?.textContent).toBe("지도 표시 중");
   });
 });

@@ -17,12 +17,13 @@ export const ACCESS_MODE_LABELS: Record<AccessMode, string> = {
 
 interface AccessDetails {
   kind: "access";
-  role: "access" | "egress" | "direct";
+  role: "access" | "egress" | "direct" | "transfer";
   seconds: number;
   /** 보행과 차내 구간을 합한 추정 거리. */
   meters: number;
   from: Coordinate;
   to: Coordinate;
+  fromName?: string;
   name: string;
   estimated: true;
   parts: { label: string; seconds: number }[];

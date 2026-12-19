@@ -205,8 +205,12 @@ export function JourneyTrace({parts,theme,route,network,selectedLegIndex = null}
     }
     const color = selectedLeg.bus?.length ? busColor(selectedLeg.bus[0])[theme] : ACCESS_COLORS[selectedLeg.mode][theme];
     const stationName = selectedLeg.name.endsWith("역") ? selectedLeg.name : `${selectedLeg.name}역`;
-    const startLabel = selectedLeg.role === "egress" ? stationName : "출발";
-    const endLabel = selectedLeg.role === "access" ? stationName : "도착";
+    const fromStationName = selectedLeg.fromName
+      ? (selectedLeg.fromName.endsWith("역") ? selectedLeg.fromName : `${selectedLeg.fromName}역`)
+      : stationName;
+    const startLabel = selectedLeg.role === "transfer" ? fromStationName
+      : selectedLeg.role === "egress" ? stationName : "출발";
+    const endLabel = selectedLeg.role === "transfer" || selectedLeg.role === "access" ? stationName : "도착";
     return {
       type: "FeatureCollection",
       features: [

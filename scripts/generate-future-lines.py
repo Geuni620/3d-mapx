@@ -61,7 +61,18 @@ GTXB_MAP_SOURCE = "https://www.molit.go.kr/USR/NEWS/m_71/dtl.jsp?id=95090830"
 GTXB_MAP_BASIS = "국토교통부 보도참고자료 2025-04-01 첨부 GTX-B 노선도의 정거장"
 GTXC_MAP_SOURCE = "https://www.molit.go.kr/USR/NEWS/m_72/dtl.jsp?id=95088601"
 GTXC_MAP_BASIS = "국토교통부 보도참고자료 2023-07-19 첨부 GTX-C 노선도의 정거장(본문 \"덕정역부터 수원역까지 14개 정거장\")"
+SINAN_STATION_SOURCE = "https://www.nextrain.co.kr/railroad/station"
 EXTRA_STOPS = {
+    "SINAN": [
+        {
+            "name": "신독산",
+            "kind": "신설",
+            "coordinate": [126.897849, 37.46805],
+            "coordSource": "OSM 신안산선 신독산역 출구공사(way 977858883·977858882) 사이 시흥대로 중점 — 위치 근사",
+            "basis": "넥스트레인 정거장 계획 '독산 정거장'(서울시 금천구 독산동 292-3 일대, 1호선 독산역 비환승). 기존 1호선 독산역과 구분해 통칭 '신독산'으로 표기",
+            "url": SINAN_STATION_SOURCE,
+        },
+    ],
     "L9EXT": [
         {"id": "L9EXT:941", "name": "고덕(941)", "at": "5:고덕",
          "basis": "강동구 9호선 4단계 사업 자료의 고덕 정거장(5호선 환승)",
@@ -99,7 +110,7 @@ EXTRA_STOPS = {
 }
 
 # 원본 조사 자료가 다른 노선의 역을 정차역으로 붙인 경우. 사유는 공식 자료 보정의 conflicts에 남긴다.
-MISASSIGNED_STOPS = {"GTXC": ["과천정보타운"]}
+MISASSIGNED_STOPS = {"GTXC": ["과천정보타운"], "SINAN": ["독산"]}
 
 # 화면 칩·범례용 짧은 이름. 9호선 4단계를 "9호선"으로만 쓰면 기존 9호선 전체로 오해된다.
 SHORT_NAMES = {
@@ -350,16 +361,22 @@ def generate(plans_path):
             stations = [st for st in stations if st["name"] not in through.get("replaces", [])]
         stations = [st for st in stations if st["name"] not in MISASSIGNED_STOPS.get(cid, [])]
         for extra in EXTRA_STOPS.get(cid, []):
-            at = by_id[extra["at"]]
-            stop = {"name": extra["name"], "kind": "환승정차", "coordinates": at["coordinate"]}
+            kind = extra.get("kind", "환승정차")
+            if "coordinate" in extra:
+                coordinate = extra["coordinate"]
+                coord_source = extra["coordSource"]
+            else:
+                coordinate = by_id[extra["at"]]["coordinate"]
+                coord_source = f"기존 역 좌표({extra['at']}) — {extra['basis']}"
+            stop = {"name": extra["name"], "kind": kind, "coordinates": coordinate}
             station = {
                 "id": extra.get("id", f"{cid}:{extra['name']}"),
                 "name": extra["name"],
-                "kind": "환승정차",
-                "coordinate": at["coordinate"],
-                "coordSource": f"기존 역 좌표({extra['at']}) — {extra['basis']}",
+                "kind": kind,
+                "coordinate": coordinate,
+                "coordSource": coord_source,
                 "sourceUrl": extra.get("url"),
-                "transferTo": base_transfers(stop),
+                "transferTo": [] if kind == "신설" else base_transfers(stop),
             }
             if cid in review["lines"] and extra.get("url"):
                 station["basis"] = extra["basis"]

@@ -7,6 +7,7 @@ import { BREAKDOWN_KEYS, compareAccessModes, findTravelRoute, nearbyComplexes, w
 import { TRAVEL_PARAMETERS } from "./travel-time-parameters";
 import { TRAVEL_PRESETS } from "./travel-time-format";
 import { TRAVEL_YEARS } from "./travel-years";
+import { streetKey } from "./street-data";
 
 const band = TIME_BANDS[0];
 const hourIndex = band.hour - 4;
@@ -31,7 +32,7 @@ function toyGraph({ continuation = true, transferMeters = 120 as number | null }
       { id: "1:나", name: "나", complex: "나", line: 1, coordinate: coordinate(1) },
       { id: "1:다", name: "다", complex: "다", line: 1, coordinate: coordinate(2) },
       { id: "2:나", name: "나", complex: "나", line: 2, coordinate: coordinate(1) },
-      { id: "2:라", name: "라", complex: "라", line: 2, coordinate: coordinate(1.5) },
+      { id: "2:라", name: "라", complex: "라", line: 2, coordinate: [127.01, 37.49] },
     ],
     // [line, from, to, seconds, dwell, samples, segment, reversed, profiles]
     runs: [
@@ -44,8 +45,8 @@ function toyGraph({ continuation = true, transferMeters = 120 as number | null }
     transfers: [[1, 3, transferMeters, transferMeters === null ? null : "csv"], [3, 1, transferMeters, transferMeters === null ? null : "csv"]],
     sameLineTransfers: [],
     externalTransfers: [],
-    segments: [[coordinate(0), coordinate(1)], [coordinate(1), coordinate(2)], [coordinate(1), coordinate(1.5)]],
-    segmentMeters: [880, 880, 440],
+    segments: [[coordinate(0), coordinate(1)], [coordinate(1), coordinate(2)], [coordinate(1), [127.01, 37.49]]],
+    segmentMeters: [880, 880, 1110],
   };
 }
 
@@ -109,6 +110,47 @@ describe("다익스트라 경로 탐색", () => {
     const route = findTravelRoute(network, near, station("라"), { modes: ["walk"] })!;
     expect(route.breakdown.walkAccess).toBeGreaterThan(0);
     expect(route.legs[0]).toMatchObject({ kind: "access", mode: "walk", estimated: true });
+  });
+
+  it("서로 다른 비환승역 사이 800m 이내면 역 밖 도보 환승을 허용하고 연쇄 도보는 막는다", () => {
+    const coordinate = (meters: number): [number, number] => [127 + meters / 88_000, 37.5];
+    const graph: BaseGraph = {
+      edition: "toy",
+      source: "toy",
+      transferSource: null,
+      hours: [4, 26],
+      days: ["DAY", "SAT", "END"],
+      stations: [
+        { id: "1:갑", name: "갑", complex: "갑", line: 1, coordinate: coordinate(0) },
+        { id: "1:을", name: "을", complex: "을", line: 1, coordinate: coordinate(1000) },
+        { id: "2:병", name: "병", complex: "병", line: 2, coordinate: coordinate(1300) },
+        { id: "3:정", name: "정", complex: "정", line: 3, coordinate: coordinate(1900) },
+        { id: "2:무", name: "무", complex: "무", line: 2, coordinate: coordinate(3000) },
+      ],
+      runs: [
+        [1, 0, 1, 120, 30, 1, 0, 0, [0, 0, 0]],
+        [2, 2, 4, 120, 30, 1, 1, 0, [0, 0, 0]],
+      ],
+      profiles: [profile(12)],
+      continuations: [],
+      transfers: [],
+      sameLineTransfers: [],
+      externalTransfers: [],
+      segments: [[coordinate(0), coordinate(1000)], [coordinate(1300), coordinate(3000)]],
+      segmentMeters: [1000, 1700],
+    };
+    const network = buildTravelNetwork(graph, [], 2026, band);
+    const route = findTravelRoute(network, station("갑"), station("무"))!;
+    expect(route.legs.map(leg => leg.kind)).toEqual(["ride", "access", "ride"]);
+    const walkLeg = route.legs[1];
+    expect(walkLeg).toMatchObject({ kind: "access", mode: "walk", role: "transfer", fromName: "을", name: "병" });
+    expect(route.breakdown.transferWalk).toBeCloseTo(walkLeg.seconds, 6);
+    expect(route.breakdown.exit).toBe(TRAVEL_PARAMETERS.exit.value * 2);
+    expect(route.breakdown.entry).toBe(TRAVEL_PARAMETERS.entry.value * 2);
+    const sum = BREAKDOWN_KEYS.reduce((total, key) => total + route.breakdown[key], 0);
+    expect(route.totalSeconds).toBeCloseTo(sum, 6);
+    // 을(1000) → 병(1300) → 정(1900) 연쇄 도보 환승은 허용하지 않는다.
+    expect(findTravelRoute(network, station("갑"), station("정"))).toBeNull();
   });
 });
 
@@ -295,6 +337,50 @@ describe("실데이터 연도별 경로", () => {
   it("경의중앙선 신촌은 2호선 신촌과 같은 역으로 묶지 않는다", () => {
     expect(networks[0].platforms.get("GJ:신촌")!.complex).not.toBe("신촌");
     expect(networks[0].platforms.get("GJ:서울역")!.complex).toBe("서울역");
+  });
+
+  it("2030년 신안산선 신독산은 1호선 독산과 별개 역이며 금천구청→언주 경로는 독산에서 환승하지 않는다", () => {
+    const network2030 = networks[1];
+    const doksan = network2030.platforms.get("1:독산")!;
+    const sindoksan = network2030.platforms.get("SINAN:신독산")!;
+    expect(sindoksan.complex).not.toBe(doksan.complex);
+    expect(network2030.transfers.get("1:독산")?.some(link => link.to === "SINAN:신독산")).not.toBe(true);
+    const route = findTravelRoute(network2030, station("금천구청"), station("언주"))!;
+    expect(route.legs.some(leg => leg.kind === "transfer" && leg.at === "독산")).toBe(false);
+    const l9Rides = route.legs.filter(leg => leg.kind === "ride" && leg.service === "L9");
+    expect(l9Rides).toMatchObject([
+      { kind: "ride", fromPlatform: "L9:노량진", toPlatform: "L9:신논현", express: true },
+      { kind: "ride", fromPlatform: "L9:신논현", toPlatform: "L9:언주", express: false },
+    ]);
+    // 역↔역에서도 버스+철도 연계를 탐색해 150번→신독산→신안산선→여의도→9호선 경로를 찾는다.
+    const busChoice = compareAccessModes(network2030, station("금천구청"), station("언주")).find(row => row.mode === "bus")!.route!;
+    expect(busChoice.legs[0]).toMatchObject({ kind: "access", mode: "bus", role: "access", bus: [{ routeName: "150" }] });
+    expect(busChoice.legs.some(leg => leg.kind === "ride" && leg.service === "SINAN" && leg.fromPlatform === "SINAN:신독산")).toBe(true);
+    expect(busChoice.legs.some(leg => leg.kind === "ride" && leg.service === "L9")).toBe(true);
+  });
+
+  it("독산→신독산과 신촌→경의중앙선 신촌은 먼 우회 철도 대신 최단 도보 경로를 고르고 도로망 거리를 1.2m/s로 나눈다", () => {
+    const pairs = [
+      [networks[1], "독산", "SINAN:신독산"],
+      [networks[0], "신촌", "GJ:신촌"],
+    ] as const;
+    for (const [network, fromId, toId] of pairs) {
+      const route = findTravelRoute(network, station(fromId), station(toId))!;
+      expect(route.legs).toHaveLength(1);
+      expect(route.legs[0]).toMatchObject({ kind: "access", mode: "walk", role: "direct" });
+      const sum = BREAKDOWN_KEYS.reduce((total, key) => total + route.breakdown[key], 0);
+      expect(route.totalSeconds).toBeCloseTo(sum, 6);
+    }
+    const network2030 = networks[1];
+    const from = network2030.complexes.get("독산")!.coordinate;
+    const to = network2030.complexes.get("SINAN:신독산")!.coordinate;
+    const mid: [number, number] = [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2];
+    const streets = { [streetKey("walk", from, to)]: [from, mid, to] };
+    const roadRoute = compareAccessModes(network2030, station("독산"), station("SINAN:신독산"), undefined, streets)
+      .find(row => row.mode === "walk")!.route!;
+    const roadLeg = roadRoute.legs[0];
+    expect(roadLeg.kind === "access" && roadLeg.streetMeters).toBeDefined();
+    expect(roadLeg.seconds).toBeCloseTo((roadLeg.kind === "access" ? roadLeg.streetMeters! : 0) / TRAVEL_PARAMETERS.walkSpeed.value, 6);
   });
 
   it("GTX-A 삼성 연결은 기존 GTX-A 운행 구간과 갈아타지 않고 이어진다", () => {

@@ -16,7 +16,7 @@ import { TravelModeIcon } from "./travel-mode-icon";
 import { describeOpening, isLineOpen, type TravelYear } from "./travel-years";
 
 import { openingLines, type Reveal } from "./year-timeline";
-import { OpeningLines } from "./opening-lines";
+import { BackgroundOpeningPulse, OpeningLines } from "./opening-lines";
 
 
 function lineFeatures(lines: FutureLine[], year: TravelYear, showReference: boolean, opening: FutureLine[]) {
@@ -115,9 +115,20 @@ export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference
   candidatePins?: CandidateMapPin[];
   selectedLegIndex?: number | null;
 }) {
-  // OpeningLines가 이 참조로 선형 측정을 다시 할지 정한다.
-  const opening = useMemo(() => reveal ? openingLines(lines, reveal.from, year) : [], [lines, reveal, year]);
+  // 경로 표시 중에는 실제로 탄 신설 노선만 개통 강조하고 미탑승 신설 노선은 배경 펄스로 분리해, 개통 참조가 바뀔 때만 선형을 다시 잰다.
+  const { opening, backgroundOpening } = useMemo(() => {
+    if (!reveal) return { opening: [] as FutureLine[], backgroundOpening: [] as FutureLine[] };
+    const opened = openingLines(lines, reveal.from, year);
+    if (!route) return { opening: opened, backgroundOpening: [] as FutureLine[] };
+    const used = new Set(route.legs.flatMap(leg => leg.kind === "ride" ? leg.services : []));
+    return {
+      opening: opened.filter(line => used.has(line.id)),
+      backgroundOpening: opened.filter(line => !used.has(line.id)),
+    };
+  }, [lines, reveal, year, route]);
   const dark = theme === "dark";
+  const hasRoute = Boolean(route && route.legs.length > 0);
+  const hasSelection = selectedLegIndex !== null && selectedLegIndex !== undefined;
 
   const originCoordinate = endpointCoordinate(origin, network);
   const destinationCoordinate = endpointCoordinate(destination, network);
@@ -151,15 +162,15 @@ export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference
     <Source id="travel-future-lines" type="geojson" data={futureLineData}>
       <Layer id="travel-future-reference" type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "state"], "reference"]}
         layout={{ "line-cap": "round" }}
-        paint={{ "line-color": ["get", "color"], "line-width": 1.25, "line-opacity": 0.45, "line-dasharray": [0.6, 1.8] }} />
+        paint={{ "line-color": ["get", "color"], "line-width": 1.25, "line-opacity": hasRoute ? 0.14 : 0.45, "line-dasharray": [0.6, 1.8] }} />
       <Layer id="travel-future-planned" type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "state"], "planned"]}
-        paint={{ "line-color": ["get", "color"], "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.1, 15, 2.6], "line-opacity": 0.70, "line-dasharray": [2, 1.6] }} />
+        paint={{ "line-color": ["get", "color"], "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.1, 15, 2.6], "line-opacity": hasRoute ? (hasSelection ? 0.12 : 0.2) : 0.70, "line-dasharray": [2, 1.6] }} />
       <Layer id="travel-future-open-casing" type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "state"], "open"]}
         layout={{ "line-cap": "round", "line-join": "round" }}
-        paint={{ "line-color": dark ? "#020403" : "#fffdf3", "line-width": ["interpolate", ["linear"], ["zoom"], 9, 2.4, 15, 4.8], "line-opacity": 0.8 }} />
+        paint={{ "line-color": dark ? "#020403" : "#fffdf3", "line-width": ["interpolate", ["linear"], ["zoom"], 9, 2.4, 15, 4.8], "line-opacity": hasRoute ? 0 : 0.8 }} />
       <Layer id="travel-future-open" type="line" beforeId={BUILDING_LAYER_ID} filter={["==", ["get", "state"], "open"]}
         layout={{ "line-cap": "round", "line-join": "round" }}
-        paint={{ "line-color": ["get", "color"], "line-width": ["interpolate", ["linear"], ["zoom"], 9, 1.4, 15, 3.2], "line-opacity": 0.9 }} />
+        paint={{ "line-color": ["get", "color"], "line-width": hasRoute ? ["interpolate", ["linear"], ["zoom"], 9, 1.0, 15, 2.0] : ["interpolate", ["linear"], ["zoom"], 9, 1.4, 15, 3.2], "line-opacity": hasRoute ? (hasSelection ? 0.16 : 0.28) : 0.9 }} />
     </Source>
     <Source id="travel-future-stations" type="geojson" data={futureStationData}>
       <Layer id="travel-future-station-ring" type="circle" beforeId={BUILDING_LAYER_ID}
@@ -168,8 +179,8 @@ export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference
           "circle-color": dark ? "#172126" : "#fcfbf7",
           "circle-stroke-color": ["get", "color"],
           "circle-stroke-width": ["interpolate", ["linear"], ["zoom"], 9, 0.85, 15, 1.55],
-          "circle-opacity": ["case", ["==", ["get", "state"], "reference"], 0.55, 1],
-          "circle-stroke-opacity": ["match", ["get", "state"], "open", 1, "planned", 0.78, 0.5],
+          "circle-opacity": hasRoute ? 0.22 : ["case", ["==", ["get", "state"], "reference"], 0.55, 1],
+          "circle-stroke-opacity": hasRoute ? 0.28 : ["match", ["get", "state"], "open", 1, "planned", 0.78, 0.5],
         }} />
     </Source>
     <Source id="travel-route-future-stops" type="geojson"
@@ -190,6 +201,16 @@ export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference
           "text-opacity": ["case", ["==", ["get", "state"], "open"], 1, 0.7],
         }} />
     </Source>
+    {reveal && backgroundOpening.length > 0 && (
+      <BackgroundOpeningPulse
+        key={`pulse-${reveal.start}`}
+        lines={backgroundOpening}
+        start={reveal.start}
+        beforeId={BUILDING_LAYER_ID}
+        onFinish={opening.length === 0 ? endReveal : undefined}
+      />
+    )}
+    {reveal && opening.length > 0 && <OpeningLines key={reveal.start} lines={opening} start={reveal.start} beforeId={BUILDING_LAYER_ID} theme={theme} onFinish={endReveal}/>}
     <JourneyTrace parts={resolvedParts(parts,streets)} theme={theme} route={route} network={network} selectedLegIndex={selectedLegIndex}/>
     <Source id="travel-bus-stops" type="geojson" data={busStopData}>
       <Layer id="travel-bus-stop-ring" type="circle"
@@ -203,7 +224,6 @@ export function TravelTimeLayers({ lines, year, reveal, endReveal, showReference
         }}
         paint={{ "text-color": dark ? "#f5faf7" : "#162b23", "text-halo-color": dark ? "#13221c" : "#ffffff", "text-halo-width": 2 }} />
     </Source>
-    {reveal && opening.length > 0 && <OpeningLines key={reveal.start} lines={opening} start={reveal.start} onFinish={endReveal}/>}
     {Array.from(docks, ([key, coordinate]) => (
       <Marker key={key} longitude={coordinate[0]} latitude={coordinate[1]} anchor="center">
         <span className="travel-facility" style={{ color: ACCESS_COLORS.ddareungi[theme] }}
