@@ -67,6 +67,7 @@ export const TRAVEL_PARAMETERS = {
   },
   walkDetour: accessAssumption("걷는 거리", 1.3, "× 직선거리", "보행망 대신 직선거리에 일괄 적용한다."),
   accessRadius: accessAssumption("보행 접근 반경", 1500, "m", "기존 도보 접근·직행 한도를 유지한다."),
+  walkTransferRadius: accessAssumption("역 밖 도보 환승 반경", 800, "m", "서로 다른 비환승역 사이를 개찰구 밖 도보로 갈아탈 수 있는 직선거리 상한이다."),
   accessCandidates: accessAssumption("보행 연결 후보 역", 3, "곳", "기존 도보 후보 수를 유지한다."),
   rideCandidates: accessAssumption("수단별 연결 후보 역", 6, "곳", "여러 연도를 함께 탐색할 때 수단마다 이용 가능한 가까운 역부터 제한한다."),
   bikeRadius: accessAssumption("자전거 연결 반경", 5000, "m", "개인 자전거와 따릉이로 역까지 이동할 범위의 상한이다."),

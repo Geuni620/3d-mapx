@@ -125,6 +125,21 @@ describe("장래 노선 데이터", () => {
     expect(line.routing.enabled && line.routing.snapOffsets[godeok.id]).toBeLessThanOrEqual(1200);
   });
 
+  it("신안산선 신독산은 1호선 독산과 분리된 비환승 신설역으로 구로디지털단지와 석수 사이에 놓인다", () => {
+    const sinan = FUTURE_LINES.lines.find(line => line.id === "SINAN")!;
+    if (!sinan.routing.enabled) throw new Error("신안산선 계산망이 비활성 상태입니다.");
+    expect(sinan.stations.some(station => station.id === "SINAN:독산")).toBe(false);
+    const sindoksan = sinan.stations.find(station => station.id === "SINAN:신독산")!;
+    expect(sindoksan.kind).toBe("신설");
+    expect(sindoksan.transferTo).toEqual([]);
+    expect(sindoksan.sources?.some(source => source.org === "넥스트레인" && source.tier === "1차")).toBe(true);
+    const index = sinan.routing.order.indexOf("SINAN:신독산");
+    expect(index).toBeGreaterThan(0);
+    expect(sinan.routing.order[index - 1]).toBe("SINAN:구로디지털단지");
+    expect(sinan.routing.order[index + 1]).toBe("SINAN:석수");
+    expect(sinan.routing.snapOffsets["SINAN:신독산"]).toBeLessThanOrEqual(50);
+  });
+
   it("옥정–포천은 OSM 선형, 우이신설 연장은 좌표를 확인한 두 기존 역만 표시한다", () => {
     const pocheon = FUTURE_LINES.lines.find(line => line.id === "okjeong-pocheon")!;
     expect(pocheon.routing).toMatchObject({ enabled: false, reason: "정거장 좌표 미확보" });

@@ -64,6 +64,7 @@ export type RegionalBasis =
 export interface ServiceRun {
   assumedSpeed?: boolean;
   assumedHeadway?: boolean;
+  express?: boolean;
   index: number;
   service: string;
   from: string;
@@ -91,6 +92,8 @@ export interface TravelNetwork {
   runsFrom: Map<string, number[]>;
   continuations: Map<number, number[]>;
   transfers: Map<string, { to: string; seconds: number; rule: TransferRule }[]>;
+  /** 서로 다른 비환승 복합역 사이의 역 밖 도보 환승 후보(직선거리 m) */
+  walkTransfers: Map<string, { to: string; meters: number }[]>;
   /** 같은 승강장 id에서 다른 계통으로 갈아탈 때 보행(초) */
   sameStationSeconds: Map<string, number>;
   openFutureLines: FutureLine[];
@@ -129,6 +132,49 @@ export function baseMedianHeadwayMinutes(graph: BaseGraph, band: TimeBand) {
     .filter(count => count > 0)
     .map(count => 60 / count);
   return median(headways);
+}
+
+function baseExpressRuns(graph: BaseGraph): Set<number> {
+  const adjByLine = new Map<number, Map<number, { to: number; meters: number }[]>>();
+  for (const [line, from, to, , , , segment] of graph.runs) {
+    const meters = graph.segmentMeters[segment];
+    let adj = adjByLine.get(line);
+    if (!adj) {
+      adj = new Map();
+      adjByLine.set(line, adj);
+    }
+    const list = adj.get(from);
+    if (list) list.push({ to, meters });
+    else adj.set(from, [{ to, meters }]);
+  }
+  const express = new Set<number>();
+  for (const [runIndex, [line, from, to, , , , segment]] of graph.runs.entries()) {
+    const meters = graph.segmentMeters[segment];
+    const adj = adjByLine.get(line);
+    if (!adj) continue;
+    const queue: { node: number; dist: number; hops: number }[] = [{ node: from, dist: 0, hops: 0 }];
+    const best = new Map<number, number>([[from, 0]]);
+    let skipped = false;
+    while (queue.length && !skipped) {
+      const current = queue.shift()!;
+      if (current.hops >= 12) continue;
+      for (const edge of adj.get(current.node) ?? []) {
+        if (current.node === from && edge.to === to) continue;
+        if (edge.meters >= meters) continue;
+        const nextDist = current.dist + edge.meters;
+        if (nextDist > meters * 1.25) continue;
+        if (edge.to === to && current.hops + 1 >= 2) {
+          skipped = true;
+          break;
+        }
+        if ((best.get(edge.to) ?? Infinity) <= nextDist) continue;
+        best.set(edge.to, nextDist);
+        queue.push({ node: edge.to, dist: nextDist, hops: current.hops + 1 });
+      }
+    }
+    if (skipped) express.add(runIndex);
+  }
+  return express;
 }
 
 function trainsPerHour(graph: BaseGraph, profiles: [number, number, number], band: TimeBand) {
@@ -305,7 +351,8 @@ export function buildTravelNetwork(
 
   // 기존선 구간: 해당 시간대 운행이 없는 구간은 탈 수 없다.
   const baseRunIndex = new Map<string, number>();
-  for (const [line, from, to, seconds, dwellSeconds, , segment, reversed, profiles] of graph.runs) {
+  const expressBaseRuns = baseExpressRuns(graph);
+  for (const [runIndex, [line, from, to, seconds, dwellSeconds, , segment, reversed, profiles]] of graph.runs.entries()) {
     const count = trainsPerHour(graph, profiles, band);
     if (count === 0) continue;
     const path = graph.segments[segment];
@@ -319,6 +366,7 @@ export function buildTravelNetwork(
       meters: graph.segmentMeters[segment],
       approxMeters: 0,
       path: reversed ? path.toReversed() : path,
+      ...(expressBaseRuns.has(runIndex) && { express: true }),
     });
     baseRunIndex.set(`${from}>${to}`, index);
   }
@@ -374,12 +422,25 @@ export function buildTravelNetwork(
   function addTimetableRuns(line: RegionalLine, timetable: RegionalTiming, runMeta: Map<string, RegionalLine["runs"][number]>) {
     const dayIndex = timetable.days.indexOf(band.day);
     const index = new Map<string, number>();
+    const hasExpress = line.services.some(service => service.express);
+    const localEdges = new Set<string>();
+    const expressEdges = new Set<string>();
+    if (hasExpress) {
+      for (const service of line.services) {
+        const target = service.express ? expressEdges : localEdges;
+        for (let i = 0; i < service.stops.length - 1; i++) {
+          target.add(`${service.stops[i]}>${service.stops[i + 1]}`);
+        }
+      }
+    }
     for (const [from, to, seconds, dwellSeconds, , profiles] of timetable.runs) {
       const count = timetable.profiles[profiles[dayIndex]][band.hour - timetable.hours[0]] ?? 0;
       if (count === 0) continue;
-      const meta = runMeta.get(`${from}>${to}`);
+      const key = `${from}>${to}`;
+      const meta = runMeta.get(key);
       const path = meta?.path ?? composePath(line, from, to);
-      index.set(`${from}>${to}`, addRun({
+      const express = hasExpress && expressEdges.has(key) && !localEdges.has(key);
+      index.set(key, addRun({
         service: line.id,
         from,
         to,
@@ -389,6 +450,7 @@ export function buildTravelNetwork(
         meters: meta?.meters ?? pathMeters(path),
         approxMeters: meta?.approx ? meta.meters : 0,
         path,
+        ...(express && { express: true }),
       }));
     }
     for (const [a, b, c] of timetable.continuations) {
@@ -429,6 +491,7 @@ export function buildTravelNetwork(
             seconds: meta.meters / (resolved.speed.value / 3.6),
             assumedSpeed: resolved.speed.status === "가정값",
             assumedHeadway: headway.status === "가정값",
+            ...(group.label === "급행" && { express: true }),
             dwellSeconds: 0,
             headwaySeconds: headway.value * 60,
             meters: meta.meters,
@@ -610,6 +673,25 @@ export function buildTravelNetwork(
     }
   }
 
+  const walkTransfers = new Map<string, { to: string; meters: number }[]>();
+  const complexList = [...complexes.values()];
+  const walkTransferLimit = TRAVEL_PARAMETERS.walkTransferRadius.value;
+  for (let i = 0; i < complexList.length; i++) {
+    const a = complexList[i];
+    for (let j = i + 1; j < complexList.length; j++) {
+      const b = complexList[j];
+      if (Math.abs(a.coordinate[1] - b.coordinate[1]) > 0.008) continue;
+      const meters = distanceMeters(a.coordinate, b.coordinate);
+      if (meters > walkTransferLimit) continue;
+      const fromA = walkTransfers.get(a.id);
+      if (fromA) fromA.push({ to: b.id, meters });
+      else walkTransfers.set(a.id, [{ to: b.id, meters }]);
+      const fromB = walkTransfers.get(b.id);
+      if (fromB) fromB.push({ to: a.id, meters });
+      else walkTransfers.set(b.id, [{ to: a.id, meters }]);
+    }
+  }
+
   return {
     year,
     band,
@@ -620,6 +702,7 @@ export function buildTravelNetwork(
     runsFrom,
     continuations,
     transfers,
+    walkTransfers,
     sameStationSeconds,
     openFutureLines,
     regionalLines,

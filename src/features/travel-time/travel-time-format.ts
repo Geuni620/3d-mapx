@@ -1,7 +1,8 @@
-import type { Coordinate } from "./travel-time-data";
+import type { Coordinate, FutureLine } from "./travel-time-data";
 import type { TravelNetwork } from "./travel-network";
 import type { TravelEndpoint, TravelRoute } from "./travel-route";
 import { nearbyComplexes } from "./travel-route";
+import { isLineOpen, type TravelYear } from "./travel-years";
 
 // 걸리는 시간은 정수 분으로만 보인다. 0분으로 반올림되는 짧은 구간은 사라져 보이지 않게 "<1"로 둔다.
 export function minutesText(seconds: number, minutes = Math.round(seconds / 60)) {
@@ -79,6 +80,74 @@ export function yearChange(current: YearRoute, baseline: YearRoute, mode: string
   const note = mode === "car-only" ? "철도 개통과 무관"
     : anyOpen ? "개통 노선을 타도 빠르지 않음" : "계산에 넣은 개통 노선 없음";
   return { lead, value: "변화 없음", note };
+}
+
+export interface YearSwitchSummary {
+  year: TravelYear;
+  detail: string;
+}
+
+function formatLineGroup(names: string[]) {
+  if (names.length === 1) return names[0];
+  if (names.length <= 3) return names.join("·");
+  return `신설 ${names.length}개 노선`;
+}
+
+/** 연도 버튼을 눌렀을 때 일시 배너에 띄울 간결한 변화 요약. */
+export function yearSwitchSummary(
+  lines: FutureLine[],
+  current: YearRoute & { year: TravelYear },
+  previousChrono: (YearRoute & { year: TravelYear }) | null,
+  baseline: YearRoute & { year: TravelYear },
+  mode: string,
+): YearSwitchSummary {
+  if (current.year === baseline.year) return { year: current.year, detail: "현재 운행 노선 기준" };
+  const prevYear = previousChrono?.year ?? baseline.year;
+  const newlyRoutable = lines
+    .filter(line => line.routing.enabled && isLineOpen(line, current.year) && !isLineOpen(line, prevYear))
+    .map(line => line.shortName);
+  const newlyDisplayOnly = lines
+    .filter(line => line.included && !line.routing.enabled && isLineOpen(line, current.year) && !isLineOpen(line, prevYear))
+    .map(line => line.shortName);
+
+  if (mode === "car-only" && current.route) {
+    return { year: current.year, detail: "승용차 단독은 철도 개통과 무관" };
+  }
+  if (!current.route) {
+    if (newlyRoutable.length > 0) return { year: current.year, detail: `${formatLineGroup(newlyRoutable)} 개통 반영` };
+    if (newlyDisplayOnly.length > 0) return { year: current.year, detail: `${formatLineGroup(newlyDisplayOnly)} 노선 표시 추가` };
+    return { year: current.year, detail: `${prevYear}년과 동일 계산망` };
+  }
+
+  const usedAdded = addedFutureLines(current, baseline);
+  if (!baseline.route) {
+    return {
+      year: current.year,
+      detail: usedAdded.length ? `${formatLineGroup(usedAdded)} 개통으로 경로 연결` : `${current.year}년 경로 연결`,
+    };
+  }
+  const currentMinutes = Math.round(current.route.totalSeconds / 60);
+  const diffMinutes = currentMinutes - Math.round(baseline.route.totalSeconds / 60);
+  if (diffMinutes < 0) {
+    const prevMinutes = previousChrono?.route ? Math.round(previousChrono.route.totalSeconds / 60) : null;
+    if (newlyRoutable.length === 0) {
+      return { year: current.year, detail: `${prevYear}년과 동일 계산망 · ${baseline.year} 대비 −${-diffMinutes}분` };
+    }
+    if (prevMinutes !== null && prevMinutes <= currentMinutes) {
+      return { year: current.year, detail: `${formatLineGroup(newlyRoutable)} 추가 · ${prevYear}년 경로 유지` };
+    }
+    return {
+      year: current.year,
+      detail: `${usedAdded.length ? `${formatLineGroup(usedAdded)} 반영 · ` : ""}${baseline.year} 대비 −${-diffMinutes}분`,
+    };
+  }
+  if (newlyRoutable.length > 0) {
+    return { year: current.year, detail: `${formatLineGroup(newlyRoutable)} 반영 · 기존 경로 유지` };
+  }
+  if (newlyDisplayOnly.length > 0) {
+    return { year: current.year, detail: `${prevYear}년과 동일 계산망 · ${formatLineGroup(newlyDisplayOnly)} 표시 추가` };
+  }
+  return { year: current.year, detail: `${prevYear}년과 동일 계산망` };
 }
 
 export function endpointLabel(endpoint: TravelEndpoint | null, network: TravelNetwork) {

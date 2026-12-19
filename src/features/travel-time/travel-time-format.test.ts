@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { minutesText, partMinutes, yearChange } from "./travel-time-format";
+import { FUTURE_LINES } from "./travel-time-data";
+import { minutesText, partMinutes, yearChange, yearSwitchSummary } from "./travel-time-format";
+import type { TravelYear } from "./travel-years";
 
 describe("소요시간 분 표시", () => {
   it("10분 미만도 소수점 없이 정수 분으로 보인다", () => {
@@ -89,5 +91,40 @@ describe("연도 비교 한 줄", () => {
   it("늘어난 경우에는 원인을 단정하지 않고 차이만 보인다", () => {
     const change = yearChange(yearRoute(2030, 3400, [["GTXB", 900]]), base, "walk");
     expect(change).toEqual({ lead: "2026 대비", value: "+3분" });
+  });
+});
+
+describe("연도 전환 일시 요약 문구", () => {
+  const typed = (year: TravelYear, totalSeconds: number | null, rides: [string, number][] = []) =>
+    ({ ...yearRoute(year, totalSeconds, rides), year });
+  const base2026 = typed(2026, 3000, [["4", 3000]]);
+
+  it("2026은 현재 운행 노선 기준, 승용차 단독은 철도 개통과 무관함을 보인다", () => {
+    expect(yearSwitchSummary(FUTURE_LINES.lines, base2026, null, base2026, "walk"))
+      .toEqual({ year: 2026, detail: "현재 운행 노선 기준" });
+    expect(yearSwitchSummary(FUTURE_LINES.lines, typed(2030, 2400), base2026, base2026, "car-only"))
+      .toEqual({ year: 2030, detail: "승용차 단독은 철도 개통과 무관" });
+  });
+
+  it("단축이 없어도 2030·2035·2040을 서로 구분되는 문구로 안내한다", () => {
+    const y2030 = typed(2030, 3000, [["4", 3000]]);
+    const y2035 = typed(2035, 3000, [["4", 3000]]);
+    const y2040 = typed(2040, 3000, [["4", 3000]]);
+    expect(yearSwitchSummary(FUTURE_LINES.lines, y2030, base2026, base2026, "walk"))
+      .toEqual({ year: 2030, detail: "신설 8개 노선 반영 · 기존 경로 유지" });
+    expect(yearSwitchSummary(FUTURE_LINES.lines, y2035, y2030, base2026, "walk"))
+      .toEqual({ year: 2035, detail: "GTX-B·GTX-C 반영 · 기존 경로 유지" });
+    expect(yearSwitchSummary(FUTURE_LINES.lines, y2040, y2035, base2026, "walk"))
+      .toEqual({ year: 2040, detail: "2035년과 동일 계산망 · 위례선 표시 추가" });
+  });
+
+  it("단축된 경우 반영 노선과 감소 분을 보여 주고, 이후 추가 노선이 없으면 유지 문구로 구분한다", () => {
+    const y2030 = typed(2030, 3000, [["4", 3000]]);
+    const y2035 = typed(2035, 1800, [["4", 300], ["GTXC", 900]]);
+    const y2040 = typed(2040, 1800, [["4", 300], ["GTXC", 900]]);
+    expect(yearSwitchSummary(FUTURE_LINES.lines, y2035, y2030, base2026, "walk"))
+      .toEqual({ year: 2035, detail: "GTX-C 반영 · 2026 대비 −20분" });
+    expect(yearSwitchSummary(FUTURE_LINES.lines, y2040, y2035, base2026, "walk"))
+      .toEqual({ year: 2040, detail: "2035년과 동일 계산망 · 2026 대비 −20분" });
   });
 });

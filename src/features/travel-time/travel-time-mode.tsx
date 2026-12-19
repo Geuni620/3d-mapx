@@ -4,14 +4,14 @@ import type { MapLayerMouseEvent } from "maplibre-gl";
 import type { MapTheme } from "../../app/seoul-daylight";
 import { BASE_GRAPH, FUTURE_LINES } from "./travel-time-data";
 import { REGIONAL_LINES, REGIONAL_TIMINGS } from "./travel-regional";
-import { endpointCoordinate, endpointLabel, minutesText, TIMELINE_PRESET, routeBounds, travelFitPadding, unionBounds } from "./travel-time-format";
+import { endpointCoordinate, endpointLabel, minutesText, TIMELINE_PRESET, routeBounds, travelFitPadding, unionBounds, yearSwitchSummary } from "./travel-time-format";
 import { TravelTimeLayers, type CandidateMapPin } from "./travel-time-layers";
 import { buildTravelNetwork, TIME_BANDS, type TimeBand, type TravelNetwork } from "./travel-network";
 import { TravelTimePanel, type TravelTab, type YearResult } from "./travel-time-panel";
 import { compareAccessModes, type TravelEndpoint } from "./travel-route";
 import { readTravelUrl, writeTravelUrl } from "./travel-url";
 import { defaultMode, modeApplies } from "./travel-mode-display";
-import { TRAVEL_YEARS } from "./travel-years";
+import { TRAVEL_YEARS, type TravelYear } from "./travel-years";
 import { getBusNetwork, loadBusNetwork, loadBusShapes } from "./load-bus-network";
 import { useYearTimeline } from "./year-timeline";
 import { journeyParts, legFocusTarget, resolvedParts } from "./journey-paths";
@@ -63,6 +63,8 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
   const [selectedLegIndex, setSelectedLegIndex] = useState<number | null>(null);
   const selectedLegRef = useRef<number | null>(null);
   selectedLegRef.current = selectedLegIndex;
+  const noticeIdRef = useRef(0);
+  const [yearNotice, setYearNotice] = useState<{ id: number; year: TravelYear; detail: string } | null>(null);
   const [recents, setRecents] = useState<SavedTrip[]>(() => loadRecentTrips());
   const [candidates, setCandidates] = useState<SavedTrip[]>(() => loadCandidates());
   const lastSavedRecentRef = useRef("");
@@ -128,9 +130,19 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
     for (const part of parts) if(part.street) add(part.street);
     // 도보로 갈 수 있는 후보 역도 같은 도로망으로 비교해야 승차역을 고를 수 있다.
     for (const network of networks) for (const endpoint of [od.origin,od.destination]) {
-      if (endpoint.kind!=="point") continue;
-      for (const {complex} of nearbyComplexes(network,endpoint.coordinate)) {
-        const [from,to]=endpoint===od.origin ? [endpoint.coordinate,complex.coordinate] : [complex.coordinate,endpoint.coordinate];
+      if (endpoint.kind==="point") {
+        for (const {complex} of nearbyComplexes(network,endpoint.coordinate)) {
+          const [from,to]=endpoint===od.origin ? [endpoint.coordinate,complex.coordinate] : [complex.coordinate,endpoint.coordinate];
+          add({mode:"walk",from,to,key:streetKey("walk",from,to)});
+        }
+        continue;
+      }
+      const originComplex = network.complexes.get(endpoint.complex);
+      if (!originComplex) continue;
+      for (const link of network.walkTransfers.get(endpoint.complex) ?? []) {
+        const target = network.complexes.get(link.to);
+        if (!target) continue;
+        const [from,to]=endpoint===od.origin ? [originComplex.coordinate,target.coordinate] : [target.coordinate,originComplex.coordinate];
         add({mode:"walk",from,to,key:streetKey("walk",from,to)});
       }
     }
@@ -246,6 +258,14 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
   useEffect(() => {
     setSelectedLegIndex(null);
   }, [od, year, band, mode]);
+  useEffect(() => {
+    setYearNotice(null);
+  }, [od]);
+  useEffect(() => {
+    if (!yearNotice) return;
+    const timer = window.setTimeout(() => setYearNotice(null), 2200);
+    return () => window.clearTimeout(timer);
+  }, [yearNotice]);
   useEffect(() => {
     if (tab !== "route") setSelectedLegIndex(null);
   }, [tab]);
@@ -369,11 +389,27 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
     }
   }
 
+  function selectYear(next: TravelYear) {
+    timeline.select(next);
+    const targetIndex = results.findIndex(item => item.year === next);
+    if (targetIndex < 0) return;
+    const targetResult = results[targetIndex];
+    const prevChrono = targetIndex > 0 ? results[targetIndex - 1] : null;
+    const summary = yearSwitchSummary(FUTURE_LINES.lines, targetResult, prevChrono, results[0], mode);
+    setYearNotice({ id: ++noticeIdRef.current, year: next, detail: summary.detail });
+  }
+
   return <>
     {rides.length > 0 && <Suspense fallback={null}><BusVehicles theme={theme} rides={rides} band={band}/></Suspense>}
     <TravelTimeLayers lines={FUTURE_LINES.lines} year={year} reveal={timeline.reveal} endReveal={timeline.clearReveal} showReference={showReference}
       route={current.route} network={current.network} theme={theme} origin={od.origin} destination={od.destination} parts={parts} streets={streets}
       candidatePins={candidatePins} selectedLegIndex={selectedLegIndex} />
+    {yearNotice && (
+      <div key={yearNotice.id} className="travel-year-feedback" role="status" aria-live="polite">
+        <b>{yearNotice.year}년</b>
+        <span>{yearNotice.detail}</span>
+      </div>
+    )}
     <TravelTimePanel
       streetStatus={missingStreets ? "보행로와 도로 경로를 찾는 중…" : failedStreets ? "일부 구간의 도로 경로를 확인할 수 없습니다. 해당 시간은 거리 기반 추정입니다." : undefined}
       onChoose={endpoint=>{setMode(null);setOd(previous=>previous.origin && !previous.destination ?
@@ -385,7 +421,7 @@ export default function TravelTimeMode({ theme, settingsOpen, onClose }: { theme
       showReference={showReference}
       onShowReference={setShowReference}
       year={year}
-      onYear={timeline.select} playing={timeline.playing} onPlay={() => {
+      onYear={selectYear} playing={timeline.playing} onPlay={() => {
         if (!timeline.playing && !od.origin && !od.destination) {
           setOd({origin:{kind:"station",complex:TIMELINE_PRESET.origin}, destination:{kind:"station",complex:TIMELINE_PRESET.destination}});
         }

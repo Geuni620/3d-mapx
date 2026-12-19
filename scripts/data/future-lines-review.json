@@ -13,10 +13,14 @@
     },
     "SINAN": {
       "statusNote": "광명 터널 붕괴사고 이후 일정을 재조정했다. 경기도 철도항만물류국장은 2026-12-03 경기도의회에서 2028년 개통 목표라고 답변했다.",
-      "additionalConflicts": ["국토부 2026-04-02 브리핑의 ‘2028년 말’이 공사 재개인지 준공인지는 문장이 모호하다."],
+      "additionalConflicts": [
+        "국토부 2026-04-02 브리핑의 ‘2028년 말’이 공사 재개인지 준공인지는 문장이 모호하다.",
+        "원본 조사 자료의 SINAN:독산은 1호선 독산역(OSM 기존역 node)을 환승정차로 잘못 붙였다. 사업시행자(넥스트레인) 정거장 계획상 독산 정거장은 금천구 독산동 292-3 일대(시흥대로 하부)에 신설되는 비환승 역이므로 2026-12-19에 통칭 ‘신독산’ 단독 신설역으로 바로잡았다."
+      ],
       "sources": [
         {"org": "국토교통부", "title": "광명 신안산선 터널 붕괴사고 조사결과 발표", "date": "2026-04-02", "url": "https://www.korea.kr/briefing/policyBriefingView.do?newsId=156752603", "tier": "1차"},
-        {"org": "경기도의회", "title": "e-브리핑 · 경기도 철도항만물류국장 답변", "date": "2026-12-03", "url": "https://www.ggc.go.kr/site/proom/xb/lwmkr/lawmakerpressrelease/301186", "tier": "1차"}
+        {"org": "경기도의회", "title": "e-브리핑 · 경기도 철도항만물류국장 답변", "date": "2026-12-03", "url": "https://www.ggc.go.kr/site/proom/xb/lwmkr/lawmakerpressrelease/301186", "tier": "1차"},
+        {"org": "넥스트레인", "title": "신안산선 정거장 계획 · 독산 정거장(금천구 독산동 292-3 일대, 비환승)", "date": "게시일 확인 불가", "url": "https://www.nextrain.co.kr/railroad/station", "tier": "1차"}
       ]
     },
     "L9EXT": {

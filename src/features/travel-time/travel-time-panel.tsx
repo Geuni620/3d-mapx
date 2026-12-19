@@ -147,12 +147,18 @@ function YearSegments({ year, onYear, results }: {
   onYear: (year: TravelYear) => void;
   results?: YearResult[];
 }) {
+  const baseline = results?.[0];
   return (
     <div className="travel-year-segments" role="radiogroup" aria-label="계산 연도">
       {TRAVEL_YEARS.map(value => {
         const result = results?.find(item => item.year === value);
+        const improved = Boolean(
+          value !== TRAVEL_YEARS[0] && result?.route && (
+            !baseline?.route || Math.round(result.route.totalSeconds / 60) < Math.round(baseline.route.totalSeconds / 60)
+          ),
+        );
         return (
-          <button key={value} type="button" role="radio" aria-checked={year === value} onClick={() => onYear(value)}>
+          <button key={value} type="button" role="radio" aria-checked={year === value} data-improved={improved ? "" : undefined} onClick={() => onYear(value)}>
             <span>{value}</span>
             {result && result.choices.length > 0 && <small>{result.route ? `${minutesText(result.route.totalSeconds)}분` : noRoutes(result.choices) ? "경로 없음" : "—"}</small>}
           </button>
@@ -215,6 +221,7 @@ function LegList({
   end,
   selectedLegIndex = null,
   onSelectLeg,
+  transitionKey,
 }: {
   route: TravelRoute;
   network: TravelNetwork;
@@ -222,6 +229,7 @@ function LegList({
   end: string;
   selectedLegIndex?: number | null;
   onSelectLeg?: (index: number | null) => void;
+  transitionKey?: string;
 }) {
   const hasSelection = selectedLegIndex !== null && selectedLegIndex !== undefined
     && selectedLegIndex >= 0 && selectedLegIndex < route.legs.length;
@@ -234,7 +242,7 @@ function LegList({
           <button type="button" className="travel-text-action" onClick={() => onSelectLeg(null)}>전체 경로 보기</button>
         </div>
       )}
-      <ol className="travel-legs" aria-label="경로 구간">
+      <ol key={transitionKey} className="travel-legs" aria-label="경로 구간">
         {route.legs.map((leg, index) => {
           const selected = selectedLegIndex === index;
           const toggle = () => onSelectLeg?.(selected ? null : index);
@@ -242,6 +250,7 @@ function LegList({
             "data-selected": selected ? "" : undefined,
             "data-dimmed": hasSelection && !selected ? "" : undefined,
           };
+          const focusHint = <span className="travel-leg-hint" aria-hidden="true">{selected ? "지도 표시 중" : "지도 보기"}</span>;
 
           if (leg.kind === "access") {
             const { mode } = leg;
@@ -260,9 +269,13 @@ function LegList({
                 <span className="travel-leg-time">{minutesText(leg.seconds)}분</span>
                 <div>
                   {mode === "bus" ? leg.bus.map((ride, i) => <BusRideDetails key={i} ride={ride} minutes={partText} />) :
+                    leg.role === "transfer" ? <b>{(leg.fromName?.endsWith("역") ? leg.fromName : `${leg.fromName ?? ""}역`)} → {station} · 도보 환승</b> :
                     <b>{leg.role === "access" ? `${start} → ${station}` : leg.role === "egress" ? `${station} → ${end}` : `${start} → ${end}`}
                       {mode === "car" && leg.role === "access" && " · 환승주차"}</b>}
-                  <small>{leg.streetMeters === undefined ? "예상 이동거리" : "도로망 기준 거리"} {leg.meters < 1000 ? `${Math.round(leg.meters)}m` : `${(leg.meters / 1000).toFixed(1)}km`}</small>
+                  <div className="travel-leg-foot">
+                    <small>{leg.streetMeters === undefined ? "예상 이동거리" : "도로망 기준 거리"} {leg.meters < 1000 ? `${Math.round(leg.meters)}m` : `${(leg.meters / 1000).toFixed(1)}km`}</small>
+                    {focusHint}
+                  </div>
                 </div>
               </button>
               {leg.parts.length > 0 && <details className="travel-leg-parts">
@@ -277,26 +290,52 @@ function LegList({
                 <span className="travel-leg-chip"><TravelModeIcon mode="transfer" />환승 {assumedTransfer(leg.rule) && <EstimateBadge />}</span>
                 <span className="travel-leg-time">{minutesText(leg.seconds)}분</span>
                 <div>
-                  <b>{leg.at} 환승</b>
-                  {!assumedTransfer(leg.rule) && <small>{TRANSFER_RULE_LABELS[leg.rule]}</small>}
+                  {!assumedTransfer(leg.rule) ? (
+                    <>
+                      <b>{leg.at} 환승</b>
+                      <div className="travel-leg-foot">
+                        <small>{TRANSFER_RULE_LABELS[leg.rule]}</small>
+                        {focusHint}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="travel-leg-foot travel-leg-foot-inline">
+                      <b>{leg.at} 환승</b>
+                      {focusHint}
+                    </div>
+                  )}
                 </div>
               </button>
             </li>
           );
           const service = network.services.get(leg.service)!;
+          const prevLeg = index > 0 ? route.legs[index - 1] : null;
+          const nextLeg = index + 1 < route.legs.length ? route.legs[index + 1] : null;
+          const prevSameService = prevLeg?.kind === "ride" && prevLeg.service === leg.service ? prevLeg : null;
+          const nextSameService = nextLeg?.kind === "ride" && nextLeg.service === leg.service ? nextLeg : null;
+          const showLocal = !leg.express && Boolean(prevSameService?.express || nextSameService?.express);
+          const expressTransferNote = prevSameService && Boolean(prevSameService.express) !== Boolean(leg.express)
+            ? (prevSameService.express ? "급행→일반 갈아타기" : "일반→급행 갈아타기")
+            : null;
           return (
             <li key={index} className="travel-leg" data-kind="ride" {...legState} style={{ "--leg-color": service.color } as CSSProperties}>
               <button type="button" className="travel-leg-trigger" aria-pressed={selected} onClick={toggle}>
                 <span className="travel-leg-chip"><TravelModeIcon mode="rail" /><span className="sr-only">지하철 </span>{service.label}
+                  {leg.express && <span className="travel-service-kind" data-express="">급행</span>}
+                  {showLocal && <span className="travel-service-kind">일반</span>}
                   {(leg.assumedRide || leg.assumedWait) && <EstimateBadge />}</span>
                 <span className="travel-leg-time">탑승 {minutesText(leg.seconds)}분</span>
                 <div>
                   <b>{platformName(network, leg.fromPlatform)} 승차 → {platformName(network, leg.toPlatform)} 하차</b>
-                  <small>
-                    {leg.stops}개 역 이동 · 대기 {minutesText(leg.waitSeconds)}분
-                    {service.future && " · 장래선"}
-                    {leg.approxMeters > 0 && ` · 개략선형 ${(leg.approxMeters / 1000).toFixed(1)}km`}
-                  </small>
+                  <div className="travel-leg-foot">
+                    <small>
+                      {leg.stops}개 역 이동 · 대기 {minutesText(leg.waitSeconds)}분
+                      {expressTransferNote && ` · ${expressTransferNote}`}
+                      {service.future && " · 장래선"}
+                      {leg.approxMeters > 0 && ` · 개략선형 ${(leg.approxMeters / 1000).toFixed(1)}km`}
+                    </small>
+                    {focusHint}
+                  </div>
                 </div>
               </button>
             </li>
@@ -542,6 +581,7 @@ export function TravelTimePanel({
   const missingStation = [origin, destination].some(endpoint => endpoint && routeFailure(endpoint, network));
   const activeTripId = origin && destination ? tripKey(origin, destination) : null;
   const idle = !origin && !destination;
+  const transitionKey = `${year}-${mode}`;
 
   return (
     <section className="travel-panel" data-expanded={expanded ? "" : undefined} aria-label="연도별 소요시간 예측">
@@ -587,7 +627,7 @@ export function TravelTimePanel({
         {route ? (
           <div className="travel-total" aria-live="polite">
             <strong><AnimatedMinutes seconds={total} /><span>분</span></strong>
-            <div>
+            <div key={transitionKey} className="travel-total-detail">
               <b>{year}년 예상 · {modeLabel}</b>
               <small>{journeyModes(route, network)}</small>
               <YearChangeLine change={yearChange(current, baseline, mode)} />
@@ -638,6 +678,7 @@ export function TravelTimePanel({
             end={endpointLabel(destination,labelNetwork) ?? "도착지"}
             selectedLegIndex={selectedLegIndex}
             onSelectLeg={onSelectLeg}
+            transitionKey={transitionKey}
           />
           {streetStatus && <p className="travel-bus-status" role="status">{streetStatus}</p>}
         </>}
