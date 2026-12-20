@@ -1,8 +1,10 @@
 # 3d-mapx
 
-[English](../README.md) · 한국어
+[English](../README.md) · 한국어 · [라이브 지도](https://map.geuni.me)
 
 수도권의 버스와 지하철이 어디로 다니는지, 새 철도가 개통하면 같은 출퇴근길이 얼마나 달라지는지 살펴보는 3D 지도입니다. 지상에서는 버스 한 대의 노선을 따라가고, 지하에서는 환승역에 모이는 선로를 내려다볼 수 있습니다.
+
+라이브 지도는 [map.geuni.me](https://map.geuni.me)에서 바로 열어 볼 수 있습니다.
 
 ![한강을 중심으로 서울의 버스와 철도 노선이 펼쳐진 지도](transit-motion/wide-day.webp)
 
@@ -16,7 +18,7 @@
 
 ## 데모
 
-지상에서 버스와 열차가 함께 움직이는 모습부터 환승역 아래 터널을 달리는 장면까지, 실제 앱에서 촬영했습니다.
+지상에서 버스와 열차가 함께 움직이는 모습부터 환승역 아래 터널을 달리는 장면까지, 실제 앱에서 촬영했습니다. 연도별 상계 → 삼성 소요시간 재생은 [https://map.geuni.me/?timeline=play](https://map.geuni.me/?timeline=play)에서 바로 볼 수 있습니다.
 
 <details>
 <summary>32초 지도 데모 재생</summary>
@@ -112,14 +114,19 @@ Web Mercator 전역 좌표는 `[0, 1]` 범위이므로 상세 배율(`z16+`)에�
 
 ## 실행과 빌드
 
-Node.js 22.13 이상과 pnpm 11.9.0을 준비한 뒤 프로젝트 폴더에서 실행하세요.
+Node.js 24와 pnpm 11.9.0을 준비한 뒤 프로젝트 폴더에서 실행하세요.
 
 ```sh
 pnpm install
 pnpm dev
 ```
 
-터미널에 표시된 로컬 주소를 여세요. 주소 뒤에 `/?timeline=play`를 붙이면 상계역에서 삼성역까지의 연도별 소요시간이 재생됩니다. 기본 지도와 시간표 재생은 API 키 없이 사용할 수 있습니다. 2호선 실시간 위치 보정에는 [서울시 API 키 설정](train-operations.md#2호선-실시간-위치-연동)이 필요합니다.
+터미널에 표시된 로컬 주소를 여세요. 주소 뒤에 `/?timeline=play`를 붙이면 상계역에서 삼성역까지의 연도별 소요시간이 재생되며, 라이브 주소 [https://map.geuni.me/?timeline=play](https://map.geuni.me/?timeline=play)에서도 바로 볼 수 있습니다.
+
+기본 지도와 시간표 재생은 키 없이 동작합니다. 선택 환경변수는 [`.env.example`](../.env.example)에 정리되어 있습니다.
+
+- `SEOUL_SUBWAY_API_KEY`: 2호선 실시간 위치 보정용 서버 전용 키 ([서울시 API 키 설정](train-operations.md#2호선-실시간-위치-연동))
+- `VITE_GA_MEASUREMENT_ID`: 프로덕션 빌드 시 GA4 주입용 측정 ID
 
 배포용 결과물을 `dist/`에 만들고 로컬에서 미리 보려면 다음을 실행하세요.
 

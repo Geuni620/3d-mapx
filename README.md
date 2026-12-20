@@ -1,8 +1,10 @@
 # 3d-mapx
 
-English · [한국어](docs/readme-ko.md)
+English · [한국어](docs/readme-ko.md) · [Live Map](https://map.geuni.me)
 
 3d-mapx is a 3D map of the buses and trains of the Seoul Capital Area, and a tool for seeing how planned railways will change a journey. Follow a bus on its route, look beneath a subway interchange, or compare the same trip in 2026, 2030, 2035 and 2040.
+
+Open the live map directly at [map.geuni.me](https://map.geuni.me).
 
 ![Seoul’s bus and rail network on both sides of the Han River](docs/transit-motion/wide-day.webp)
 
@@ -16,7 +18,7 @@ Open **탐색 → 지하 전체 보기** and select **동대문역사문화공�
 
 ## Demo
 
-See the map in motion, from buses and trains above ground to the tunnels below a transfer station.
+See the map in motion, from buses and trains above ground to the tunnels below a transfer station. You can also replay the Sanggye–Samseong commute across scenarios directly at [https://map.geuni.me/?timeline=play](https://map.geuni.me/?timeline=play).
 
 <details>
 <summary>Play the 32-second map walkthrough</summary>
@@ -111,14 +113,19 @@ The [data catalogue](docs/data-sources.md) lists the provider, edition, processi
 
 ## How to Build
 
-Use Node.js 22.13 or later and pnpm 11.9.0. From the project directory, install dependencies and start the development server.
+Use Node.js 24 and pnpm 11.9.0. From the project directory, install dependencies and start the development server.
 
 ```sh
 pnpm install
 pnpm dev
 ```
 
-Open the local address printed in the terminal. Append `/?timeline=play` to replay the Sanggye–Samseong commute across the scenarios. The map and timetable replay work without an API key. Optional live corrections for Line 2 use a [Seoul Open Data API key](docs/train-operations.md#2호선-실시간-위치-연동).
+Open the local address printed in the terminal. Append `/?timeline=play` to replay the Sanggye–Samseong commute across the scenarios, or open [https://map.geuni.me/?timeline=play](https://map.geuni.me/?timeline=play) directly.
+
+The base map and timetable replay work without any keys. Optional environment variables are listed in [`.env.example`](.env.example):
+
+- `SEOUL_SUBWAY_API_KEY`: server-only [Seoul Open Data API key](docs/train-operations.md#2호선-실시간-위치-연동) for optional live position corrections on Line 2.
+- `VITE_GA_MEASUREMENT_ID`: optional Google Analytics 4 measurement ID injected during production builds.
 
 To build the production bundle in `dist/` and preview it locally, run the following commands.
 
