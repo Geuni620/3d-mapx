@@ -1,0 +1,62 @@
+name: Deploy to Vercel
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      pnpm_config_strict_dep_builds: "false"
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+    steps:
+      - name: 배포 시크릿 확인
+        id: check
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          if [ -n "$VERCEL_TOKEN" ] && [ -n "$VERCEL_ORG_ID" ] && [ -n "$VERCEL_PROJECT_ID" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::VERCEL_TOKEN 시크릿이 없어 GitHub Actions 배포를 건너뜁니다. Vercel GitHub App 연동 또는 VERCEL_TOKEN 등록 후 자동 배포됩니다."
+          fi
+      - uses: actions/checkout@v6
+        if: steps.check.outputs.ready == 'true'
+      - uses: pnpm/action-setup@v6
+        if: steps.check.outputs.ready == 'true'
+        with:
+          cache: true
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.ready == 'true'
+        with:
+          node-version: 24
+      - name: 의존성 설치
+        if: steps.check.outputs.ready == 'true'
+        run: pnpm install --frozen-lockfile
+      - name: 배포 전 검사
+        if: steps.check.outputs.ready == 'true'
+        run: |
+          pnpm exec tsc -b
+          pnpm lint
+          pnpm knip
+          pnpm test
+      - name: Vercel 프로덕션 빌드 및 배포
+        if: steps.check.outputs.ready == 'true'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          pnpm dlx vercel@latest pull --yes --environment=production --token="$VERCEL_TOKEN"
+          pnpm dlx vercel@latest build --prod --token="$VERCEL_TOKEN"
+          pnpm dlx vercel@latest deploy --prebuilt --prod --token="$VERCEL_TOKEN"

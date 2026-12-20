@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { GET } from "../api/subway/position.ts";
 import { LINE_2_POSITION_PATH } from "../shared/subway-position.ts";
 import { createSubwayPositionHandler } from "./subway-position.ts";
 
@@ -44,5 +45,18 @@ describe("2호선 실시간 중계", () => {
     expect(await (await handle(url, "GET")).json()).toEqual({ status: "unavailable", reason: "upstream", code });
     await handle(url, "GET");
     expect(fetchUpstream).toHaveBeenCalledTimes(1);
+  });
+
+  it("Vercel GET 어댑터는 SEOUL_SUBWAY_API_KEY가 없으면 200과 unconfigured 상태를 돌려준다", async () => {
+    const previous = process.env.SEOUL_SUBWAY_API_KEY;
+    delete process.env.SEOUL_SUBWAY_API_KEY;
+    try {
+      const response = await GET(new Request(url));
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ status: "unavailable", reason: "unconfigured" });
+    } finally {
+      if (previous === undefined) delete process.env.SEOUL_SUBWAY_API_KEY;
+      else process.env.SEOUL_SUBWAY_API_KEY = previous;
+    }
   });
 });

@@ -38,3 +38,5 @@ jobs:
         run: pnpm knip
       - name: 테스트
         run: pnpm test
+      - name: 프로덕션 빌드
+        run: pnpm build
