@@ -15,10 +15,11 @@ export function Line2RealtimeProvider({ enabled, children, showStatus=true }: { 
   useEffect(() => {
     if (!enabled || mode !== "live") return;
     let active = true;
+    let unconfigured = false;
     let timer: number;
     let request: AbortController | undefined;
     async function poll() {
-      if (!active || document.hidden || request) return;
+      if (!active || unconfigured || document.hidden || request) return;
       request = new AbortController();
       try {
         const response = await fetch(`${LINE_2_POSITION_PATH}?line=${encodeURIComponent("2호선")}`, {
@@ -29,17 +30,23 @@ export function Line2RealtimeProvider({ enabled, children, showStatus=true }: { 
         if (!active) return;
         if (result.status === "ok" && Array.isArray(result.trains)) {
           setAvailable(realtime.update(result.trains, clock.now()) > 0);
-        } else setAvailable(false);
+        } else {
+          // 서버에 인증키가 없으면 시간표 폴백 상태가 바뀌지 않으므로 반복 조회를 멈춘다.
+          if (result.status === "unavailable" && result.reason === "unconfigured") {
+            unconfigured = true;
+          }
+          setAvailable(false);
+        }
       } catch {
         if (active) setAvailable(false);
       } finally {
         request = undefined;
-        if (active) timer = window.setTimeout(poll, POLL_MS);
+        if (active && !unconfigured) timer = window.setTimeout(poll, POLL_MS);
       }
     }
     function onVisibility() {
       window.clearTimeout(timer);
-      if (!document.hidden) void poll();
+      if (!document.hidden && !unconfigured) void poll();
     }
     document.addEventListener("visibilitychange", onVisibility);
     void poll();

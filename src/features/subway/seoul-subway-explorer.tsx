@@ -8,6 +8,7 @@ import type { MapRef } from "react-map-gl/maplibre";
 import { focusedOperatingLine, mapEntry, readMapCamera, selectionUrl, travelEntry } from "../atlas/map-navigation";
 import type { MapThemePreference } from "../../app/seoul-daylight";
 import { createTrainClock, TrainClock } from "../../app/train-clock";
+import { trackEvent } from "../../app/analytics";
 import { readLightingPreset } from "../cinematic/lighting-preset";
 import { nextThemePreference, readThemePreference, resolveMapTheme, saveThemePreference, THEME_OPTIONS } from "./map-theme-preference";
 import { readTrains, trainsUrl } from "./map-motion-url";
@@ -43,6 +44,7 @@ export function SeoulSubwayExplorer() {
     if (vehicles) url.searchParams.delete("vehicles");
     else url.searchParams.set("vehicles", "1");
     history.replaceState(history.state, "", url);
+    trackEvent("bus_vehicles_toggle", { enabled: !vehicles });
     setVehicles(!vehicles);
   }
   function togglePlans() {
@@ -50,6 +52,7 @@ export function SeoulSubwayExplorer() {
     if (plans) url.searchParams.delete("plans");
     else url.searchParams.set("plans", "1");
     history.replaceState(history.state, "", url);
+    trackEvent("future_plans_toggle", { enabled: !plans });
     setPlans(!plans);
   }
   const [travel,setTravel]=useState(()=>travelEntry(location.search));
@@ -88,6 +91,7 @@ export function SeoulSubwayExplorer() {
     url.searchParams.delete("close");
     url.searchParams.delete("cab");
     history.replaceState(history.state, "", url);
+    trackEvent("xray_mode_open");
     setXray(true);
   }
   function syncDroneUrl(next:boolean) {
@@ -108,6 +112,7 @@ export function SeoulSubwayExplorer() {
     closeXray();
     setTravel(false);
     syncDroneUrl(true);
+    trackEvent("drone_mode_open");
     setDrone(true);
   }
   const openDroneRef = useRef(openDrone);
@@ -230,6 +235,7 @@ export function SeoulSubwayExplorer() {
         mapReference:entry.reference,mapCloseup:entry.closeup},"",location.href);
       history.pushState({fromMap:true},"",url);
     } else history.replaceState(null,"",url);
+    if (next) trackEvent("map_select", { kind: next.kind, id: next.id });
     setEntry({selection:next,reference:boarding?"boarding":"",closeup:boarding,camera:undefined});
   }
   function toggleTravel() {
@@ -240,6 +246,7 @@ export function SeoulSubwayExplorer() {
     if (leftPanel !== "none") setLeftPanel("none");
     if (entry.selection) select(null);
     else if (inspection.request) inspect(null);
+    trackEvent("travel_mode_open");
     setTravel(true);
   }
   function changeReference(key:string,close:boolean) {
