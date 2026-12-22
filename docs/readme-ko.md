@@ -14,7 +14,7 @@
 
 ### 대표 장면: 지하 환승역 X-ray 전환
 
-**탐색 → 지하 전체 보기**에서 **동대문역사문화공원**을 선택하면 지상 도로·건물 지도가 반투명하게 열리면서 지하 단면으로 전환됩니다. **2호선(지하 2층, 레일 심도 15.1m) · 4호선(지하 3층, 22.36m) · 5호선(지하 5층, 30.39m)** 터널 튜브가 공식 레일 심도에 맞춰 다층으로 교차하고, 공표 시간표와 2호선 실시간 보정 시계로 달리는 3D 열차가 같은 WebGL2 깊이 버퍼 안에서 동시에 주행합니다.
+**보기 → 지하 X-ray**를 켠 뒤 하단 도크(**전체 · 동대문 · 종로3가 · 왕십리 · 고속터미널**)에서 **동대문**(동대문역사문화공원)을 선택하면 지상 도로·건물 지도가 반투명하게 열리면서 지하 단면으로 전환됩니다. **2호선(지하 2층, 레일 심도 15.1m) · 4호선(지하 3층, 22.36m) · 5호선(지하 5층, 30.39m)** 터널 튜브가 공식 레일 심도에 맞춰 다층으로 교차하고, 공표 시간표와 2호선 실시간 보정 시계로 달리는 3D 열차가 같은 WebGL2 깊이 버퍼 안에서 동시에 주행합니다.
 
 ## 데모
 
@@ -33,9 +33,12 @@
 
 | 하고 싶은 일 | 지도에서 해보기 |
 | --- | --- |
-| 내가 타는 버스 따라가기 | **탐색 → 버스 운행**을 켜고 지도를 확대한 뒤 버스를 누르세요. 그 차량의 진행 방향에 맞춰 전체 노선과 정류장이 펼쳐집니다. |
-| 환승역 아래 들여다보기 | **탐색 → 지하 전체 보기**에서 **동대문역사문화공원**을 선택하면 2·4·5호선 터널을 살펴볼 수 있습니다. 보기를 닫으면 지상 지도로 돌아갑니다. |
+| 내가 타는 버스 따라가기 | **보기 → 버스 운행**을 켜고 지도를 확대한 뒤 버스를 누르세요. 그 차량의 진행 방향에 맞춰 전체 노선과 정류장이 펼쳐집니다. |
+| 환승역 아래 들여다보기 | **보기 → 지하 X-ray**를 켠 뒤 하단 도크(**전체 · 동대문 · 종로3가 · 왕십리 · 고속터미널**)에서 **동대문**(동대문역사문화공원)을 선택하면 2·4·5호선 터널을 살펴볼 수 있습니다. **Esc**나 닫기 버튼으로 지상 지도로 돌아갑니다. |
 | 장래 철도가 내 경로에 미치는 영향 보기 | **소요시간**에서 출발지와 도착지를 정하고 2026·2030·2035·2040년을 바꿔 보세요. **계산 근거** 탭에서 해당 경로의 배차·속도·개통 가정을 확인할 수 있습니다. |
+| 열차 따라가기·운전실 시점 | 열차를 누르면 60fps 진행 경로와 남은 정차역이 표시됩니다. **열차 따라가기**(지하 구간은 **지하 X-ray 따라가기**)를 누르면 텔레메트리 HUD와 함께 **운전실** 시점으로 전환할 수 있습니다. |
+| 노선 필터·역 검색 | 좌측 **노선** 범례에서 수도권 24개 노선을 골라 필터링할 수 있습니다. 돋보기 버튼을 누르거나 **`/`** 키를 눌러 역과 장래 철도를 바로 검색하세요. |
+| 테마·내 위치·드론 모드 | 상단 테마 버튼으로 낮·밤·자동(서울 일출·일몰 기준)을 전환하고, 위치 버튼으로 내 주변 역으로 이동할 수 있습니다. `Shift+F`로 드론 비행 모드에 진입하며 `Esc`로 종료합니다. |
 
 ## 한 프레임이 그려지는 구조
 
@@ -55,8 +58,9 @@
 │                       src/features/subway/xray/xray-surface.ts               │
 ├──────────────────────────────────────────────────────────────────────────────┤
 │ 2. Interleaved        MapboxOverlay({ interleaved: true })가 1~8호선 선로,   │
-│    deck.gl 레이어     역 원형 마커, 상세 승강장을 depthTest 활성·depthWrite  │
-│                       비활성으로 그리며 지하 원거리 평면 잘림을 보정         │
+│    deck.gl 레이어     역 원형 마커, 상세 승강장에                            │
+│                       depthCompare: "less-equal", depthWriteEnabled: false   │
+│                       설정을 적용하고 지하 원거리 평면 잘림을 보정           │
 │                       src/features/subway/subway-paths.ts                    │
 ├──────────────────────────────────────────────────────────────────────────────┤
 │ 3. Three.js Custom    공유 WebGLRenderer (autoClear: false, resetState):     │
@@ -98,8 +102,8 @@ Web Mercator 전역 좌표는 `[0, 1]` 범위이므로 상세 배율(`z16+`)에�
 
 ### 4. 성능·에셋 설계와 데이터 엄밀성
 
-- **줌 구간별 지연 로딩**: [`seoul-subway-map.tsx`](../src/components/seoul-subway-map.tsx)는 React 줌 상태 갱신을 주요 임계 구간(`10.75, 12.4, 13, 14.3, 14.5, 15.9, 16.65, 17`)으로 양자화하고, 역사 입체(`Volumes`), 버스(`BusVehicles`), 열차(`MapTrains`), 소요시간(`TravelRoute`), 시네마틱(`CinematicLayer`), X-ray(`XrayOverview`, `TunnelTubes`), 구름 하늘(`cloud-sky`)을 `React.lazy`로 코드 분할합니다. 3D 열차와 터널은 `zoom >= 15.9`(`DETAIL_START`), 3D 버스는 `zoom >= 15`, 역사 입체는 `zoom >= 14.3`에서만 활성화합니다.
-- **프러스텀·영역·거리 컬링**: 터널은 480m 단위 배치로 분할해 시야에 처음 들어올 때만 메시를 생성하고 매 프레임 `Frustum.intersectsBox`와 `1250m` 거리로 컬링합니다. 열차는 여유 경계 컬링과 함께 가시 시 24fps·비가시 시 1fps로 리페인트를 조절하며, 버스는 뷰포트별 노선 시간표 캐시와 차량별 `Frustum.intersectsSphere` 컬링을 적용합니다.
+- **줌 구간별 지연 로딩**: [`seoul-subway-map.tsx`](../src/components/seoul-subway-map.tsx)는 React 줌 상태 갱신을 주요 임계 구간(`10.75, 12.4, 13, 14.3, 14.5, 15.9, 16.65, 17`)으로 양자화하고, 무거운 하위 기능(`Volumes`, `BusVehicles`, `RegionalTrains`, `MapTrains`, `TravelRoute`, `CinematicLayer`, `DroneMode` 등)을 `React.lazy`로 직접 코드 분할합니다. X-ray 화면은 중첩 `React.lazy`([`map-trains.tsx`](../src/components/map-trains.tsx)의 `XrayOverview`·`XrayInspection`, [`xray-overview.tsx`](../src/features/subway/xray/xray-overview.tsx)·[`xray-inspection.tsx`](../src/features/subway/xray/xray-inspection.tsx)의 `TunnelTubes`)로 나누고, [`map-sky.tsx`](../src/components/map-sky.tsx)는 지평선이 보일 때만 `cloud-sky`를 조건부 동적 `import()`로 불러옵니다. 3D 열차와 터널은 `zoom >= 15.9`(`DETAIL_START`), 3D 버스는 `zoom >= 15`, 역사 입체는 `zoom >= 14.3`에서만 활성화합니다.
+- **프러스텀·영역·거리 컬링**: 터널은 480m 단위 배치로 분할해 시야에 처음 들어올 때만 메시를 생성하고 매 프레임 `Frustum.intersectsBox`와 `1250m` 거리로 컬링합니다. 열차는 여유 경계 컬링과 함께 가시 시 60fps·비가시 시 1fps로 리페인트를 조절하며, 버스는 뷰포트별 노선 시간표 캐시와 차량별 `Frustum.intersectsSphere` 컬링을 적용합니다.
 - **GPU Instancing 및 풀링**: 1~8호선 GLB 차량(선두·중간차, 대차, 문 표시등)은 동적 `InstancedMesh`로 일괄 드로우하고([`subway-rolling-stock.ts`](../src/features/subway/subway-rolling-stock.ts)), 2호선 본선은 `Group` 풀을 재사용합니다. 상세 3D 버스는 차체 유형별 `InstancedMesh`로 배치하며([`bus-model.ts`](../src/features/travel-time/bus-model.ts)), 대기 안개 9개 단면도 단일 인스턴스 호출로 처리합니다.
 - **데이터 엄밀성**: 공식 역사 심도·공표 시간표·촬영일이 확인된 2026년 현장 사진과 앱 추정 요소(반경 3.4m 터널 단면, 버스 평균속도 추정 등)를 UI와 문서에서 명확히 구분하며, 원본 출처와 라이선스(자체 코드 MIT, OSM ODbL 1.0, 열차 외형 CC BY-SA 4.0 등)를 [데이터 출처와 이용 조건](data-sources.md)과 [역별 자료 현황](station-coverage-2026.md)에 별도 기록합니다.
 
@@ -110,14 +114,19 @@ Web Mercator 전역 좌표는 `[0, 1]` 범위이므로 상세 배율(`z16+`)에�
 - [데이터 출처와 이용 조건](data-sources.md) — 기능별 원본 링크, 사용한 판본, 가공 과정, 이용 조건, 추정 범위
 - [역별 자료 현황](station-coverage-2026.md) — 역마다 확보한 사진·안내도·승강장 자료
 - [연도별 소요시간 모델](travel-time-model.md) — 소요시간 계산식, 장래선 반영 기준, 한계
+- [렌더링 아키텍처](rendering-architecture.md) — 단일 컨텍스트 합성 순서, RTC 정밀도와 성능 설계
+- [역사 시설과 현장 자료](station-facilities.md) — 역사·승강장·출입구 구성과 2026년 현장 사진·등록 자료 근거
+- [열차·버스 운행 표현](train-operations.md) — 시간표 재생, 2호선 실시간 보정과 버스 추정 경계
 - [프로젝트 비전](../VISION.md) — 제품 방향, 화면 원칙, 다음 개선 순서
 
 ## 실행과 빌드
 
-Node.js 24와 pnpm 11.9.0을 준비한 뒤 프로젝트 폴더에서 실행하세요.
+**기술 스택 · 브라우저**: React 19 · TypeScript · Vite · MapLibre GL · deck.gl · Three.js — WebGL2 필수, 절차적 구름 하늘은 WebGPU 선택(미지원 시 자동 폴백).
+
+Node.js 24와 pnpm 11.9.0을 준비한 뒤 프로젝트 폴더에서 실행하세요. pnpm 11은 기본값(`strict-dep-builds`)으로 승인되지 않은 의존성 빌드 스크립트를 차단하므로 환경변수를 함께 지정해 설치합니다.
 
 ```sh
-pnpm install
+pnpm_config_strict_dep_builds=false pnpm install
 pnpm dev
 ```
 
@@ -128,12 +137,21 @@ pnpm dev
 - `SEOUL_SUBWAY_API_KEY`: 2호선 실시간 위치 보정용 서버 전용 키 ([서울시 API 키 설정](train-operations.md#2호선-실시간-위치-연동))
 - `VITE_GA_MEASUREMENT_ID`: 프로덕션 빌드 시 GA4 주입용 측정 ID
 
-배포용 결과물을 `dist/`에 만들고 로컬에서 미리 보려면 다음을 실행하세요.
+### 검증 · Storybook · 프로덕션 빌드
 
 ```sh
-pnpm build
-pnpm preview
+pnpm exec tsc -b   # TypeScript 타입 검사
+pnpm lint          # Oxlint (경고 포함 실패)
+pnpm knip          # 미사용 파일·의존성·export 점검
+pnpm test          # Vitest 단위 테스트
+pnpm storybook     # Storybook 개발 서버 (포트 6006)
+pnpm build         # dist/ 프로덕션 번들 생성
+pnpm preview       # 프로덕션 번들 로컬 미리보기
 ```
+
+### 배포 구조
+
+프로덕션은 **Vercel** 서울 리전(`icn1`, [`vercel.json`](../vercel.json))에 배포되며, 2호선 실시간 보정 요청은 [`/api/subway/position`](../api/subway/position.ts) 서버리스 프록시로 전달합니다. `main` 브랜치 푸시 시 GitHub Actions([`deploy.yml`](../.github/workflows/deploy.yml))가 검사를 통과한 빌드를 자동 배포합니다.
 
 ## 라이선스
 

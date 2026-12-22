@@ -14,7 +14,7 @@ Open the live map directly at [map.geuni.me](https://map.geuni.me).
 
 ### Signature Scene: Underground Interchange X-Ray
 
-Open **탐색 → 지하 전체 보기** and select **동대문역사문화공원** (Dongdaemun History & Culture Park) to watch the surface street map fade into a subterranean cross-section. **Lines 2 (B2, 15.1 m rail depth), 4 (B3, 22.36 m), and 5 (B5, 30.39 m)** stack at their recorded rail elevations inside translucent 3D tunnel tubes, while timetable-driven and live-corrected 3D trains run through all three levels simultaneously in the same WebGL2 depth buffer.
+Open **보기** (View), turn on **지하 X-ray**, and select **동대문** (Dongdaemun History & Culture Park) from the bottom dock (**전체 · 동대문 · 종로3가 · 왕십리 · 고속터미널**) to watch the surface street map fade into a subterranean cross-section. **Lines 2 (B2, 15.1 m rail depth), 4 (B3, 22.36 m), and 5 (B5, 30.39 m)** stack at their recorded rail elevations inside translucent 3D tunnel tubes, while timetable-driven and live-corrected 3D trains run through all three levels simultaneously in the same WebGL2 depth buffer.
 
 ## Demo
 
@@ -35,9 +35,12 @@ The map controls are in Korean. These labels will help you find each view.
 
 | To… | Use these controls |
 | --- | --- |
-| Follow a bus | Open **탐색** (Explore), turn on **버스 운행**, zoom in and select a bus. Its route and stops appear for the selected direction. |
-| Look inside an interchange | Open **탐색 → 지하 전체 보기** and choose **동대문역사문화공원** (Dongdaemun History & Culture Park) to see the tunnels for Lines 2, 4 and 5. Close the view to return to the surface. |
+| Follow a bus | Open **보기** (View), turn on **버스 운행**, zoom in and select a bus. Its route and stops appear for the selected direction. |
+| Look inside an interchange | Open **보기 → 지하 X-ray**, then pick **동대문** (Dongdaemun History & Culture Park) from the bottom dock (**전체 · 동대문 · 종로3가 · 왕십리 · 고속터미널**) to see the tunnels for Lines 2, 4 and 5. Press **Esc** or close the dock to return to the surface. |
 | Compare a commute | Open **소요시간**, select your origin and destination, then switch between 2026, 2030, 2035 and 2040. **계산 근거** explains the estimate for your route. |
+| Follow a train & cab view | Click any train to see its 60 fps progress path and remaining stops, then select **열차 따라가기** (or **지하 X-ray 따라가기** underground) for the telemetry HUD and **운전실** (cab) view. |
+| Filter lines & search | Use the **노선** (Lines) legend on the left to filter the 24 capital-area lines, or click the search icon (or press **`/`**) to search stations and planned railways. |
+| Theme, location & drone mode | Cycle the top theme button between Day (**낮**), Night (**밤**), and Auto (**자동**, Seoul sunrise/sunset), use the location button to jump to nearby stations, or press **`Shift+F`** for drone flight mode (**`Esc`** to exit). |
 
 ## How a Frame Is Made
 
@@ -57,8 +60,9 @@ The map controls are in Korean. These labels will help you find each view.
 │                       src/features/subway/xray/xray-surface.ts                 │
 ├──────────────────────────────────────────────────────────────────────────────┤
 │ 2. Interleaved        MapboxOverlay({ interleaved: true }) renders 1–8 rail  │
-│    deck.gl Layers     paths, station circles & platforms with depthTest on,  │
-│                       depthWrite off, and underground far-plane clamping     │
+│    deck.gl Layers     paths, station circles & platforms with                │
+│                       depthCompare: "less-equal", depthWriteEnabled: false,  │
+│                       and underground far-plane clamping                     │
 │                       src/features/subway/subway-paths.ts                    │
 ├──────────────────────────────────────────────────────────────────────────────┤
 │ 3. Three.js Custom    Shared WebGLRenderer (autoClear: false, resetState):   │
@@ -100,23 +104,33 @@ Web Mercator world coordinates sit in `[0, 1]`, where 32-bit floats on the GPU l
 
 ### 4. Performance, Assets & Data Rigor
 
-- **Zoom-band lazy loading**: [`seoul-subway-map.tsx`](src/components/seoul-subway-map.tsx) quantizes React zoom updates to discrete visual thresholds (`10.75, 12.4, 13, 14.3, 14.5, 15.9, 16.65, 17`) and code-splits heavy subsystems (`Volumes`, `BusVehicles`, `MapTrains`, `TravelRoute`, `CinematicLayer`, `XrayOverview`, `TunnelTubes`, `cloud-sky`) via `React.lazy`. 3D rolling stock and tunnels activate only at `zoom >= 15.9` (`DETAIL_START`), 3D buses at `zoom >= 15`, and station volumes at `zoom >= 14.3`.
-- **Frustum, bounds & distance culling**: tunnel geometry is indexed into 480 m batches, lazily meshed on first view, and culled each frame by `Frustum.intersectsBox` and `1250 m` eye distance; trains use padded viewport bounds with 24 fps active / 1 fps idle repaint scheduling; buses cache per-viewport route schedules and cull each vehicle with `Frustum.intersectsSphere`.
+- **Zoom-band lazy loading**: [`seoul-subway-map.tsx`](src/components/seoul-subway-map.tsx) quantizes React zoom updates to discrete visual thresholds (`10.75, 12.4, 13, 14.3, 14.5, 15.9, 16.65, 17`) and code-splits heavy subsystems directly via `React.lazy` (`Volumes`, `BusVehicles`, `RegionalTrains`, `MapTrains`, `TravelRoute`, `CinematicLayer`, `DroneMode`, etc.), with nested `React.lazy` boundaries for `XrayOverview` / `XrayInspection` (in [`map-trains.tsx`](src/components/map-trains.tsx)) and `TunnelTubes` (in [`xray-overview.tsx`](src/features/subway/xray/xray-overview.tsx) and [`xray-inspection.tsx`](src/features/subway/xray/xray-inspection.tsx)), plus conditional dynamic `import()` for `cloud-sky` in [`map-sky.tsx`](src/components/map-sky.tsx) only when the horizon is visible. 3D rolling stock and tunnels activate only at `zoom >= 15.9` (`DETAIL_START`), 3D buses at `zoom >= 15`, and station volumes at `zoom >= 14.3`.
+- **Frustum, bounds & distance culling**: tunnel geometry is indexed into 480 m batches, lazily meshed on first view, and culled each frame by `Frustum.intersectsBox` and `1250 m` eye distance; trains use padded viewport bounds with 60 fps active / 1 fps idle repaint scheduling; buses cache per-viewport route schedules and cull each vehicle with `Frustum.intersectsSphere`.
 - **GPU instancing & pooling**: Lines 1–8 GLB rolling stock (cabs, trailers, bogies, door indicator lamps) render via dynamic `InstancedMesh` batches ([`subway-rolling-stock.ts`](src/features/subway/subway-rolling-stock.ts)), Line 2 cars reuse a cloned `Group` pool, detailed 3D buses batch per body type via `InstancedMesh` ([`bus-model.ts`](src/features/travel-time/bus-model.ts)), and ground haze draws 9 slices in one instanced call.
-- **Data rigor & provenance**: official rail depths, published timetables, and dated 2026 field photos are strictly separated from visual approximations (such as the 3.4 m tunnel tube cross-section or bus speed estimates) and tracked per dataset with original licenses in [`docs/data-sources.md`](docs/data-sources.md) and [`docs/station-coverage-2026.md`](docs/station-coverage-2026.md).
+- **Data rigor & provenance**: official rail depths, published timetables, and dated 2026 field photos are strictly separated from visual approximations (such as the 3.4 m-radius tunnel tube cross-section or bus speed estimates) and tracked per dataset with original licenses in [`docs/data-sources.md`](docs/data-sources.md) and [`docs/station-coverage-2026.md`](docs/station-coverage-2026.md).
 
 ## About Data
 
 The map covers **24 rail lines and 800 station entries**, counting interchanges once per line. Rail movements use published timetables, with optional live station-level corrections on Line 2. Bus routes and stops come from Seoul and Gyeonggi public records. Moving bus positions are estimated from service intervals and average speeds. Streets and tracks use OpenStreetMap geometry. Future travel times depend on which planned lines open in each scenario.
 
-The [data catalogue](docs/data-sources.md) lists the provider, edition, processing steps, terms of use and known gaps for each dataset. [Station coverage](docs/station-coverage-2026.md) lists available photos, official guides and platform records. Both documents are in Korean.
+Additional project and dataset documentation (all in Korean):
+
+- [Data catalogue](docs/data-sources.md) — provider, edition, processing steps, terms of use and known gaps per dataset
+- [Station coverage](docs/station-coverage-2026.md) — available 2026 field photos, official guides and platform records
+- [Travel-time model](docs/travel-time-model.md) — yearly calculation formulas, planned-line opening criteria and limits
+- [Rendering architecture](docs/rendering-architecture.md) — single-context frame composition, RTC precision and performance design
+- [Station facilities](docs/station-facilities.md) — how stations, platforms, exits and 2026 field photos are modeled
+- [Train & bus operations](docs/train-operations.md) — timetable replay, Line 2 live corrections and bus estimation boundaries
+- [Project vision](VISION.md) — product direction, screen principles and roadmap
 
 ## How to Build
 
-Use Node.js 24 and pnpm 11.9.0. From the project directory, install dependencies and start the development server.
+**Stack & browser**: React 19 · TypeScript · Vite · MapLibre GL · deck.gl · Three.js — WebGL2 required; WebGPU optional for the procedural cloud sky with automatic fallback.
+
+Use Node.js 24 and pnpm 11.9.0. Because pnpm 11 blocks unapproved dependency build scripts (`strict-dep-builds`) by default, install with `pnpm_config_strict_dep_builds=false` and start the development server:
 
 ```sh
-pnpm install
+pnpm_config_strict_dep_builds=false pnpm install
 pnpm dev
 ```
 
@@ -127,12 +141,21 @@ The base map and timetable replay work without any keys. Optional environment va
 - `SEOUL_SUBWAY_API_KEY`: server-only [Seoul Open Data API key](docs/train-operations.md#2호선-실시간-위치-연동) for optional live position corrections on Line 2.
 - `VITE_GA_MEASUREMENT_ID`: optional Google Analytics 4 measurement ID injected during production builds.
 
-To build the production bundle in `dist/` and preview it locally, run the following commands.
+### Checks, Storybook & Production Build
 
 ```sh
-pnpm build
-pnpm preview
+pnpm exec tsc -b   # TypeScript type check
+pnpm lint          # Oxlint (--deny-warnings)
+pnpm knip          # Unused files, dependencies & exports
+pnpm test          # Vitest unit tests
+pnpm storybook     # Component explorer on port 6006
+pnpm build         # Production bundle in dist/
+pnpm preview       # Preview the production bundle locally
 ```
+
+### Deployment
+
+Production is hosted on **Vercel** (`icn1`, configured in [`vercel.json`](vercel.json)) alongside the [`/api/subway/position`](api/subway/position.ts) serverless proxy for Line 2 live data. Pushes to `main` are verified and deployed automatically via GitHub Actions ([`deploy.yml`](.github/workflows/deploy.yml)).
 
 ## License
 
