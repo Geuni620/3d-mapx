@@ -30,6 +30,7 @@ import {
   LINE_2_MAIN_CAR_COUNT,
   type SubwayTrainModel,
 } from "./subway-train-model";
+import { getGroundState, groundCovers } from "../ground-spike/ground-state";
 
 const LINE_2_COLOR = SUBWAY_LINE_COLORS[2];
 export interface TrainLayerBounds {
@@ -116,6 +117,8 @@ export function createSubwayTrainCustomLayer({
       return false;
     }
     const { trains, timestamp } = line2;
+    // 바닥 재질 시험(?ground=1)이 깐 구역. 없으면 null이다.
+    const ground = getGroundState();
     let visible = 0;
     for (const train of trains) {
       const motion = train.getMotion(timestamp);
@@ -141,7 +144,10 @@ export function createSubwayTrainCustomLayer({
       const doors = getDoorCycle(timestamp, side ? event : null);
       state.carPoses.forEach((pose, carIndex) => {
         const car = root.children[carIndex];
-        prototype!.setUnderground(car, train.sampler.trackPositionAt?.(pose.distanceMeters) === "underground");
+        const underground = train.sampler.trackPositionAt?.(pose.distanceMeters) === "underground";
+        // 바닥이 실제 지면처럼 깔린 곳에서는 땅속 칸을 그리지 않는다. 그리면 길 위를 달리는 것으로 읽힌다.
+        car.visible = !(underground && ground && groundCovers(ground, pose.coordinate[0], pose.coordinate[1], ground.rim));
+        prototype!.setUnderground(car, underground);
         const { altitude, pitch } = getSubwayCarElevation(train.sampler, pose.distanceMeters);
         const coordinate = MercatorCoordinate.fromLngLat(
           { lng: pose.coordinate[0], lat: pose.coordinate[1] },
