@@ -1,0 +1,10 @@
+{
+  "source": "OpenStreetMap API 0.6 (relation 18828088·18828089의 정차 위치와 선로)",
+  "license": "ODbL-1.0 © OpenStreetMap contributors",
+  "fetchedAt": "2026-12-25",
+  "note": "승강장 층 등록자료와 실측 깊이가 없는 역 가운데, 정차 위치(railway=stop)가 tunnel=yes 선로 위에 놓인 역. 바닥 재질 시험 13개 구역 안의 역만 확인했다.",
+  "stations": {
+    "GTXA:연신내": { "stops": ["node/12455789591", "node/12455789592"], "tracks": ["way/923712311", "way/923712312"], "tunnel": "yes", "layer": -6 },
+    "GTXA:서울역": { "stops": ["node/12455789593", "node/12455789594"], "tracks": ["way/923712311", "way/923712312"], "tunnel": "yes", "layer": -6 }
+  }
+}
