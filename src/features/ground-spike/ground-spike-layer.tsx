@@ -1,10 +1,9 @@
 import { useEffect, useRef } from "react";
 import { useMap } from "react-map-gl/maplibre";
-import { MercatorCoordinate, type CustomLayerInterface, type Map as LibreMap } from "maplibre-gl";
+import type { CustomLayerInterface, Map as LibreMap } from "maplibre-gl";
 import {
-  BufferAttribute, BufferGeometry, Camera, Color, DataTexture, DataUtils, DoubleSide, FloatType, HalfFloatType,
-  LinearFilter, Matrix4, Mesh, RGBAFormat, RGFormat, Scene, ShaderMaterial, Vector3,
-  type PixelFormat, type WebGLRenderer,
+  BufferAttribute, BufferGeometry, Camera, Color, DataTexture, DoubleSide, HalfFloatType, LinearFilter, Matrix4, Mesh,
+  RGBAFormat, RGFormat, Scene, ShaderMaterial, Vector3, Vector4, type PixelFormat, type WebGLRenderer,
 } from "three";
 import { BUILDING_LAYER_ID } from "../../app/map-style";
 import type { MapTheme } from "../../app/seoul-daylight";
@@ -13,214 +12,327 @@ import { lightingProfiles, sunDirection, type LightingTime } from "../cinematic/
 import { canopyByEntrance } from "../subway/station-canopies";
 import { FACILITIES, facilityStationIds } from "../subway/station-facilities";
 import { publicEntrance } from "../subway/station-public-metrics";
-import {
-  buildingDistance, carveEntranceIslands, kerbsideEntrances, type EntrancePose, type EntranceSpot,
-} from "./ground-entrances";
-import {
-  ALONG_PERIOD, FIELD_HALF_SPAN, FIELD_SIZE, LANE_WIDTH, bakeGroundField, type GroundField, type OsmElement,
-} from "./ground-field";
-import { GROUND_SITES, nearestGroundSite, siteDataUrl, type GroundSite } from "./ground-sites";
-import { setGroundState, type GroundEntrance } from "./ground-state";
+import type { BakeRequest, BakeResult, EntranceInput } from "./ground-bake-worker";
+import { CELL_INNER, CELL_TEXELS, MAX_LEVEL, MIN_LEVEL, cellFrame, cellId, groundTilesUrl, type CellFrame } from "./ground-cells";
+import { ALONG_PERIOD } from "./ground-field";
+import { LANE_WIDTH } from "./ground-roads";
+import { GROUND_SITES } from "./ground-sites";
+import { GROUND_SOLID_ZOOM, setGroundState, type GroundEntrance } from "./ground-state";
+import { mercatorMeters, mercatorOf } from "./ground-tile-codec";
 import groundFragmentShader from "./ground.frag.glsl?raw";
 import groundVertexShader from "./ground.vert.glsl?raw";
 
-// 바닥 재질 시험. 역 둘레 약 280m의 차도와 보도를 OSM 도로 중심선에서 만들어 건물 아래에 깐다.
+// 바닥 재질 시험. 수도권 OSM 도로 조각(public/ground-tiles)에서 차도와 보도를 구워 건물 아래에 깐다.
+// 화면에 걸친 땅을 칸으로 나눠 워커에서 굽고, 다 된 칸부터 이어 붙인다. 가까운 칸은 잘게, 먼 칸은 크게 굽는다.
 const LAYER_ID = "ground-spike";
 /** 건물이 서기 시작하는 줌부터 서서히 나타난다. */
 const FADE_ZOOM = [14.8, 15.6] as const;
-/** 지도 중심이 구역 기준점에서 이 거리(m) 안에 들어오면 그 구역으로 바꾼다. */
-const SWITCH_RANGE = 1500;
-/** 바닥이 절반 넘게 덮는 반경과 거의 다 사라지는 반경의 비율. 셰이더가 0.80~0.98 구간에서 바닥을 흐린다. */
-const SOLID_REACH = 0.89, RIM_REACH = 0.95;
+/** 지도 중심에서 이 거리(m) 밖의 땅은 굽지 않는다. 기울인 화면의 먼 쪽은 기존 지도가 그대로 보인다. */
+const FAR = 3200;
+/** 칸의 텍셀이 화면 픽셀의 이 배수보다 크게 보이면 한 단계 잘게 굽는다. */
+const DETAIL = 1.6;
+/** 한 화면에 그리는 칸의 상한. 넘으면 먼 칸부터 큰 칸으로 바꾼다. 칸 하나가 그래픽 메모리 약 9MB다. */
+const DRAWN_LIMIT = 36;
+/** 들고 있는 칸의 상한. 넘으면 오래 안 쓴 칸부터 버린다. */
+const CACHE_LIMIT = 56;
+/** 새로 구운 칸이 나타나는 시간(ms). 아래에 깔린 큰 칸 위로 겹쳐 오르므로 깜빡이지 않는다. */
+const FADE_MS = 280;
+/** 다시 놓은 출입구를 모아서 알리는 간격(ms). */
+const PUBLISH_MS = 160;
+/** 무늬 좌표의 기준점에서 이만큼(m) 멀어지면 기준점을 옮긴다. 멀수록 셰이더의 실수 정밀도가 떨어져 잔무늬가 뭉개진다. */
+const PATTERN_RANGE = 6000;
 
-interface Baked {
-  field: GroundField;
-  /** 보도로 옮길 수 있는 출입구. 섬이나 내민 보도에 이미 자리 잡은 것은 빠져 있다. */
-  spots: EntranceSpot[];
-  /** 도로 가운데 섬에 다시 놓은 출입구. */
-  islands: EntrancePose[];
-  local: (lon: number, lat: number) => [number, number];
-  lngLat: (x: number, z: number) => [number, number];
+interface Cell {
+  id: string; level: number; x: number; y: number; frame: CellFrame;
+  state: "idle" | "baking" | "ready";
+  /** 차도도 보도도 없는 칸은 다 구워도 그릴 것이 없다. */
+  mesh?: Mesh<BufferGeometry, ShaderMaterial>;
+  textures: DataTexture[];
+  /** 칸의 0~1 좌표를 메르카토르 좌표로 옮기는 행렬. */
+  model: Matrix4;
+  /** 처음 그린 시각(ms). 0이면 아직 그린 적이 없다. */
+  shownAt: number;
+  /** 마지막으로 필요했던 프레임과 그때의 굽는 순서(작을수록 먼저). */
+  wantedAt: number; rank: number;
 }
 
-let baking: { id: string; baked: Promise<Baked> } | undefined;
+let entranceBuckets: Map<string, EntranceInput[]> | undefined;
 
-/** 구역 안의 역 출입구. 차도에 걸친 곳을 찾으려고 바닥과 같은 좌표로 옮겨 둔다. */
-function entranceSpots(local: (lon: number, lat: number) => [number, number]) {
-  const spots = new Map<string, EntranceSpot>();
-  for (const feature of FACILITIES.features) {
-    if (feature.properties.kind !== "entrance" || feature.geometry.type !== "Point") continue;
-    const [x, z] = local(feature.geometry.coordinates[0], feature.geometry.coordinates[1]);
-    // 바닥이 흐려지기 시작하는 곳 바깥의 출입구는 다루지 않는다.
-    if (Math.hypot(x, z) > FIELD_HALF_SPAN * 0.94) continue;
-    const width = publicEntrance(facilityStationIds(feature), feature.properties.ref)?.width ?? 3.1;
-    const canopy = canopyByEntrance.get(feature.properties.osm)?.geometry.coordinates[0].map(([lon, lat]) => local(lon, lat));
-    spots.set(feature.properties.osm, { id: feature.properties.osm, x, z, width, canopy });
-  }
-  return [...spots.values()];
-}
-
-/** 지도에 실린 건물 바닥의 바깥 고리(로컬 미터). 구역에 걸친 것만 고른다. */
-function buildingRings(map: LibreMap, local: Baked["local"]) {
-  const layer = map.getLayer(BUILDING_LAYER_ID), rings: [number, number][][] = [];
-  if (!layer) return rings;
-  const features = map.querySourceFeatures(layer.source, { sourceLayer: layer.sourceLayer, filter: map.getFilter(BUILDING_LAYER_ID) ?? undefined });
-  for (const { geometry } of features) {
-    const polygons = geometry.type === "Polygon" ? [geometry.coordinates] : geometry.type === "MultiPolygon" ? geometry.coordinates : [];
-    for (const polygon of polygons) {
-      const ring = polygon[0].map(([lon, lat]) => local(lon, lat));
-      if (ring.some(([x, z]) => Math.abs(x) < FIELD_HALF_SPAN && Math.abs(z) < FIELD_HALF_SPAN)) rings.push(ring);
+/** 가장 잘게 굽는 칸과 그 둘레 여덟 칸에 놓인 역 출입구. */
+function entrancesAround(x: number, y: number) {
+  if (!entranceBuckets) {
+    const byId = new Map<string, { key: string; entrance: EntranceInput }>(), scale = 2 ** MAX_LEVEL;
+    for (const feature of FACILITIES.features) {
+      if (feature.properties.kind !== "entrance" || feature.geometry.type !== "Point") continue;
+      const [lon, lat] = feature.geometry.coordinates, [mx, my] = mercatorOf(lon, lat);
+      const width = publicEntrance(facilityStationIds(feature), feature.properties.ref)?.width ?? 3.1;
+      const canopy = canopyByEntrance.get(feature.properties.osm)?.geometry.coordinates[0].map(([canopyLon, canopyLat]): [number, number] => [canopyLon, canopyLat]);
+      byId.set(feature.properties.osm, { key: cellId(MAX_LEVEL, Math.floor(mx * scale), Math.floor(my * scale)), entrance: { id: feature.properties.osm, lon, lat, width, canopy } });
+    }
+    entranceBuckets = new Map();
+    for (const { key, entrance } of byId.values()) {
+      const list = entranceBuckets.get(key);
+      if (list) list.push(entrance); else entranceBuckets.set(key, [entrance]);
     }
   }
-  return rings;
-}
-
-// 구운 결과 한 벌이 수십 MB라 마지막 구역 하나만 들고 있는다. 스타일이 다시 실려 레이어를 새로 붙여도 다시 쓴다.
-function loadField(site: GroundSite) {
-  if (baking?.id === site.id) return baking.baked;
-  const baked = siteDataUrl(site).then(url => fetch(url)).then(response => response.json()).then((osm: { elements: OsmElement[] }): Baked => {
-    const origin = MercatorCoordinate.fromLngLat(site.anchor), scale = origin.meterInMercatorCoordinateUnits();
-    const local = (lon: number, lat: number): [number, number] => {
-      const point = MercatorCoordinate.fromLngLat([lon, lat]);
-      return [(point.x - origin.x) / scale, (point.y - origin.y) / scale];
-    };
-    const lngLat = (x: number, z: number): [number, number] => {
-      const at = new MercatorCoordinate(origin.x + x * scale, origin.y + z * scale).toLngLat();
-      return [at.lng, at.lat];
-    };
-    const started = performance.now();
-    const field = bakeGroundField(osm.elements, local), spots = entranceSpots(local);
-    // 실측 캐노피가 선 출입구와 도로 가운데 승강장으로 나오는 출입구는 여기서 바닥을 고쳐 맞춘다. 보도로 옮길 자리는 건물 자료가 실린 뒤 레이어가 정한다.
-    const islands = carveEntranceIslands(field, spots);
-    field.stats.bakeMs = Math.round(performance.now() - started);
-    field.stats.entranceIslands = islands.count;
-    field.stats.kerbExtensions = islands.extended;
-    return { field, spots: spots.filter(spot => !islands.settled.has(spot.id)), islands: islands.poses, local, lngLat };
-  });
-  baking = { id: site.id, baked };
-  return baked;
+  const found: EntranceInput[] = [];
+  for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) found.push(...(entranceBuckets.get(cellId(MAX_LEVEL, x + dx, y + dy)) ?? []));
+  return found;
 }
 
 function createGroundLayer() {
-  const uniforms = {
-    fieldA: { value: null as DataTexture | null }, fieldB: { value: null as DataTexture | null },
-    fieldC: { value: null as DataTexture | null }, fieldD: { value: null as DataTexture | null },
-    fieldE: { value: null as DataTexture | null },
-    eye: { value: new Vector3() }, sunDirection: { value: new Vector3(0, 1, 0) },
-    sunLight: { value: new Color() }, skyLight: { value: new Color() }, skyColor: { value: new Color() },
-    lampLight: { value: new Color(0, 0, 0) }, fade: { value: 0 }, grain: { value: 0 },
+  // 빛은 모든 칸이 같은 값을 본다.
+  const shared = {
+    sunDirection: { value: new Vector3(0, 1, 0) }, sunLight: { value: new Color() }, skyLight: { value: new Color() },
+    skyColor: { value: new Color() }, lampLight: { value: new Color(0, 0, 0) }, grain: { value: 0 },
   };
-  const material = new ShaderMaterial({
-    uniforms, vertexShader: groundVertexShader, fragmentShader: groundFragmentShader,
-    // 깊이를 쓰지 않아 뒤에 그리는 건물과 열차가 그대로 위에 놓인다.
-    transparent: true, depthWrite: false, side: DoubleSide, toneMapped: false,
-    defines: {
-      HALF_SPAN: FIELD_HALF_SPAN.toFixed(1), FIELD_SIZE: FIELD_SIZE.toFixed(1),
-      LANE_WIDTH: LANE_WIDTH.toFixed(2), ALONG_PERIOD: ALONG_PERIOD.toFixed(1),
-    },
-  });
-  const geometry = new BufferGeometry(), reach = FIELD_HALF_SPAN;
-  geometry.setAttribute("position", new BufferAttribute(new Float32Array([
-    -reach, 0, -reach, reach, 0, -reach, reach, 0, reach, -reach, 0, reach,
-  ]), 3));
-  geometry.setIndex([0, 2, 1, 0, 3, 2]);
-  const mesh = new Mesh(geometry, material), scene = new Scene(), camera = new Camera(), frame = new Matrix4();
-  mesh.frustumCulled = false; mesh.visible = false; scene.add(mesh);
-  let textures: DataTexture[] = [];
+  const defines = {
+    FIELD_SIZE: CELL_TEXELS.toFixed(1), FIELD_INNER: CELL_INNER.toFixed(1),
+    LANE_WIDTH: LANE_WIDTH.toFixed(2), ALONG_PERIOD: ALONG_PERIOD.toFixed(1),
+  };
+  const quad = new BufferGeometry();
+  quad.setAttribute("position", new BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1]), 3));
+  quad.setIndex([0, 2, 1, 0, 3, 2]);
+  const scene = new Scene(), camera = new Camera(), main = new Matrix4();
+  const cells = new Map<string, Cell>(), entrances = new Map<string, GroundEntrance>();
+  const wanted: { level: number; x: number; y: number; distance: number }[] = [], drawn = new Set<Cell>();
+  const workers: { worker: Worker; busy: boolean }[] = [];
   let map: LibreMap | undefined, renderer: WebGLRenderer | undefined, release: (() => void) | undefined, disposed = false;
-  // 화면에 올라온 구역과, 굽는 중이라 곧 올라올 구역.
-  let shown: { site: GroundSite; origin: MercatorCoordinate; scale: number; baked: Baked } | undefined, wanted: string | undefined;
-  // 출입구 자리는 건물 타일이 실린 뒤에 정한다. 지도가 움직여 타일이 바뀌면 다시 본다.
-  let unsettled = false, settledWith = "", published = "";
-  const queueSettle = () => { unsettled = true; };
+  let frameNo = 0, solid = false, grainSet = false, base = "", waiting = 0;
+  /** 무늬 좌표의 기준점(메르카토르)과 그 위도에서 메르카토르 좌표 1의 길이(m). */
+  let pattern: { x: number; y: number; unit: number } | undefined;
 
-  /** 차도에 걸친 출입구가 설 보도 자리를 정해 역사 모형 쪽에 알린다. 건물 구성이 그대로면 다시 계산하지 않는다. */
-  const settle = () => {
-    if (disposed || !map || !shown) return;
-    const { baked, site } = shown, rings = buildingRings(map, baked.local), basis = `${site.id}:${rings.length}`;
-    if (basis === settledWith) return;
-    settledWith = basis;
-    const { moves, crowded, spare } = kerbsideEntrances(baked.field, baked.spots, rings.length ? buildingDistance(rings, FIELD_HALF_SPAN) : undefined);
-    const entrances = new Map<string, GroundEntrance>();
-    for (const pose of [...baked.islands, ...moves]) entrances.set(pose.id, { point: baked.lngLat(pose.x, pose.z), bearing: pose.bearing });
-    const signature = site.id + [...entrances].map(([id, seat]) => `|${id}:${seat.point[0].toFixed(6)},${seat.point[1].toFixed(6)},${seat.bearing.toFixed(0)}`).join("");
-    if (signature === published) return;
-    published = signature;
-    setGroundState({ site: site.id, anchor: site.anchor, reach: FIELD_HALF_SPAN * SOLID_REACH, rim: FIELD_HALF_SPAN * RIM_REACH, entrances });
-    if (import.meta.env.DEV) {
-      const refs = new Map(FACILITIES.features.map(feature => [feature.properties.osm, feature.properties.ref]));
-      console.info("ground-entrances", site.id, JSON.stringify({
-        moved: moves.map(move => `${refs.get(move.id) || "?"}번 ${move.distance.toFixed(1)}m`), islands: baked.islands.length,
-        extended: baked.field.stats.kerbExtensions, crowded, kerbSpare: spare.kerb, buildingSpare: spare.building, buildings: rings.length,
-      }));
+  let publishing: ReturnType<typeof setTimeout> | undefined;
+  /** 칸이 잇달아 구워지는 동안 역사 모형이 칸마다 다시 계산되지 않게 잠깐 모아서 알린다. 그리는 도중에 React 상태를 바꾸지 않는 뜻도 있다. */
+  const publish = () => {
+    publishing ??= setTimeout(() => {
+      publishing = undefined;
+      if (!disposed) setGroundState(solid ? { entrances: new Map(entrances) } : null);
+    }, PUBLISH_MS);
+  };
+
+  const drop = (cell: Cell) => {
+    if (cell.mesh) { scene.remove(cell.mesh); cell.mesh.material.dispose(); }
+    for (const texture of cell.textures) texture.dispose();
+    cells.delete(cell.id);
+  };
+
+  const receive = (slot: { busy: boolean }, result: BakeResult) => {
+    slot.busy = false;
+    const cell = cells.get(result.id);
+    if (disposed || !cell) { map?.triggerRepaint(); return; }
+    cell.state = "ready";
+    if (result.error) console.error("ground-spike", result.id, result.error);
+    if (!result.empty && result.a && result.b && result.c && result.d && result.e) {
+      const texture = (data: Uint16Array, format: PixelFormat) => {
+        const made = new DataTexture(data, CELL_TEXELS, CELL_TEXELS, format, HalfFloatType);
+        made.minFilter = made.magFilter = LinearFilter; made.needsUpdate = true;
+        // 그래픽 메모리에 올린 뒤에는 원본을 놓아 준다. 렌더러는 이 레이어가 살아 있는 동안 붙들고 있어 다시 올릴 일이 없다.
+        made.onUpdate = () => { (made.image as { data: Uint16Array | null }).data = null; };
+        cell.textures.push(made);
+        return { value: made };
+      };
+      const material = new ShaderMaterial({
+        uniforms: {
+          ...shared,
+          fieldA: texture(result.a, RGBAFormat), fieldB: texture(result.b, RGBAFormat), fieldC: texture(result.c, RGBAFormat),
+          fieldD: texture(result.d, RGBAFormat), fieldE: texture(result.e, RGFormat),
+          cellMatrix: { value: new Matrix4() }, cellSize: { value: cell.frame.width }, eye: { value: new Vector3() },
+          fade: { value: 0 }, pattern: { value: new Vector4() },
+        },
+        vertexShader: groundVertexShader, fragmentShader: groundFragmentShader, defines,
+        // 깊이를 쓰지 않아 뒤에 그리는 건물과 열차가 그대로 위에 놓인다.
+        transparent: true, depthWrite: false, side: DoubleSide, toneMapped: false,
+      });
+      cell.mesh = new Mesh(quad, material);
+      cell.mesh.frustumCulled = false; cell.mesh.matrixAutoUpdate = false; cell.mesh.visible = false;
+      // 큰 칸을 먼저 그려 잘게 구운 칸이 그 위에 놓이게 한다.
+      cell.mesh.renderOrder = cell.level;
+      scene.add(cell.mesh);
+      if (!grainSet) { grainSet = true; shared.grain.value = result.grain; }
+    }
+    if (result.entrances.length) {
+      for (const seat of result.entrances) entrances.set(seat.id, { point: seat.point, bearing: seat.bearing });
+      if (solid) publish();
+    }
+    if (import.meta.env.DEV) console.info("ground-cell", result.id, JSON.stringify({ ...result.stats, seated: result.entrances.length, empty: result.empty }));
+    map?.triggerRepaint();
+  };
+
+  const ensure = (level: number, x: number, y: number) => {
+    const id = cellId(level, x, y);
+    let cell = cells.get(id);
+    if (!cell) {
+      const frame = cellFrame(level, x, y);
+      cell = {
+        id, level, x, y, frame, state: "idle", textures: [], shownAt: 0, wantedAt: 0, rank: 0,
+        model: new Matrix4().set(frame.span, 0, 0, frame.x0, 0, 0, frame.span, frame.y0, 0, 1, 0, 0, 0, 0, 0, 1),
+      };
+      cells.set(id, cell);
+    }
+    return cell;
+  };
+
+  /** 쉬는 워커에 지금 화면에 필요한 칸 가운데 가장 급한 것을 맡긴다. */
+  const dispatch = () => {
+    if (!workers.length) {
+      const count = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2));
+      for (let i = 0; i < count; i++) {
+        const slot = { worker: new Worker(new URL("./ground-bake-worker.ts", import.meta.url), { type: "module" }), busy: false };
+        slot.worker.onmessage = (event: MessageEvent<BakeResult>) => receive(slot, event.data);
+        workers.push(slot);
+      }
+    }
+    for (const slot of workers) {
+      if (slot.busy) continue;
+      let next: Cell | undefined;
+      for (const cell of cells.values()) {
+        if (cell.state === "idle" && cell.wantedAt === frameNo && (!next || cell.rank < next.rank)) next = cell;
+      }
+      if (!next) return;
+      next.state = "baking"; slot.busy = true;
+      const request: BakeRequest = {
+        id: next.id, level: next.level, x: next.x, y: next.y, base,
+        entrances: next.level === MAX_LEVEL ? entrancesAround(next.x, next.y) : [],
+      };
+      slot.worker.postMessage(request);
     }
   };
 
-  const show = (site: GroundSite) => {
-    wanted = site.id;
-    loadField(site).then(baked => {
-      if (disposed || !renderer || wanted !== site.id || shown?.site.id === site.id) return;
-      const { field } = baked;
-      // 32비트 실수 텍스처를 보간하지 못하는 기기에서는 16비트로 낮춘다.
-      const linear = renderer.extensions.has("OES_texture_float_linear"), previous = textures;
-      textures = [];
-      const texture = (data: Float32Array, format: PixelFormat) => {
-        const made = linear ? new DataTexture(data, field.size, field.size, format, FloatType)
-          : new DataTexture(Uint16Array.from(data, DataUtils.toHalfFloat), field.size, field.size, format, HalfFloatType);
-        made.minFilter = made.magFilter = LinearFilter; made.needsUpdate = true;
-        textures.push(made);
-        return made;
-      };
-      uniforms.fieldA.value = texture(field.a, RGBAFormat); uniforms.fieldB.value = texture(field.b, RGBAFormat);
-      uniforms.fieldC.value = texture(field.c, RGBAFormat); uniforms.fieldD.value = texture(field.d, RGBAFormat);
-      uniforms.fieldE.value = texture(field.e, RGFormat);
-      uniforms.grain.value = field.grain;
-      for (const old of previous) old.dispose();
-      const origin = MercatorCoordinate.fromLngLat(site.anchor);
-      shown = { site, origin, scale: origin.meterInMercatorCoordinateUnits(), baked };
-      mesh.visible = true; unsettled = true;
-      if (import.meta.env.DEV) console.info("ground-spike", site.id, JSON.stringify(field.stats));
-      map?.triggerRepaint();
-    }).catch((error: unknown) => console.error("ground-spike", site.id, error));
+  /** 아직 덜 나타난 칸 자리에 대신 깔 칸을 고른다. 위 단계의 큰 칸이 있으면 그것을, 없으면 아래 단계의 잘게 구운 칸들을 쓴다. */
+  const underlay = (cell: Cell) => {
+    for (let level = cell.level - 1; level >= MIN_LEVEL; level--) {
+      const shift = cell.level - level, above = cells.get(cellId(level, cell.x >> shift, cell.y >> shift));
+      if (above?.state === "ready") { if (above.mesh) drawn.add(above); return; }
+    }
+    const below = (level: number, x: number, y: number) => {
+      if (level > MAX_LEVEL) return;
+      for (let dx = 0; dx < 2; dx++) for (let dy = 0; dy < 2; dy++) {
+        const child = cells.get(cellId(level, x * 2 + dx, y * 2 + dy));
+        if (child?.state === "ready") { if (child.mesh) drawn.add(child); } else below(level + 1, x * 2 + dx, y * 2 + dy);
+      }
+    };
+    below(cell.level + 1, cell.x, cell.y);
   };
 
   const layer: CustomLayerInterface = {
     id: LAYER_ID, type: "custom", renderingMode: "3d",
     onAdd(instance, gl) {
       map = instance;
-      ({ renderer, release } = acquireMapRenderer(instance, gl));
-      instance.on("moveend", queueSettle);
-      unsettled = true;
+      base = groundTilesUrl();
+      const acquired = acquireMapRenderer(instance, gl);
+      if (renderer && renderer !== acquired.renderer) {
+        // 그래픽 컨텍스트가 새로 만들어졌으면 올려 둔 텍스처를 못 쓴다. 다시 굽는다.
+        for (const cell of cells.values()) drop(cell);
+        release?.(); release = undefined;
+      }
+      if (release) acquired.release(); else ({ renderer, release } = acquired);
     },
     render(gl, input) {
       if (!map || !renderer) return;
-      const zoom = map.getZoom(), shared = renderer;
+      const zoom = map.getZoom(), now = performance.now(), active = renderer;
+      if (solid && zoom < GROUND_SOLID_ZOOM) { solid = false; publish(); }
       if (zoom <= FADE_ZOOM[0]) return;
-      const centre = map.getCenter(), near = nearestGroundSite(centre.lng, centre.lat);
-      if (near.distance < SWITCH_RANGE && near.site.id !== wanted) show(near.site);
-      if (!shown) return;
-      const buildings = map.getLayer(BUILDING_LAYER_ID)?.source;
-      if (unsettled && (!buildings || map.isSourceLoaded(buildings))) {
-        unsettled = false;
-        // 그리는 도중에 React 상태를 바꾸지 않게 프레임 밖으로 미룬다.
-        setTimeout(settle);
+      frameNo++;
+
+      const centre = map.getCenter(), [centreX, centreY] = mercatorOf(centre.lng, centre.lat), unit = mercatorMeters(centre.lat);
+      const cameraAt = map.transform.getCameraLngLat(), altitude = map.transform.getCameraAltitude();
+      const [eyeX, eyeY] = mercatorOf(cameraAt.lng, cameraAt.lat);
+      const matrix = input.defaultProjectionData.mainMatrix;
+      // 화면 가운데 땅의 한 픽셀 길이(m)와 거기까지의 거리. 다른 곳의 픽셀 길이는 거리에 비례한다.
+      const pixel = unit / (512 * 2 ** zoom), reach = Math.hypot(Math.hypot(eyeX - centreX, eyeY - centreY) * unit, altitude);
+
+      /** 칸의 네 모서리가 모두 화면의 같은 쪽 바깥이면 보이지 않는다. */
+      const hidden = (x0: number, y0: number, span: number) => {
+        let left = 0, right = 0, below = 0, above = 0, behind = 0;
+        for (let corner = 0; corner < 4; corner++) {
+          const px = x0 + (corner & 1) * span, py = y0 + (corner >> 1) * span;
+          const cx = matrix[0] * px + matrix[4] * py + matrix[12], cy = matrix[1] * px + matrix[5] * py + matrix[13];
+          const cw = matrix[3] * px + matrix[7] * py + matrix[15], edge = Math.abs(cw) * 1.1;
+          if (cw <= 0) behind++;
+          if (cx < -edge) left++;
+          if (cx > edge) right++;
+          if (cy < -edge) below++;
+          if (cy > edge) above++;
+        }
+        return behind === 4 || (behind === 0 && (left === 4 || right === 4 || below === 4 || above === 4));
+      };
+      const visit = (level: number, x: number, y: number, detail: number) => {
+        const span = 1 / 2 ** level, x0 = x * span, y0 = y * span;
+        const nearX = Math.max(x0, Math.min(x0 + span, centreX)), nearY = Math.max(y0, Math.min(y0 + span, centreY));
+        if (Math.hypot(nearX - centreX, nearY - centreY) * unit > FAR || hidden(x0, y0, span)) return;
+        const eyeNearX = Math.max(x0, Math.min(x0 + span, eyeX)), eyeNearY = Math.max(y0, Math.min(y0 + span, eyeY));
+        const distance = Math.hypot(Math.hypot(eyeNearX - eyeX, eyeNearY - eyeY) * unit, altitude);
+        if (level < MAX_LEVEL && span * unit / CELL_INNER > detail * pixel * distance / reach) {
+          for (let dx = 0; dx < 2; dx++) for (let dy = 0; dy < 2; dy++) visit(level + 1, x * 2 + dx, y * 2 + dy, detail);
+        } else wanted.push({ level, x, y, distance });
+      };
+      const coarse = 1 / 2 ** MIN_LEVEL, far = FAR / unit;
+      for (let detail = DETAIL, attempt = 0; attempt < 5; attempt++, detail *= 1.35) {
+        wanted.length = 0;
+        for (let x = Math.floor((centreX - far) / coarse); x <= Math.floor((centreX + far) / coarse); x++) {
+          for (let y = Math.floor((centreY - far) / coarse); y <= Math.floor((centreY + far) / coarse); y++) visit(MIN_LEVEL, x, y, detail);
+        }
+        if (wanted.length <= DRAWN_LIMIT) break;
       }
-      uniforms.fade.value = Math.min(1, (zoom - FADE_ZOOM[0]) / (FADE_ZOOM[1] - FADE_ZOOM[0]));
-      frame.fromArray(map.transform.getMatrixForModel(shown.site.anchor, 0));
-      camera.projectionMatrix.fromArray(input.defaultProjectionData.mainMatrix).multiply(frame);
-      // 반사 각도 계산에 쓰는 카메라 위치(로컬 미터).
-      const position = MercatorCoordinate.fromLngLat(map.transform.getCameraLngLat(), map.transform.getCameraAltitude());
-      uniforms.eye.value.set((position.x - shown.origin.x) / shown.scale, position.z / shown.scale, (position.y - shown.origin.y) / shown.scale);
-      renderWithMapRenderer(shared, gl, () => shared.render(scene, camera));
+
+      drawn.clear();
+      let settling = false;
+      waiting = 0;
+      for (const want of wanted) {
+        const cell = ensure(want.level, want.x, want.y);
+        cell.wantedAt = frameNo; cell.rank = want.distance;
+      }
+      for (const want of wanted) {
+        const cell = cells.get(cellId(want.level, want.x, want.y))!;
+        const settled = cell.state === "ready" && (!cell.mesh || (cell.shownAt > 0 && now - cell.shownAt >= FADE_MS));
+        if (cell.state === "ready" && cell.mesh) drawn.add(cell);
+        if (settled) continue;
+        settling = true;
+        if (cell.state !== "ready") waiting++;
+        underlay(cell);
+        if (cell.state === "ready" || want.level === MIN_LEVEL) continue;
+        // 아무것도 깔리지 않은 자리는 가장 큰 칸부터 구워 먼저 덮는다.
+        const shift = want.level - MIN_LEVEL, cover = ensure(MIN_LEVEL, want.x >> shift, want.y >> shift);
+        if (cover.state === "idle") { cover.rank = cover.wantedAt === frameNo ? Math.min(cover.rank, want.distance - 1e7) : want.distance - 1e7; cover.wantedAt = frameNo; }
+      }
+      dispatch();
+      // 바닥이 실제로 한 칸이라도 깔린 뒤에야 역사 모형과 땅속 열차를 내린다. 한번 내리면 멀리 빠질 때까지 그대로 둬 깜빡이지 않게 한다.
+      if (!solid && zoom >= GROUND_SOLID_ZOOM && drawn.size) { solid = true; publish(); }
+
+      // 무늬 좌표의 기준점. 그리던 칸이 없을 때는 바로 옮기고, 있을 때는 멀어졌을 때만 옮긴다.
+      if (!pattern || !drawn.size || Math.hypot(centreX - pattern.x, centreY - pattern.y) * unit > PATTERN_RANGE) {
+        const snap = 1 / 2 ** MAX_LEVEL;
+        pattern = { x: Math.round(centreX / snap) * snap, y: Math.round(centreY / snap) * snap, unit };
+      }
+      const zoomFade = Math.min(1, (zoom - FADE_ZOOM[0]) / (FADE_ZOOM[1] - FADE_ZOOM[0]));
+      main.fromArray(matrix);
+      for (const cell of cells.values()) {
+        if (!cell.mesh) continue;
+        cell.mesh.visible = drawn.has(cell);
+        if (!cell.mesh.visible) continue;
+        cell.wantedAt = frameNo;
+        if (!cell.shownAt) cell.shownAt = now;
+        const uniforms = cell.mesh.material.uniforms, { frame } = cell, age = (now - cell.shownAt) / FADE_MS;
+        if (age < 1) settling = true;
+        uniforms.fade.value = zoomFade * Math.min(1, age);
+        (uniforms.cellMatrix.value as Matrix4).multiplyMatrices(main, cell.model);
+        // 반사 각도 계산에 쓰는 카메라 위치(칸 북서 모서리에서 잰 미터).
+        (uniforms.eye.value as Vector3).set((eyeX - frame.x0) * frame.unit, altitude, (eyeY - frame.y0) * frame.unit);
+        (uniforms.pattern.value as Vector4).set((frame.x0 - pattern.x) * pattern.unit, (frame.y0 - pattern.y) * pattern.unit, frame.span * pattern.unit, 0);
+      }
+      if (cells.size > CACHE_LIMIT) {
+        const stale = [...cells.values()].filter(cell => cell.wantedAt !== frameNo && cell.state !== "baking").sort((p, q) => p.wantedAt - q.wantedAt);
+        for (const cell of stale.slice(0, cells.size - CACHE_LIMIT)) drop(cell);
+      }
+      if (drawn.size) renderWithMapRenderer(active, gl, () => active.render(scene, camera));
+      // 나타나는 중인 칸이 있으면 다음 프레임도 그린다.
+      if (settling && drawn.size) map.triggerRepaint();
     },
     onRemove() {
-      map?.off("moveend", queueSettle);
-      release?.(); release = undefined; renderer = undefined;
-      // 굽는 도중에 레이어가 떨어졌으면 다시 붙었을 때 새로 요청한다.
-      wanted = shown?.site.id;
-      // 바닥이 내려가면 역사 모형과 열차는 기존 화면으로 돌아간다.
-      settledWith = published = "";
-      setGroundState(null);
+      // 스타일이 다시 실리는 동안에도 구운 칸과 렌더러를 놓지 않는다. 다시 붙으면 그대로 쓴다.
+      solid = false;
+      publish();
     },
   };
 
@@ -228,18 +340,27 @@ function createGroundLayer() {
     layer,
     setTime(time: LightingTime) {
       const profile = lightingProfiles[time];
-      uniforms.sunDirection.value.set(...sunDirection(time));
-      uniforms.sunLight.value.set(profile.sun).multiplyScalar(profile.power / Math.PI);
-      uniforms.skyLight.value.set(profile.horizon).multiplyScalar(profile.fill / Math.PI);
-      uniforms.skyColor.value.set(profile.sky).lerp(new Color(profile.horizon), 0.5);
-      if (time === "night") uniforms.lampLight.value.setRGB(0.105, 0.082, 0.060);
-      else uniforms.lampLight.value.setRGB(0, 0, 0);
+      shared.sunDirection.value.set(...sunDirection(time));
+      shared.sunLight.value.set(profile.sun).multiplyScalar(profile.power / Math.PI);
+      shared.skyLight.value.set(profile.horizon).multiplyScalar(profile.fill / Math.PI);
+      shared.skyColor.value.set(profile.sky).lerp(new Color(profile.horizon), 0.5);
+      if (time === "night") shared.lampLight.value.setRGB(0.105, 0.082, 0.060);
+      else shared.lampLight.value.setRGB(0, 0, 0);
       map?.triggerRepaint();
+    },
+    /** 개발 중에 화면 밖에서 굽기 상태를 들여다본다. */
+    summary() {
+      const states = { idle: 0, baking: 0, ready: 0 };
+      for (const cell of cells.values()) states[cell.state]++;
+      return { ...states, waiting, drawn: drawn.size, levels: [...drawn].map(cell => cell.level).sort().join(""), entrances: entrances.size, solid };
     },
     dispose() {
       disposed = true;
-      geometry.dispose(); material.dispose();
-      for (const texture of textures) texture.dispose();
+      clearTimeout(publishing);
+      for (const cell of cells.values()) drop(cell);
+      for (const { worker } of workers) worker.terminate();
+      quad.dispose();
+      release?.(); release = undefined; renderer = undefined;
     },
   };
 }
@@ -260,14 +381,15 @@ export default function GroundSpikeLayer({ theme, lighting }: { theme: MapTheme;
       map.addLayer(created.layer, map.getLayer(BUILDING_LAYER_ID) ? BUILDING_LAYER_ID : undefined);
     };
     install(); map.on("style.load", install);
-    // 주소에 시점이 없으면 site=<id>로 고른 구역(없으면 첫 구역)의 기본 시점으로 옮긴다.
+    // 주소에 시점이 없으면 site=<id>로 고른 곳(없으면 첫 곳)의 기본 시점으로 옮긴다.
     const params = new URLSearchParams(location.search);
     if (!params.has("center")) map.jumpTo((GROUND_SITES.find(site => site.id === params.get("site")) ?? GROUND_SITES[0]).view);
-    if (import.meta.env.DEV) Object.assign(window, { groundSpike: { map, sites: GROUND_SITES } });
+    if (import.meta.env.DEV) Object.assign(window, { groundSpike: { map, sites: GROUND_SITES, summary: created.summary } });
     return () => {
       map.off("style.load", install);
       if (map.style?.getLayer(LAYER_ID)) map.removeLayer(LAYER_ID);
       created.dispose(); ground.current = undefined;
+      setGroundState(null);
     };
   }, [ref]);
 

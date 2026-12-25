@@ -1,13 +1,15 @@
-import type { CapitalStation } from "../subway/capital-network";
+import { stationById, type CapitalStation } from "../subway/capital-network";
+import { SEOUL_SUBWAY_OSM_NETWORK } from "../subway/osm-subway-network";
 import { facilityStationIds, type visibleFacilities } from "../subway/station-facilities";
 import type { StationSolids } from "../subway/station-map-geometry";
 import { stationMapLevel } from "../subway/station-map-level";
 import type { StationPlacement } from "../subway/station-map-placements";
 import { registeredPlatforms } from "../subway/station-public-metrics";
+import { trackRanges, type TrackPosition } from "../subway/track-position";
 import tunnelStops from "./data/tunnel-stops.json";
-import { groundCovers, type GroundEntrance, type GroundState } from "./ground-state";
+import type { GroundEntrance, GroundState } from "./ground-state";
 
-// 바닥을 깐 구역에서 역사 입체를 고르는 규칙. 지표에 실제로 있는 것(출입구, 캐노피, 역사 건물)만 남긴다.
+// 바닥을 깐 화면에서 역사 입체를 고르는 규칙. 지표에 실제로 있는 것(출입구, 캐노피, 역사 건물)만 남긴다.
 
 type Solid = StationSolids["features"][number];
 type Facilities = ReturnType<typeof visibleFacilities>;
@@ -15,8 +17,30 @@ type Facilities = ReturnType<typeof visibleFacilities>;
 const tunnelled: Record<string, unknown> = tunnelStops.stations;
 const buried = new Map<string, boolean>();
 
+/** 역에서 이 거리(m) 안에 선로 꼭짓점이 있어야 그 구간의 구조를 역의 것으로 본다. */
+const TRACK_REACH = 40;
+
+/** 1~9호선 역이 터널 선로 위에 있는지. 선로 구조 자료(track-positions.json)에서 역에 가장 가까운 꼭짓점으로 들어오는 구간을 본다. */
+function onTunnelTrack(id: string) {
+  const station = stationById.get(id), route = station && SEOUL_SUBWAY_OSM_NETWORK.routes.find(candidate => String(candidate.lineNumber) === station.line);
+  if (!station || !route) return false;
+  const east = 111320 * Math.cos(station.latitude * Math.PI / 180);
+  let nearest = TRACK_REACH, position: TrackPosition = "unknown";
+  for (const [index, path] of route.pathSegments.entries()) {
+    const ranges = trackRanges.network[route.lineNumber]?.[index];
+    if (ranges?.at(-1)?.[0] !== path.length - 1) continue;
+    for (const [vertex, [longitude, latitude]] of path.entries()) {
+      const distance = Math.hypot((longitude - station.longitude) * east, (latitude - station.latitude) * 110950);
+      if (distance >= nearest) continue;
+      nearest = distance;
+      position = ranges.find(([end]) => end >= Math.max(1, vertex))?.[1] ?? "unknown";
+    }
+  }
+  return position === "underground";
+}
+
 /**
- * 승강장이 땅속에 있는 역인지. 실측 깊이, 등록된 승강장 층, 터널 선로 위의 정차 위치(data/tunnel-stops.json) 순으로 본다.
+ * 승강장이 땅속에 있는 역인지. 실측 깊이, 등록된 승강장 층, 터널 선로 위의 정차 위치(data/tunnel-stops.json)나 터널 구간(1~9호선) 순으로 본다.
  * 어느 근거도 없으면 지하로 보지 않아 기존 절개 모형이 그대로 남는다.
  */
 export function buriedStation(id: string) {
@@ -24,14 +48,14 @@ export function buriedStation(id: string) {
   if (cached !== undefined) return cached;
   const level = stationMapLevel(id), floors = registeredPlatforms.stations[id]?.levels;
   const below = !level.elevated && (level.actual !== undefined ? level.actual < 0
-    : floors?.length ? floors.every(floor => floor < 0) : id in tunnelled);
+    : floors?.length ? floors.every(floor => floor < 0) : id in tunnelled || onTunnelTrack(id));
   buried.set(id, below);
   return below;
 }
 
-/** 바닥이 깔린 범위 안의 지하 역. 이런 역은 지표에 펼친 절개 모형과 승강장, 내부 모형을 내린다. */
-export function sunkStations(ground: GroundState, stations: CapitalStation[]) {
-  return new Set(stations.filter(station => groundCovers(ground, station.longitude, station.latitude) && buriedStation(station.id)).map(station => station.id));
+/** 화면 안의 지하 역. 바닥이 깔리면 지표에 펼친 절개 모형과 승강장, 내부 모형을 내린다. */
+export function sunkStations(stations: CapitalStation[]) {
+  return new Set(stations.filter(station => buriedStation(station.id)).map(station => station.id));
 }
 
 /** 지하 역의 입체 가운데 지표에 실제로 있는 것. facility는 출입구에 딸린 입체에만 붙는다. */
