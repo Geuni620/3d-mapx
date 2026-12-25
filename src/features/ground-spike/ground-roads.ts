@@ -203,6 +203,62 @@ export function majorWay(draft: Draft): MajorWay {
   };
 }
 
+/** 버스가 달릴 차로를 가진 길. line은 차로의 자리를 잰 방향으로 놓인 점이다. */
+export interface BusLaneWay {
+  line: Point[];
+  /** line 방향으로 가는 버스가 탈 차로의 가로 자리(m, 그 방향의 오른쪽이 +). 그 방향으로 못 가는 길이면 NaN. */
+  forward: number;
+  /** 거꾸로 가는 버스가 탈 차로의 가로 자리. 부호 기준은 forward와 같다. */
+  backward: number;
+  /** 가운데 버스 차로를 달릴 때의 가로 자리. 중앙선 바로 옆 차로다. */
+  forwardInner: number; backwardInner: number;
+  /** 차도의 반폭(m). */
+  half: number;
+  /** 모퉁이에서 보도를 둥글린 반경(m). 골목은 둥글리지 않아 0이다. */
+  fillet: number;
+  major: boolean;
+  /** 따로 그려진 버스 전용 길. 정류장 둘레에만 토막토막 있어, 이 길을 지나는 노선은 토막 사이에서도 가운데 차로를 달리는 것으로 본다. */
+  median: boolean;
+}
+
+/** 골목에서 버스 한가운데를 차도 가장자리에서 이만큼(m) 띄운다. 버스 반폭 1.25m에 여유를 둔 값이다. */
+const KERB_CLEARANCE = 1.5;
+
+/**
+ * 길 하나에서 버스가 탈 차로의 자리를 정한다. 차도의 배치는 바닥을 굽는 쪽과 같다: 중심선 양쪽으로 (차로 수 × 차로 폭)의 절반씩이고,
+ * 왼쪽에서 back번째 경계가 중앙선이다. line은 그린 방향 그대로 받는다(돌려 읽으면 그 자리에서 뒤집는다). 차가 다니지 않는 길이면 null이다.
+ */
+export function busLaneOf(tags: Tags, line: Point[], placed?: PlacedRoad): BusLaneWay | null {
+  const kind = tags.highway;
+  if (!kind || line.length < 2 || tags.area === "yes" || !grounded(tags)) return null;
+  if (MAJOR.has(kind.replace("_link", ""))) {
+    const draft = draftOf(tags, line, line.map((_, index) => index));
+    if (placed) draft.lanes = placed.lanes;
+    if (!draft.lanes) return null;
+    const way = majorWay(draft);
+    if (placed?.flip) flipWay(way);
+    const { lanes, back, oneway, bus, busLeft } = way.road, edge = (lanes / 2 - 0.5) * LANE_WIDTH;
+    // 버스 전용 길은 제 방향 쪽 절반의 한가운데를 달린다.
+    if (bus) {
+      const side = oneway ? 0 : way.half / 2;
+      return { line: way.points, half: way.half, fillet: 0, major: true, median: true, forward: side, backward: oneway ? Number.NaN : -side, forwardInner: side, backwardInner: oneway ? Number.NaN : -side };
+    }
+    // 버스는 길가 차로를 탄다. 가운데 버스 차로가 표기된 일방 차도에서는 그 차로를 탄다.
+    const forward = lanes - back < 1 ? Number.NaN : busLeft ? -edge : edge, backward = back < 1 ? Number.NaN : -edge;
+    const centre = (back - lanes / 2) * LANE_WIDTH;
+    return {
+      line: way.points, half: way.half, fillet: way.road.fillet, major: true, median: false, forward, backward,
+      forwardInner: forward === forward ? centre + LANE_WIDTH / 2 : forward, backwardInner: backward === backward ? centre - LANE_WIDTH / 2 : backward,
+    };
+  }
+  if (!MINOR.has(kind) || tags.service === "parking_aisle" || tags.service === "driveway") return null;
+  const oneway = tags.oneway === "yes" || tags.oneway === "-1" || tags.junction === "roundabout", half = minorHalf(kind, tags);
+  if (tags.oneway === "-1") line.reverse();
+  const side = Math.max(0, half - KERB_CLEARANCE);
+  const forward = oneway ? 0 : side, backward = oneway ? Number.NaN : -side;
+  return { line, half, fillet: 0, major: false, median: false, forward, backward, forwardInner: forward, backwardInner: backward };
+}
+
 /** 길을 뒤집어 읽는다. 차선 좌우가 바뀌지 않게 반대 방향 차로 수도 함께 바꾼다. */
 export function flipWay(way: MajorWay) {
   way.points.reverse(); [way.first, way.last] = [way.last, way.first];

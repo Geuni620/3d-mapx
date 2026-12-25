@@ -15,6 +15,7 @@ import { publicEntrance } from "../subway/station-public-metrics";
 import type { BakeRequest, BakeResult, EntranceInput } from "./ground-bake-worker";
 import { CELL_INNER, CELL_TEXELS, MAX_LEVEL, MIN_LEVEL, cellFrame, cellId, groundTilesUrl, type CellFrame } from "./ground-cells";
 import { ALONG_PERIOD } from "./ground-field";
+import { auditBusLanes } from "./ground-bus-lanes";
 import { LANE_WIDTH } from "./ground-roads";
 import { GROUND_SITES } from "./ground-sites";
 import { GROUND_SOLID_ZOOM, setGroundState, type GroundEntrance } from "./ground-state";
@@ -384,7 +385,7 @@ export default function GroundSpikeLayer({ theme, lighting }: { theme: MapTheme;
     // 주소에 시점이 없으면 site=<id>로 고른 곳(없으면 첫 곳)의 기본 시점으로 옮긴다.
     const params = new URLSearchParams(location.search);
     if (!params.has("center")) map.jumpTo((GROUND_SITES.find(site => site.id === params.get("site")) ?? GROUND_SITES[0]).view);
-    if (import.meta.env.DEV) Object.assign(window, { groundSpike: { map, sites: GROUND_SITES, summary: created.summary } });
+    if (import.meta.env.DEV) Object.assign(window, { groundSpike: { map, sites: GROUND_SITES, summary: created.summary, auditBusLanes } });
     return () => {
       map.off("style.load", install);
       if (map.style?.getLayer(LAYER_ID)) map.removeLayer(LAYER_ID);
