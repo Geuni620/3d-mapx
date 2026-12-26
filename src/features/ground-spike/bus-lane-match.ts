@@ -15,6 +15,8 @@ export interface MatchWay {
   backward: number;
   /** 가운데 버스 차로를 달리는 구간에서 탈 차로의 가로 자리. 길가 차로만 있는 길은 forward·backward와 같다. */
   forwardInner: number; backwardInner: number;
+  /** 앞 버스를 앞지를 때 넘어갈 수 있는 같은 방향 옆 차로의 수. 양수면 가는 방향의 왼쪽, 음수면 오른쪽이다. 차례는 위의 네 자리와 같다. */
+  forwardPass: number; backwardPass: number; forwardInnerPass: number; backwardInnerPass: number;
   /** 차도의 반폭(m). */
   half: number;
   /** 이 길의 모퉁이에서 보도를 둥글린 반경(m). 둥글리지 않으면 0. */
@@ -30,6 +32,7 @@ export interface RoadIndex {
   /** 선분 시작까지 길을 따라온 거리(m)와 그 선분이 속한 길. */
   from: Float32Array; way: Uint32Array;
   forward: Float32Array; backward: Float32Array; forwardInner: Float32Array; backwardInner: Float32Array; half: Float32Array; fillet: Float32Array; bonus: Float32Array;
+  forwardPass: Int8Array; backwardPass: Int8Array; forwardInnerPass: Int8Array; backwardInnerPass: Int8Array;
   median: Uint8Array;
   /** 길 w와 이어진 길은 joined[joinStarts[w]]부터 joined[joinStarts[w + 1] - 1]까지다(오름차순). */
   joinStarts: Uint32Array; joined: Uint32Array;
@@ -85,6 +88,8 @@ const TURN_GAP = 3;
 const TURN_PACE = 1.15;
 /** 점을 덜어낼 때 허용하는 어긋남(m). */
 const TOLERANCE = 0.2;
+/** 앞지르기를 시작해도 되는 자리는 거기서 이 거리(m) 앞까지 같은 쪽 옆 차로가 이어진 곳이다. 앞지르는 동안 차로가 없어지지 않게 한다. */
+const PASS_AHEAD = 120;
 const GRID = 40;
 
 export function buildRoadIndex(ways: MatchWay[]): RoadIndex {
@@ -108,6 +113,7 @@ export function buildRoadIndex(ways: MatchWay[]): RoadIndex {
     from: new Float32Array(count), way: new Uint32Array(count),
     forward: new Float32Array(ways.length), backward: new Float32Array(ways.length), forwardInner: new Float32Array(ways.length), backwardInner: new Float32Array(ways.length),
     half: new Float32Array(ways.length), fillet: new Float32Array(ways.length), bonus: new Float32Array(ways.length), median: new Uint8Array(ways.length),
+    forwardPass: new Int8Array(ways.length), backwardPass: new Int8Array(ways.length), forwardInnerPass: new Int8Array(ways.length), backwardInnerPass: new Int8Array(ways.length),
     joinStarts: new Uint32Array(ways.length + 1), joined: new Uint32Array(0),
     starts: new Uint32Array(columns * rows + 1), ids: new Uint32Array(0), west, north, columns, rows,
   };
@@ -115,6 +121,7 @@ export function buildRoadIndex(ways: MatchWay[]): RoadIndex {
   ways.forEach((way, w) => {
     index.forward[w] = way.forward; index.backward[w] = way.backward; index.forwardInner[w] = way.forwardInner; index.backwardInner[w] = way.backwardInner;
     index.half[w] = way.half; index.fillet[w] = way.fillet; index.bonus[w] = way.bonus; index.median[w] = Number(way.median);
+    index.forwardPass[w] = way.forwardPass; index.backwardPass[w] = way.backwardPass; index.forwardInnerPass[w] = way.forwardInnerPass; index.backwardInnerPass[w] = way.backwardInnerPass;
     let run = 0;
     for (let i = 2; i < way.points.length; i += 2) {
       const x0 = way.points[i - 2], y0 = way.points[i - 1], dx = way.points[i] - x0, dy = way.points[i + 1] - y0, length = Math.hypot(dx, dy);
@@ -171,6 +178,8 @@ function linked(index: RoadIndex, a: number, b: number) {
 export interface MatchedPath {
   /** 남긴 점마다: 받은 모양을 따라온 거리(받은 along과 같은 단위), 차로로 옮긴 자리, 그 거리에서의 받은 모양 위 자리. */
   stamps: Float64Array; points: Float64Array; raw: Float64Array;
+  /** 남긴 점마다: 그 점부터 다음 점까지 앞지르기를 시작해도 되는 쪽. 1이면 왼쪽, -1이면 오른쪽 옆 차로가 넉넉히 이어져 있고, 0이면 없다. */
+  pass: Int8Array;
   /** 표본 수와 그 가운데 길에 맞춘 수, 길을 바꾼 횟수. */
   samples: number; matched: number; switches: number;
 }
@@ -181,7 +190,7 @@ export interface MatchedPath {
  */
 export function matchPath(index: RoadIndex, points: ArrayLike<number>, along: ArrayLike<number>, keep?: (x: number, y: number) => number): MatchedPath {
   const vertices = points.length / 2;
-  if (vertices < 2) return { stamps: Float64Array.from(along), points: Float64Array.from(points), raw: Float64Array.from(points), samples: 0, matched: 0, switches: 0 };
+  if (vertices < 2) return { stamps: Float64Array.from(along), points: Float64Array.from(points), raw: Float64Array.from(points), pass: new Int8Array(vertices), samples: 0, matched: 0, switches: 0 };
   // 받은 모양을 평면 위 길이로 고르게 다시 찍는다.
   const run = new Float64Array(vertices);
   for (let i = 1; i < vertices; i++) run[i] = run[i - 1] + Math.hypot(points[i * 2] - points[i * 2 - 2], points[i * 2 + 1] - points[i * 2 - 1]);
@@ -453,11 +462,27 @@ export function matchPath(index: RoadIndex, points: ArrayLike<number>, along: Ar
     }
   }
 
+  // 앞 버스를 앞지를 수 있는 자리를 적는다. 같은 방향 옆 차로가 있는 길을 곧게 달리는 곳이고, 꺾이는 원호와 차로를 옮겨 가는 구간은 뺀다.
+  const pass = new Int8Array(n), ahead = Math.max(1, Math.round(PASS_AHEAD / gap));
+  for (let i = n - 1, roomy = 0, side = 0; i >= 0; i--) {
+    const c = chosen[i];
+    let here = 0;
+    if (c !== OFF && !held[i] && (inner[i] <= 0 || inner[i] >= 1)) {
+      const key = candidate[i * KEPT + c], w = key >> 1;
+      here = Math.sign(inner[i] >= 1 ? (key & 1 ? index.backwardInnerPass[w] : index.forwardInnerPass[w]) : (key & 1 ? index.backwardPass[w] : index.forwardPass[w]));
+    }
+    roomy = here !== 0 && here === side ? roomy + 1 : here !== 0 ? 1 : 0;
+    side = here;
+    if (roomy > ahead) pass[i] = here;
+  }
+
   // 곧은 구간의 점을 덜어낸다. 거리와 자리가 함께 맞아야 하므로 (자리, 그려진 길이와 받은 거리의 차이)를 한꺼번에 본다.
   const drift = new Float64Array(n);
   for (let i = 1, drawn = 0; i < n; i++) { drawn += Math.hypot(qx[i] - qx[i - 1], qy[i] - qy[i - 1]); drift[i] = drawn - (stamp[i] - stamp[0]); }
   const kept = new Uint8Array(n);
   kept[0] = kept[n - 1] = 1;
+  // 앞지르기 표시가 바뀌는 자리의 앞뒤 점은 남긴다. 표시는 남긴 점에서 다음 점까지에 걸린다.
+  for (let i = 1; i < n; i++) if (pass[i] !== pass[i - 1]) kept[i] = kept[i - 1] = 1;
   if (keep) {
     let zone = keep(rawX[0], rawY[0]);
     for (let i = 1; i < n; i++) { const here = keep(rawX[i], rawY[i]); if (here !== zone) { kept[i] = kept[i - 1] = 1; zone = here; } }
@@ -479,10 +504,10 @@ export function matchPath(index: RoadIndex, points: ArrayLike<number>, along: Ar
   }
   let size = 0;
   for (let i = 0; i < n; i++) size += kept[i];
-  const out: MatchedPath = { stamps: new Float64Array(size), points: new Float64Array(size * 2), raw: new Float64Array(size * 2), samples: n, matched, switches };
+  const out: MatchedPath = { stamps: new Float64Array(size), points: new Float64Array(size * 2), raw: new Float64Array(size * 2), pass: new Int8Array(size), samples: n, matched, switches };
   for (let i = 0, k = 0; i < n; i++) {
     if (!kept[i]) continue;
-    out.stamps[k] = stamp[i]; out.points[k * 2] = qx[i]; out.points[k * 2 + 1] = qy[i]; out.raw[k * 2] = rawX[i]; out.raw[k * 2 + 1] = rawY[i];
+    out.stamps[k] = stamp[i]; out.points[k * 2] = qx[i]; out.points[k * 2 + 1] = qy[i]; out.raw[k * 2] = rawX[i]; out.raw[k * 2 + 1] = rawY[i]; out.pass[k] = pass[i];
     k++;
   }
   return out;

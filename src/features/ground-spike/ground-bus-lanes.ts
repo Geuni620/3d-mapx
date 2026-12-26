@@ -1,5 +1,5 @@
 import { motionMeter, motionOrigin, type BusPose } from "../travel-time/bus-motion";
-import { LANE_OVERLAP, LANE_TILE_ZOOM, stretchCovers, stretchPoint, type LaneSource, type LaneTile } from "./bus-lane-codec";
+import { LANE_OVERLAP, LANE_TILE_ZOOM, stretchCovers, stretchPoint, type LanePose, type LaneSource, type LaneTile } from "./bus-lane-codec";
 import type { BusLaneRequest, BusLaneResult } from "./bus-lane-worker";
 import { groundTilesUrl } from "./ground-cells";
 
@@ -25,7 +25,7 @@ interface Held {
   readyAt: number;
 }
 
-const tiles = new Map<number, Held>(), listeners = new Set<() => void>(), spot: BusPose = { x: 0, y: 0, dx: 0, dy: 0 };
+const tiles = new Map<number, Held>(), listeners = new Set<() => void>(), spot: LanePose = { x: 0, y: 0, dx: 0, dy: 0, pass: 0 };
 let worker: Worker | undefined, base = "", source: LaneSource | undefined, settlingUntil = 0;
 /** 개발 중 점검용 집계. 켜 둔 동안 본 버스 수와 그 가운데 차로로 옮긴 수를 센다. */
 let audit: { buses: number; settled: number } | undefined;
@@ -91,10 +91,10 @@ export function setBusLaneSource(next: LaneSource | undefined) {
 
 /**
  * 노선 pattern을 distance(m)만큼 따라와 pose에 있는 버스를 차로 위로 옮긴다. 좌표는 버스 레이어의 좌표(bus-motion.ts)다.
- * strength(0~1)는 옮기는 정도다. 옮겼으면 out에 새 자리와 방향을 적고 true를 돌려준다.
+ * strength(0~1)는 옮기는 정도다. 옮겼으면 out에 새 자리와 방향, 그 자리에서 앞지르기를 시작해도 되는 쪽을 적고 true를 돌려준다.
  * 그 자리의 차로 자료가 아직 없거나 그 노선의 선이 없으면 false다.
  */
-export function settleOnBusLane(pattern: number, distance: number, pose: BusPose, strength: number, out: BusPose) {
+export function settleOnBusLane(pattern: number, distance: number, pose: BusPose, strength: number, out: LanePose) {
   if (!source) return false;
   if (audit) audit.buses++;
   const fx = (motionOrigin.x + pose.x * motionMeter) * SCALE, fy = (motionOrigin.y + pose.y * motionMeter) * SCALE;
@@ -113,6 +113,7 @@ export function settleOnBusLane(pattern: number, distance: number, pose: BusPose
   const weight = strength * foundAge * foundAge * (3 - 2 * foundAge), length = Math.hypot(pose.dx, pose.dy) || 1;
   out.x = pose.x + (spot.x - pose.x) * weight; out.y = pose.y + (spot.y - pose.y) * weight;
   out.dx = pose.dx / length + (spot.dx - pose.dx / length) * weight; out.dy = pose.dy / length + (spot.dy - pose.dy / length) * weight;
+  out.pass = spot.pass;
   if (audit) audit.settled++;
   return true;
 }

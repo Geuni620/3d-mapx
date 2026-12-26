@@ -19,21 +19,29 @@ const AHEAD = [2.5, 8, 24];
 const FIRM = 1.2;
 const here: [number, number] = [0, 0], behind: [number, number] = [0, 0], ahead: [number, number] = [0, 0];
 
-/** 노선 토막 하나: 노선 번호(버스망의 patternIndex), 첫 점의 거리, 거리의 차이들, 좌표의 차이들. */
-type PackedStretch = [pattern: number, start: number, stamps: number[], coords: number[]];
-export interface PackedLaneTile { v: 1; p: PackedStretch[] }
+/**
+ * 노선 토막 하나: 노선 번호(버스망의 patternIndex), 첫 점의 거리, 거리의 차이들, 좌표의 차이들, 앞지르기 표시(값, 이어진 점 수, …).
+ * 앞지르기 표시는 2판부터 싣는다. 없는 자료(1판)는 앞지를 수 있는 곳이 없는 것으로 읽는다.
+ */
+type PackedStretch = [pattern: number, start: number, stamps: number[], coords: number[], pass?: number[]];
+export interface PackedLaneTile { v: 1 | 2; p: PackedStretch[] }
 
-/** stamps는 점마다의 거리(m), points는 0~1의 웹 메르카토르 좌표 [x0, y0, …]다. */
-export function packStretch(x: number, y: number, pattern: number, stamps: ArrayLike<number>, points: ArrayLike<number>): PackedStretch {
-  const steps: number[] = [], coords: number[] = [], start = Math.round(stamps[0] / STAMP);
+/**
+ * stamps는 점마다의 거리(m), points는 0~1의 웹 메르카토르 좌표 [x0, y0, …]다.
+ * pass는 점마다 그 점부터 다음 점까지 앞지르기를 시작해도 되는 쪽이다(1 왼쪽, -1 오른쪽, 0 없음).
+ */
+export function packStretch(x: number, y: number, pattern: number, stamps: ArrayLike<number>, points: ArrayLike<number>, pass: ArrayLike<number>): PackedStretch {
+  const steps: number[] = [], coords: number[] = [], runs: number[] = [], start = Math.round(stamps[0] / STAMP);
   let ps = start, pu = 0, pv = 0;
   for (let i = 0; i < stamps.length; i++) {
     const s = Math.round(stamps[i] / STAMP), u = Math.round((points[i * 2] * SCALE - x) * UNITS), v = Math.round((points[i * 2 + 1] * SCALE - y) * UNITS);
     if (i) steps.push(s - ps);
     coords.push(u - pu, v - pv);
+    // 표시는 길게 이어지므로 값과 이어진 점 수로 적는다.
+    if (runs.length && runs[runs.length - 2] === pass[i]) runs[runs.length - 1]++; else runs.push(pass[i], 1);
     ps = s; pu = u; pv = v;
   }
-  return [pattern, start, steps, coords];
+  return [pattern, start, steps, coords, runs];
 }
 
 /** 풀어 놓은 조각. 토막 k의 점은 starts[k]부터 starts[k + 1] - 1까지다. */
@@ -41,16 +49,22 @@ export interface LaneTile {
   patterns: Int32Array; starts: Uint32Array;
   /** 점마다의 거리(m)와 자리. 자리는 받은 원점과 축척으로 옮긴 좌표다. */
   stamps: Float32Array; points: Float32Array;
+  /** 점마다 그 점부터 다음 점까지 앞지르기를 시작해도 되는 쪽(1 왼쪽, -1 오른쪽, 0 없음). */
+  pass: Int8Array;
 }
+
+/** 차로 위의 자리와 방향, 그 자리에서 앞지르기를 시작해도 되는 쪽. */
+export interface LanePose { x: number; y: number; dx: number; dy: number; pass: number }
 
 /** 좌표는 (웹 메르카토르 좌표 - origin) / meter로 옮겨 적는다. 버스 레이어가 쓰는 좌표와 맞추려는 것이다. */
 export function unpackLaneTile(x: number, y: number, tile: PackedLaneTile, originX: number, originY: number, meter: number): LaneTile {
   let total = 0;
   for (const stretch of tile.p) total += stretch[3].length / 2;
-  const out: LaneTile = { patterns: new Int32Array(tile.p.length), starts: new Uint32Array(tile.p.length + 1), stamps: new Float32Array(total), points: new Float32Array(total * 2) };
+  const out: LaneTile = { patterns: new Int32Array(tile.p.length), starts: new Uint32Array(tile.p.length + 1), stamps: new Float32Array(total), points: new Float32Array(total * 2), pass: new Int8Array(total) };
   let at = 0;
-  tile.p.forEach(([pattern, start, steps, coords], k) => {
+  tile.p.forEach(([pattern, start, steps, coords, runs = []], k) => {
     out.patterns[k] = pattern; out.starts[k] = at;
+    for (let r = 0, to = at; r + 1 < runs.length; r += 2) { out.pass.fill(runs[r], to, to + runs[r + 1]); to += runs[r + 1]; }
     let s = start, u = 0, v = 0;
     for (let i = 0; i * 2 < coords.length; i++) {
       if (i) s += steps[i - 1];
@@ -74,7 +88,7 @@ export function stretchCovers(tile: LaneTile, k: number, distance: number) {
  * 토막 k에서 노선 모양을 distance(m)만큼 따라온 자리를 out에 적는다. 토막이 그 거리를 덮지 않으면 false다.
  * 방향은 그 자리 앞뒤로 조금 떨어진 두 점을 이은 쪽이다. 꺾이는 점에서 방향이 한 번에 돌지 않는다.
  */
-export function stretchPoint(tile: LaneTile, k: number, distance: number, out: { x: number; y: number; dx: number; dy: number }) {
+export function stretchPoint(tile: LaneTile, k: number, distance: number, out: LanePose) {
   const first = tile.starts[k], last = tile.starts[k + 1] - 1, { stamps, points } = tile;
   if (!stretchCovers(tile, k, distance)) return false;
   const at = (d: number, into: [number, number]) => {
@@ -94,6 +108,6 @@ export function stretchPoint(tile: LaneTile, k: number, distance: number, out: {
   // 넓혀 봐도 앞뒤 자리가 한 점에 모이면(종점처럼 버스가 서 있는 곳) 그 구간이 놓인 방향을 쓴다.
   if (length < 1e-3) { dx = points[low * 2 + 2] - points[low * 2]; dy = points[low * 2 + 3] - points[low * 2 + 1]; length = Math.hypot(dx, dy); }
   if (length < 1e-6) return false;
-  out.x = here[0]; out.y = here[1]; out.dx = dx / length; out.dy = dy / length;
+  out.x = here[0]; out.y = here[1]; out.dx = dx / length; out.dy = dy / length; out.pass = tile.pass[low];
   return true;
 }

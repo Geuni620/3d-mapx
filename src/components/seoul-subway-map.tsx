@@ -69,8 +69,9 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,xray,
   const [initialStyle]=useState(()=>SEOUL_TRANSIT_STYLES[theme]);
   // 프로덕션 배포본에서도 실측할 수 있도록 DEV 제한 없이 ?debug=1일 때만 오버레이를 동적 로드한다.
   const [debugPerf]=useState(()=>typeof location!=="undefined" && new URLSearchParams(location.search).get("debug")==="1");
-  // 바닥 재질 시험은 ?ground=1일 때만 불러온다. 가까이 본 화면의 땅을 차도와 보도로 깔고, 그동안 지하 역사 모형과 땅속 열차는 내린다.
-  const [groundSpike]=useState(()=>typeof location!=="undefined" && new URLSearchParams(location.search).get("ground")==="1");
+  // 가까이 본 화면(줌 14.8+)에 실제 차도·보도 바닥을 기본으로 깐다. ?ground=0일 때만 끈다.
+  const [groundEnabled]=useState(()=>typeof location==="undefined" || new URLSearchParams(location.search).get("ground")!=="0");
+  const [groundSite]=useState(()=>typeof location!=="undefined" && new URLSearchParams(location.search).has("site"));
   const cinematic = Boolean(lighting);
   // 모델 공급원 Map이 바뀌면 시네마틱 레이어가 등록한 모델을 잃는다.
   const sources = useMemo<ModelSources | undefined>(() => cinematic ? new Map() : undefined, [cinematic]);
@@ -244,7 +245,7 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,xray,
       </small>
     )}
     {lighting && sources && zoom >= 15.9 && <Suspense fallback={null}><CinematicLayer time={lighting} sources={sources}/></Suspense>}
-    {groundSpike && loaded && !xray && !inspection.request && !closeup && <Suspense fallback={null}><GroundSpikeLayer theme={theme} lighting={lighting}/></Suspense>}
+    {groundEnabled && loaded && (zoom >= 14.3 || groundSite) && !xray && !inspection.request && !closeup && <Suspense fallback={null}><GroundSpikeLayer theme={theme} lighting={lighting}/></Suspense>}
     {debugPerf && <Suspense fallback={null}><PerfOverlay /></Suspense>}
     </CinematicSources.Provider>
   </MapView>;

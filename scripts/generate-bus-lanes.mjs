@@ -85,6 +85,7 @@ function loadRoads() {
         points: Float64Array.from(lane.line.flat()), nodes,
         forward: lane.forward * stretch, backward: lane.backward * stretch, forwardInner: lane.forwardInner * stretch, backwardInner: lane.backwardInner * stretch,
         half: lane.half * stretch, fillet: lane.fillet * stretch, bonus: lane.median ? MEDIAN_BONUS : lane.major ? MAJOR_BONUS : 0, median: lane.median,
+        forwardPass: lane.forwardPass, backwardPass: lane.backwardPass, forwardInnerPass: lane.forwardInnerPass, backwardInnerPass: lane.backwardInnerPass,
       });
     }
   }
@@ -107,7 +108,7 @@ const wanted = BBOX && (() => {
 const tiles = new Map();
 let shapeVertices = 0;
 for (const shape of shapes.shapes) shapeVertices += shape[1].length / 2;
-const totals = { patterns: 0, meters: 0, samples: 0, matched: 0, switches: 0, checked: 0, onBefore: 0, onAfter: 0, vertices: 0, fast: 0, sharp: 0 };
+const totals = { patterns: 0, meters: 0, samples: 0, matched: 0, switches: 0, checked: 0, onBefore: 0, onAfter: 0, vertices: 0, fast: 0, sharp: 0, passable: 0 };
 for (const [pattern, deltas, anchors] of shapes.shapes) {
   const count = deltas.length / 2;
   if (count < 2) continue;
@@ -139,6 +140,7 @@ for (const [pattern, deltas, anchors] of shapes.shapes) {
     totals.vertices++;
     const dx = path.points[i * 2] - path.points[i * 2 - 2], dy = path.points[i * 2 + 1] - path.points[i * 2 - 1], drawn = Math.hypot(dx, dy), gone = path.stamps[i] - path.stamps[i - 1];
     totals.meters += gone;
+    if (path.pass[i - 1]) totals.passable += gone;
     for (let k = 0, steps = Math.max(1, Math.round(gone / CHECK_STEP)); k < steps; k++) {
       const t = (k + 0.5) / steps;
       totals.checked++;
@@ -165,7 +167,7 @@ for (const [pattern, deltas, anchors] of shapes.shapes) {
       const mercator = new Float64Array((b - a + 1) * 2);
       for (let i = a; i <= b; i++) { mercator[(i - a) * 2] = path.points[i * 2] / FRAME + ORIGIN_X; mercator[(i - a) * 2 + 1] = path.points[i * 2 + 1] / FRAME + ORIGIN_Y; }
       const name = `${x}-${y}`, list = tiles.get(name) ?? tiles.set(name, []).get(name);
-      list.push(packStretch(x, y, pattern, path.stamps.subarray(a, b + 1), mercator));
+      list.push(packStretch(x, y, pattern, path.stamps.subarray(a, b + 1), mercator, path.pass.subarray(a, b + 1)));
     }
     from = to + 1;
   }
@@ -178,7 +180,7 @@ let bytes = 0, largest = 0;
 const names = [...tiles.keys()].sort((p, q) => { const [px, py] = p.split("-").map(Number), [qx, qy] = q.split("-").map(Number); return px - qx || py - qy; });
 for (const name of names) {
   // 압축 결과가 시각에 좌우되지 않게 한다(gzip 머리의 mtime은 Node가 0으로 둔다).
-  const packed = gzipSync(JSON.stringify({ v: 1, p: tiles.get(name) }), { level: 9 });
+  const packed = gzipSync(JSON.stringify({ v: 2, p: tiles.get(name) }), { level: 9 });
   writeFileSync(new URL(`${name}.json.gz`, OUT), packed);
   bytes += packed.length; largest = Math.max(largest, packed.length);
 }
@@ -189,6 +191,8 @@ const report = {
   matchedShare: BBOX ? null : share(totals.matched, totals.samples), switchesPer100km: BBOX ? null : +(totals.switches / (totals.meters / 100000)).toFixed(1),
   onCarriagewayBefore: share(totals.onBefore, totals.checked), onCarriagewayAfter: share(totals.onAfter, totals.checked),
   fastPer100km: +(totals.fast / (totals.meters / 100000)).toFixed(2), sharpPer100km: +(totals.sharp / (totals.meters / 100000)).toFixed(2),
+  // 앞지르기를 시작해도 되는(옆 차로가 넉넉히 이어진) 구간의 비율.
+  passableShare: share(totals.passable, totals.meters),
 };
 writeFileSync(new URL("index.json", OUT), JSON.stringify({
   // 버스망이 바뀌면 노선 번호와 거리가 달라진다. 읽는 쪽(bus-lane-worker.ts)이 같은 노선 모양으로 만든 자료인지 source로 견준다.

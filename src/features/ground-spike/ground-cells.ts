@@ -25,8 +25,10 @@ export function cellFrame(level: number, x: number, y: number): CellFrame {
   return { x0: x * span, y0: y * span, span, unit, width: span * unit };
 }
 
-/** 자료 조각 폴더(public/ground-tiles)의 주소. 워커는 제 위치를 기준으로 삼으므로 화면 쪽에서 구해 넘긴다. */
+/** 자료 조각 폴더(public/ground-tiles 또는 VITE_GROUND_TILES_URL)의 주소. 워커는 제 위치를 기준으로 삼으므로 화면 쪽에서 구해 넘긴다. */
 export function groundTilesUrl() {
+  const configured = import.meta.env.VITE_GROUND_TILES_URL?.trim();
+  if (configured) return configured.endsWith("/") ? configured : `${configured}/`;
   return `${new URL(import.meta.env.BASE_URL, location.href).href}ground-tiles/`;
 }
 

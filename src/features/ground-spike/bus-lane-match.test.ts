@@ -3,12 +3,20 @@ import { buildRoadIndex, matchPath, onCarriageway, type MatchWay } from "./bus-l
 
 // 좌표는 평면 m, 동쪽이 +x, 남쪽이 +y다. 우측통행이므로 동쪽으로 가는 버스는 길의 남쪽(+y) 차로를 탄다.
 
+/** 옆 차로로 앞지를 수 없는 길. */
+const NO_PASS = { forwardPass: 0, backwardPass: 0, forwardInnerPass: 0, backwardInnerPass: 0 };
+/** 길가 차로에서는 왼쪽(가운데 쪽) 차로로, 가운데 차로에서는 오른쪽(길가 쪽) 차로로 앞지를 수 있는 길. */
+const PASSABLE = { forwardPass: 1, backwardPass: 1, forwardInnerPass: -1, backwardInnerPass: -1 };
 /** 양방향 4차로 큰길. 길가 차로의 한가운데가 중심선에서 4.65m다. */
 function major(points: number[], nodes: number[], lane: Partial<MatchWay> = {}): MatchWay {
-  return { points, nodes, forward: 4.65, backward: -4.65, forwardInner: 1.55, backwardInner: -1.55, half: 6.65, fillet: 5, bonus: 6, median: false, ...lane };
+  return { points, nodes, forward: 4.65, backward: -4.65, forwardInner: 1.55, backwardInner: -1.55, half: 6.65, fillet: 5, bonus: 6, median: false, ...NO_PASS, ...lane };
 }
 function alley(points: number[], nodes: number[]): MatchWay {
-  return { points, nodes, forward: 1.2, backward: -1.2, forwardInner: 1.2, backwardInner: -1.2, half: 2.7, fillet: 0, bonus: 0, median: false };
+  return { points, nodes, forward: 1.2, backward: -1.2, forwardInner: 1.2, backwardInner: -1.2, half: 2.7, fillet: 0, bonus: 0, median: false, ...NO_PASS };
+}
+/** 가운데 버스 전용 길 토막. */
+function busway(from: number, to: number, node: number): MatchWay {
+  return { points: [from, 0, to, 0], nodes: [node, node + 1], forward: 0, backward: Number.NaN, forwardInner: 0, backwardInner: Number.NaN, half: 1.75, fillet: 0, bonus: 10, median: true, ...NO_PASS };
 }
 /** 꼭짓점을 이은 길이를 거리로 삼은 노선 모양. */
 function shape(...vertices: [number, number][]) {
@@ -21,6 +29,12 @@ function at(path: ReturnType<typeof matchPath>, stamp: number): [number, number]
   while (k < path.stamps.length - 1 && path.stamps[k] < stamp) k++;
   const t = (stamp - path.stamps[k - 1]) / (path.stamps[k] - path.stamps[k - 1]);
   return [path.points[k * 2 - 2] + (path.points[k * 2] - path.points[k * 2 - 2]) * t, path.points[k * 2 - 1] + (path.points[k * 2 + 1] - path.points[k * 2 - 1]) * t];
+}
+/** 노선을 stamp(m)만큼 따라온 자리의 앞지르기 표시. */
+function passAt(path: ReturnType<typeof matchPath>, stamp: number) {
+  let k = 0;
+  while (k < path.stamps.length - 2 && path.stamps[k + 1] <= stamp) k++;
+  return path.pass[k];
 }
 /** 버스가 받은 거리 1m를 가는 동안 실제로 가장 멀리 움직이는 거리(m). 차로를 바꾸는 곳에서 순간이동하면 커진다. */
 function fastestPace(path: ReturnType<typeof matchPath>) {
@@ -151,8 +165,6 @@ describe("matchPath", () => {
   });
 
   it("가운데 버스 길 토막 사이에서는 큰길의 가운데 차로를 달리고, 그 앞뒤에서는 길가 차로를 달린다", () => {
-    const busway = (from: number, to: number, node: number): MatchWay =>
-      ({ points: [from, 0, to, 0], nodes: [node, node + 1], forward: 0, backward: Number.NaN, forwardInner: 0, backwardInner: Number.NaN, half: 1.75, fillet: 0, bonus: 10, median: true });
     const index = buildRoadIndex([major([0, 0, 900, 0], [1, 2]), busway(200, 300, 10), busway(500, 600, 20)]);
     const line = shape([20, 0], [880, 0]), path = matchPath(index, line.points, line.along);
     // 점을 덜어낼 때 0.2m까지 어긋날 수 있다.
@@ -184,6 +196,48 @@ describe("matchPath", () => {
     // 받은 모양 위의 자리(조각을 나눌 때 쓴다)는 그대로다.
     expect(Math.min(...Array.from(path.raw).filter((_, k) => k % 2 === 1))).toBeLessThan(-5);
     expect(path.stamps[path.stamps.length - 1]).toBeCloseTo(524, 6);
+  });
+
+  it("같은 쪽 옆 차로가 120m 넘게 이어지는 자리에만 앞지르기 표시를 남긴다", () => {
+    const index = buildRoadIndex([major([0, 0, 600, 0], [1, 2], PASSABLE)]);
+    const east = shape([50, 0.5], [550, 0.5]), path = matchPath(index, east.points, east.along);
+    // 길가 차로에서는 왼쪽으로 앞지른다. 노선이 끝나기 120m 전부터는 시작하지 않는다.
+    for (const stamp of [0, 150, 370]) expect(passAt(path, stamp), `${stamp}m`).toBe(1);
+    for (const stamp of [390, 450, 499]) expect(passAt(path, stamp), `${stamp}m`).toBe(0);
+    // 표시가 바뀌는 자리의 앞뒤 점이 남아, 곧은 길도 그 자리에서 나뉜다.
+    expect(path.stamps.length).toBe(4);
+    expect(path.stamps[1]).toBeGreaterThan(370);
+    expect(path.stamps[2]).toBeLessThan(390);
+    for (let k = 0; k < path.stamps.length; k++) expect(path.points[k * 2 + 1]).toBeCloseTo(4.65, 2);
+    // 옆 차로가 없는 길에는 표시가 없다.
+    const plain = matchPath(buildRoadIndex([major([0, 0, 600, 0], [1, 2])]), east.points, east.along);
+    expect(Array.from(plain.pass)).toEqual([0, 0]);
+  });
+
+  it("꺾이는 곳과 그 앞 120m에서는 앞지르기를 시작하지 않는다", () => {
+    const index = buildRoadIndex([major([-400, 0, 0, 0], [1, 2], PASSABLE), major([0, 0, 0, 400], [2, 3], PASSABLE)]);
+    const turn = shape([-380, 0], [0, 0], [0, 380]), path = matchPath(index, turn.points, turn.along);
+    expect(path.matched).toBe(path.samples);
+    // 모퉁이(380m)를 도는 원호와 그 앞 120m에는 표시가 없다.
+    for (const stamp of [0, 100, 230]) expect(passAt(path, stamp), `${stamp}m`).toBe(1);
+    for (const stamp of [275, 330, 375, 385]) expect(passAt(path, stamp), `${stamp}m`).toBe(0);
+    // 돌고 나서 다음 길에 자리를 잡으면 다시 앞지를 수 있다.
+    for (const stamp of [420, 520, 620]) expect(passAt(path, stamp), `${stamp}m`).toBe(1);
+    expect(passAt(path, 700)).toBe(0);
+  });
+
+  it("가운데 차로를 달리는 구간에서는 오른쪽으로 앞지르고, 차로를 옮겨 가는 구간과 버스 전용 길에서는 앞지르지 않는다", () => {
+    const index = buildRoadIndex([major([0, 0, 900, 0], [1, 2], PASSABLE), busway(200, 300, 10), busway(500, 600, 20)]);
+    const line = shape([20, 0], [880, 0]), path = matchPath(index, line.points, line.along);
+    // 버스 전용 길 토막(180~280m, 480~580m)에는 옆 차로가 없다.
+    for (const stamp of [200, 260, 500, 560]) expect(passAt(path, stamp), `${stamp}m`).toBe(0);
+    // 두 토막 사이(280~480m)에서는 큰길의 가운데 차로를 달린다. 다음 토막까지 120m가 남은 자리까지만 오른쪽으로 앞지른다.
+    for (const stamp of [290, 340]) expect(passAt(path, stamp), `${stamp}m`).toBe(-1);
+    for (const stamp of [380, 460]) expect(passAt(path, stamp), `${stamp}m`).toBe(0);
+    // 가운데 차로에서 길가 차로로 옮겨 가는 60m(580~640m)에는 표시가 없고, 길가 차로에 자리를 잡으면 왼쪽으로 앞지른다.
+    for (const stamp of [590, 630]) expect(passAt(path, stamp), `${stamp}m`).toBe(0);
+    for (const stamp of [660, 720]) expect(passAt(path, stamp), `${stamp}m`).toBe(1);
+    expect(passAt(path, 800)).toBe(0);
   });
 
   it("구역이 바뀌는 자리의 점은 덜어내지 않는다", () => {
