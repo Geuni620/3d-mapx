@@ -52,6 +52,19 @@ jobs:
           pnpm lint
           pnpm knip
           pnpm test
+      - name: 바닥·버스 차로 타일 팩 내려받기
+        if: steps.check.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p public/ground-tiles
+          gh release download ground-tiles-2026-12-26 \
+            --pattern 'ground-tiles-pack-2026-12-26.tar' \
+            --output /tmp/ground-tiles-pack.tar
+          tar -xf /tmp/ground-tiles-pack.tar -C public/ground-tiles
+          rm /tmp/ground-tiles-pack.tar
+          test -f public/ground-tiles/index.json
+          test -f public/ground-tiles/bus-lanes/index.json
       - name: Vercel 프로덕션 빌드 및 배포
         if: steps.check.outputs.ready == 'true'
         env:

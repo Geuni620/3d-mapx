@@ -382,9 +382,13 @@ export default function GroundSpikeLayer({ theme, lighting }: { theme: MapTheme;
       map.addLayer(created.layer, map.getLayer(BUILDING_LAYER_ID) ? BUILDING_LAYER_ID : undefined);
     };
     install(); map.on("style.load", install);
-    // 주소에 시점이 없으면 site=<id>로 고른 곳(없으면 첫 곳)의 기본 시점으로 옮긴다.
+    // 주소에 site=<id>가 있고 시점이 없을 때만 해당 대표 시점으로 옮긴다.
     const params = new URLSearchParams(location.search);
-    if (!params.has("center")) map.jumpTo((GROUND_SITES.find(site => site.id === params.get("site")) ?? GROUND_SITES[0]).view);
+    const requestedSite = params.get("site");
+    if (requestedSite && !params.has("center")) {
+      const matched = GROUND_SITES.find(site => site.id === requestedSite);
+      if (matched) map.jumpTo(matched.view);
+    }
     if (import.meta.env.DEV) Object.assign(window, { groundSpike: { map, sites: GROUND_SITES, summary: created.summary, auditBusLanes } });
     return () => {
       map.off("style.load", install);
