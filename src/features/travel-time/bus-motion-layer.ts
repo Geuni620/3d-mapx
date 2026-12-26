@@ -6,6 +6,7 @@ import {
 import { MercatorCoordinate, type CustomLayerInterface, type Map as MapLibreMap, type PointLike } from "maplibre-gl";
 import type { MapTheme } from "../../app/seoul-daylight";
 import { acquireMapRenderer, renderWithMapRenderer } from "../../app/shared-map-renderer";
+import type { LanePose } from "../ground-spike/bus-lane-codec";
 import { busLanesSettling, onBusLanes, settleOnBusLane, setBusLaneSource } from "../ground-spike/ground-bus-lanes";
 import { getGroundState } from "../ground-spike/ground-state";
 import { createBusFleet } from "./bus-model";
@@ -111,7 +112,7 @@ export function createBusLayer(
   let scale=1, detailed=false;
   let view: {bounds:MotionRoute["bounds"]; day:ServiceDay; schedules:ReturnType<typeof scheduledRoutesInBounds>; x:number; y:number} | undefined;
   const invalidateView=()=>{view=undefined;};
-  const lane:BusPose={x:0,y:0,dx:0,dy:0};
+  const lane:LanePose={x:0,y:0,dx:0,dy:0,pass:0};
   let stopLaneListener:(()=>void)|undefined;
   /** 버스를 차로로 옮긴 정도(0~1)와 마지막으로 그린 때. 바닥이 깔리거나 걷힐 때 버스가 한 번에 튀지 않게 서서히 옮긴다. */
   let laneBlend=0, blendedAt=0;

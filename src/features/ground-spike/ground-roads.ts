@@ -212,6 +212,11 @@ export interface BusLaneWay {
   backward: number;
   /** 가운데 버스 차로를 달릴 때의 가로 자리. 중앙선 바로 옆 차로다. */
   forwardInner: number; backwardInner: number;
+  /**
+   * 앞 버스를 앞지를 때 넘어갈 수 있는 같은 방향 옆 차로의 수. 양수면 가는 방향의 왼쪽, 음수면 오른쪽에 있다.
+   * 길가 차로에서는 왼쪽으로, 가운데 차로에서는 오른쪽으로 비킨다. 한 방향에 차로가 하나뿐이면 0이다.
+   */
+  forwardPass: number; backwardPass: number; forwardInnerPass: number; backwardInnerPass: number;
   /** 차도의 반폭(m). */
   half: number;
   /** 모퉁이에서 보도를 둥글린 반경(m). 골목은 둥글리지 않아 0이다. */
@@ -223,6 +228,7 @@ export interface BusLaneWay {
 
 /** 골목에서 버스 한가운데를 차도 가장자리에서 이만큼(m) 띄운다. 버스 반폭 1.25m에 여유를 둔 값이다. */
 const KERB_CLEARANCE = 1.5;
+const NO_PASS = { forwardPass: 0, backwardPass: 0, forwardInnerPass: 0, backwardInnerPass: 0 };
 
 /**
  * 길 하나에서 버스가 탈 차로의 자리를 정한다. 차도의 배치는 바닥을 굽는 쪽과 같다: 중심선 양쪽으로 (차로 수 × 차로 폭)의 절반씩이고,
@@ -241,14 +247,17 @@ export function busLaneOf(tags: Tags, line: Point[], placed?: PlacedRoad): BusLa
     // 버스 전용 길은 제 방향 쪽 절반의 한가운데를 달린다.
     if (bus) {
       const side = oneway ? 0 : way.half / 2;
-      return { line: way.points, half: way.half, fillet: 0, major: true, median: true, forward: side, backward: oneway ? Number.NaN : -side, forwardInner: side, backwardInner: oneway ? Number.NaN : -side };
+      // 정류장 둘레에만 놓인 버스 전용 길은 승강장과 마주 오는 버스 차로 사이라 비킬 자리가 없다.
+      return { line: way.points, half: way.half, fillet: 0, major: true, median: true, forward: side, backward: oneway ? Number.NaN : -side, forwardInner: side, backwardInner: oneway ? Number.NaN : -side, ...NO_PASS };
     }
     // 버스는 길가 차로를 탄다. 가운데 버스 차로가 표기된 일방 차도에서는 그 차로를 탄다.
     const forward = lanes - back < 1 ? Number.NaN : busLeft ? -edge : edge, backward = back < 1 ? Number.NaN : -edge;
-    const centre = (back - lanes / 2) * LANE_WIDTH;
+    const centre = (back - lanes / 2) * LANE_WIDTH, ahead = Math.max(0, lanes - back - 1), behind = Math.max(0, back - 1);
     return {
       line: way.points, half: way.half, fillet: way.road.fillet, major: true, median: false, forward, backward,
       forwardInner: forward === forward ? centre + LANE_WIDTH / 2 : forward, backwardInner: backward === backward ? centre - LANE_WIDTH / 2 : backward,
+      // 왼쪽 끝 차로(표기된 가운데 버스 차로)와 중앙선 옆 차로에서는 오른쪽 일반 차로로 비킨다.
+      forwardPass: busLeft ? -ahead : ahead, backwardPass: behind, forwardInnerPass: -ahead, backwardInnerPass: -behind,
     };
   }
   if (!MINOR.has(kind) || tags.service === "parking_aisle" || tags.service === "driveway") return null;
@@ -256,7 +265,7 @@ export function busLaneOf(tags: Tags, line: Point[], placed?: PlacedRoad): BusLa
   if (tags.oneway === "-1") line.reverse();
   const side = Math.max(0, half - KERB_CLEARANCE);
   const forward = oneway ? 0 : side, backward = oneway ? Number.NaN : -side;
-  return { line, half, fillet: 0, major: false, median: false, forward, backward, forwardInner: forward, backwardInner: backward };
+  return { line, half, fillet: 0, major: false, median: false, forward, backward, forwardInner: forward, backwardInner: backward, ...NO_PASS };
 }
 
 /** 길을 뒤집어 읽는다. 차선 좌우가 바뀌지 않게 반대 방향 차로 수도 함께 바꾼다. */

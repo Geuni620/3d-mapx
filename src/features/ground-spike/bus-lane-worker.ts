@@ -51,6 +51,6 @@ self.onmessage = (event: MessageEvent<BusLaneRequest>) => {
   load(event.data).then((lanes): BusLaneResult => ({ x, y, lanes }), (error: unknown): BusLaneResult => ({ x, y, lanes: null, error: String(error) }))
     .then(result => {
       const { lanes } = result;
-      self.postMessage(result, { transfer: lanes ? [lanes.patterns.buffer, lanes.starts.buffer, lanes.stamps.buffer, lanes.points.buffer] : [] });
+      self.postMessage(result, { transfer: lanes ? [lanes.patterns.buffer, lanes.starts.buffer, lanes.stamps.buffer, lanes.points.buffer, lanes.pass.buffer] : [] });
     });
 };
