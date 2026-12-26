@@ -48,11 +48,11 @@ export function prepareBusPaths(network: BusNetwork, rides?: readonly BusRide[])
     const from = vertices[(first + start) * 4 + 2], to = vertices[(first + end) * 4 + 2];
     if (!animate || !(to > from)) return [];
     return [{ first, last: offset - 1, from, to, days, regional, speed: speed / 3.6, color: busColor(type),
-      bounds: {west,east,north,south}, patternIndex:type.patternIndex, body:busBodyForRoute(type.routeType),
+      bounds: {west,east,north,south}, patternIndex:type.patternIndex, shaped:type.shaped, body:busBodyForRoute(type.routeType),
       routeName:type.routeName, destination:type.destination,
       region:type.region, routeType:type.routeType }];
   });
-  return { vertices, width, height, routes, roads: Float32Array.from(roads) };
+  return { vertices, width, height, routes, roads: Float32Array.from(roads), shapeSource: network.shapeSource };
 }
 
 export type BusPaths = ReturnType<typeof prepareBusPaths>;
@@ -183,14 +183,14 @@ export function scheduledRoutesInBounds(data: BusPaths, day: ServiceDay, bounds:
 }
 
 export function visitScheduledBuses(data: BusPaths, seconds: number, bounds: MotionRoute["bounds"],
-  schedules: ReturnType<typeof scheduledRoutesInBounds>, visit: (route: MotionRoute, pose: BusPose, trip:number)=>void) {
+  schedules: ReturnType<typeof scheduledRoutesInBounds>, visit: (route: MotionRoute, pose: BusPose, trip:number, distance:number)=>void) {
   for (const {route,runs} of schedules) {
     const lastTrip = Math.min(Math.floor((seconds-runs.start-route.from/route.speed)/runs.interval),
       Math.floor((runs.end-runs.start)/runs.interval));
     const firstTrip = Math.max(0,Math.ceil((seconds-runs.start-route.to/route.speed)/runs.interval));
     for (let trip=firstTrip; trip<=lastTrip; trip++) {
-      const pose=sampleBusPose(data.vertices,route,(seconds-runs.start-trip*runs.interval)*route.speed);
-      if (pose.x>=bounds.west && pose.x<=bounds.east && pose.y>=bounds.north && pose.y<=bounds.south) visit(route,pose,trip);
+      const distance=(seconds-runs.start-trip*runs.interval)*route.speed, pose=sampleBusPose(data.vertices,route,distance);
+      if (pose.x>=bounds.west && pose.x<=bounds.east && pose.y>=bounds.north && pose.y<=bounds.south) visit(route,pose,trip,distance);
     }
   }
 }

@@ -6,6 +6,8 @@ import {
 import { MercatorCoordinate, type CustomLayerInterface, type Map as MapLibreMap, type PointLike } from "maplibre-gl";
 import type { MapTheme } from "../../app/seoul-daylight";
 import { acquireMapRenderer, renderWithMapRenderer } from "../../app/shared-map-renderer";
+import { busLanesSettling, onBusLanes, settleOnBusLane, setBusLaneSource } from "../ground-spike/ground-bus-lanes";
+import { getGroundState } from "../ground-spike/ground-state";
 import { createBusFleet } from "./bus-model";
 import { busDimensions } from "./bus-body-types";
 import { departures, motionMeter, motionOrigin, sampleBusPose, scheduledRoutesInBounds, visitActiveBuses, visitScheduledBuses, type BusPaths, type BusPose, type MotionRoute } from "./bus-motion";
@@ -16,6 +18,10 @@ import vertexShader from "./bus-dots.vert.glsl?raw";
 export const BUS_LAYER = "scheduled-road-buses";
 const DETAIL_ZOOM = 15;
 const LABEL_MIN_ZOOM = 15.2;
+/** 바닥이 깔리거나 걷힐 때 버스를 차로와 받은 자리 사이에서 옮기는 시간(ms). */
+const LANE_BLEND_MS = 420;
+/** 화면 가운데에서 이 거리(m) 안의 버스만 차로로 옮긴다. 바깥 LANE_RANGE_FADE(m) 구간에서 서서히 풀어 경계에서 버스가 튀지 않게 한다. */
+const LANE_RANGE = 2600, LANE_RANGE_FADE = 500;
 
 function localBounds(map: MapLibreMap, click?: {x:number;y:number}) {
   const view = map.getBounds();
@@ -105,6 +111,10 @@ export function createBusLayer(
   let scale=1, detailed=false;
   let view: {bounds:MotionRoute["bounds"]; day:ServiceDay; schedules:ReturnType<typeof scheduledRoutesInBounds>; x:number; y:number} | undefined;
   const invalidateView=()=>{view=undefined;};
+  const lane:BusPose={x:0,y:0,dx:0,dy:0};
+  let stopLaneListener:(()=>void)|undefined;
+  /** 버스를 차로로 옮긴 정도(0~1)와 마지막으로 그린 때. 바닥이 깔리거나 걷힐 때 버스가 한 번에 튀지 않게 서서히 옮긴다. */
+  let laneBlend=0, blendedAt=0;
   const layer:CustomLayerInterface={
     id:BUS_LAYER,type:"custom",renderingMode:"3d",
     onAdd(loadedMap,gl) {
@@ -113,6 +123,9 @@ export function createBusLayer(
       releaseRenderer=shared.release;
       map.on("move",invalidateView);
       map.on("resize",invalidateView);
+      // 차로 자료는 뒤늦게 도착한다. 시각이 멈춰 있어도 그때 버스를 다시 그린다.
+      stopLaneListener=onBusLanes(()=>map.triggerRepaint());
+      setBusLaneSource(data.shapeSource);
     },
     render(gl,input) {
       if (!renderer || document.hidden) return;
@@ -135,7 +148,19 @@ export function createBusLayer(
         // 세부 모형과 표지판은 카메라 주변 좌표로 올려 Float32 정점의 밀리미터 단위 손실을 줄인다.
         localCamera.projectionMatrix.copy(camera.projectionMatrix).multiply(translation.makeTranslation(x,-y,0));
         frustum.setFromProjectionMatrix(camera.projectionMatrix);
-        visitScheduledBuses(data,last.seconds,bounds,schedules,(route,pose,trip)=>{
+        // 바닥 재질 시험(?ground=1)이 땅을 실제 차도와 보도로 깐 동안에는 버스를 차로 위로 옮겨 그린다.
+        // 노선 모양은 길 가운데나 보도 쪽으로 몇 m씩 어긋나 있어 그대로 두면 버스가 보도나 중앙선 위를 달린다.
+        const now=performance.now(), step=Math.min(50,now-blendedAt)/LANE_BLEND_MS;
+        laneBlend=getGroundState() ? Math.min(1,laneBlend+step) : Math.max(0,laneBlend-step);
+        blendedAt=now;
+        const blend=laneBlend*laneBlend*(3-2*laneBlend);
+        visitScheduledBuses(data,last.seconds,bounds,schedules,(route,sampled,trip,distance)=>{
+          let pose=sampled;
+          if (blend>0 && route.shaped) {
+            // 멀리 있는 버스는 몇 m를 옮겨도 보이지 않는다. 가까운 버스만 옮겨 받아 둘 차로 자료를 줄인다.
+            const near=Math.min(1,(LANE_RANGE-Math.hypot(sampled.x-x,sampled.y-y))/LANE_RANGE_FADE);
+            if (near>0 && settleOnBusLane(route.patternIndex,distance,sampled,blend*near,lane)) pose={...lane};
+          }
           const {length,width,roof}=busDimensions[route.body];
           vehicleBounds.center.set(pose.x,-pose.y,roof*scale/2);
           vehicleBounds.radius=(length+width+roof)*scale/2;
@@ -200,10 +225,11 @@ export function createBusLayer(
         }
         onLabels(labels,w,h);
       }
-      if (playing()) map.triggerRepaint();
+      if (playing() || busLanesSettling() || (detailed && laneBlend>0 && laneBlend<1)) map.triggerRepaint();
     },
     onRemove() {
       map.off("move",invalidateView); map.off("resize",invalidateView);
+      stopLaneListener?.(); stopLaneListener=undefined;
       halo.geometry.dispose(); halo.material.dispose();
       fleet.dispose(); texture.dispose(); dots.geometry.dispose(); pointsInk.dispose();
       roadsGeometry.dispose(); roadsInk.dispose(); releaseRenderer?.();

@@ -52,7 +52,7 @@ export default function StationMapVolumes({theme,selected,reference,closeup,onFa
   const groundState=useGroundState();
   const ground=view.grounded ? groundState : null;
   // 바닥 위에서는 지표에 펼친 절개 모형을 내릴 지하 역. 아래 세 계산이 이 참조에 의존한다.
-  const sunk=useMemo(()=>ground ? sunkStations(ground,view.stations) : noStations,[ground,view.stations]);
+  const sunk=useMemo(()=>ground ? sunkStations(view.stations) : noStations,[ground,view.stations]);
   // 아래 계산들이 이 참조에 의존한다.
   const facilities=useMemo(()=>visibleFacilities(view.stations),[view.stations]);
   // onFacilities effect가 이 참조에 의존한다. 바닥 위에서는 지하 승강장 면을 빼고 출입구를 다시 놓인 자리로 옮긴다.

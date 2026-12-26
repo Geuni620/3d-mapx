@@ -1,5 +1,10 @@
-// OSM 도로 중심선을 바닥 셰이더가 읽는 거리장으로 굽는다. 지도·렌더러에 의존하지 않아 Node에서도 돌려 볼 수 있다.
-// 한 텍셀은 0.5m다. 가장자리와 차선은 셰이더가 보간한 거리에서 다시 계산하므로 텍셀보다 선명하다.
+import {
+  MAJOR, MINOR, WALK, chain, direction, draftOf, fillLanes, flipWay, grounded, halveSharedTotals, majorWay, minorHalf, pathLength,
+  type Draft, type MajorWay, type PlacedRoad, type Point, type Road,
+} from "./ground-roads";
+
+// OSM 도로 중심선을 바닥 셰이더가 읽는 거리장으로 굽는다. 지도·렌더러에 의존하지 않아 워커와 Node에서도 돌린다.
+// 가장자리와 차선은 셰이더가 보간한 거리에서 다시 계산하므로 텍셀(0.5~2m)보다 선명하다.
 
 interface OsmPoint { lat: number; lon: number }
 export interface OsmElement {
@@ -11,15 +16,15 @@ export interface OsmElement {
   geometry?: OsmPoint[];
   members?: { role: string; geometry?: OsmPoint[] }[];
   tags?: Record<string, string>;
+  /** 자료 조각을 만들 때 둘레 길과 견줘 미리 정해 둔 큰길의 값. 없으면 굽는 쪽에서 받은 요소만으로 정한다. */
+  road?: PlacedRoad;
 }
 
 /** 경위도를 기준점 로컬 미터(동쪽 +x, 남쪽 +z)로 옮긴다. */
 type Project = (lon: number, lat: number) => [number, number];
+/** 굽는 범위. 원점을 가운데 둔 정사각형이고 한 변이 size 텍셀, 한 텍셀이 texel 미터다. */
+export interface FieldShape { size: number; texel: number }
 
-export const FIELD_SIZE = 1152;
-const FIELD_TEXEL = 0.5;
-export const FIELD_HALF_SPAN = FIELD_SIZE * FIELD_TEXEL / 2;
-export const LANE_WIDTH = 3.1;
 /** 차선 점선(3m+5m)과 보도블록 줄눈이 이음매 없이 반복되는 진행 방향 주기. */
 export const ALONG_PERIOD = 48;
 /** 셰이더가 쓰는 범위까지만 거리를 잰다. 그 밖은 같은 상한값이라 보간이 끊기지 않는다. */
@@ -29,11 +34,8 @@ const FIELD_META = { back: 16, oneway: 256, wide: 512, upstream: 1024 } as const
 /** 차선 종류 채널의 자리값: 마주 보는 차도 사이(중앙선), 가장 가까운 횡단보도가 이 길과 나란함(정지선 없음), 맨 왼쪽·맨 오른쪽 차로가 버스전용. */
 const FIELD_KIND = { opposing: 1, alongside: 2, busLeft: 4, busRight: 8 } as const;
 
-const GUTTER = 0.45;
 const CELL = 8;
 const TAPER = 20;
-const FILLET = 5;
-const BUS_HALF = 1.75;
 const PLATFORM_HALF = 1.6;
 /** 나란한 차도 사이의 이 폭(m) 이하 틈은 포장으로 메운다. 방향별·버스차로별로 따로 그린 길은 중심선 위치가 조금씩 어긋난다. */
 const GAP = 6;
@@ -43,19 +45,11 @@ const MEDIAN = 13;
 const VIADUCT_REACH = 7;
 /** 차도에 둘러싸인 이 넓이(㎡) 이하의 땅은 교통섬으로 보고 보도블록으로 채운다. */
 const ISLAND_AREA = 900;
-/** 마주 보는 짝 차도와의 간격이 표기 차로 폭 합의 이 비율에 못 미치면 양방향 합계를 적은 것으로 본다. */
-const TWIN_FIT = 2 / 3;
-/** 짝 차도를 찾는 거리(m). 서울에서 가장 넓은 길도 방향별 중심선은 이보다 가깝다. */
-const TWIN_REACH = 45;
 /** 버스 길 토막이 곁의 일반 차도와 이만큼(사인값, 약 7.5도) 넘게 틀어져 있으면 차로를 가로질러 중앙으로 드나드는 구간으로 본다. */
 const BUS_SKEW = 0.13;
 /** 마주 보는 차도 경계의 부호를 정하는 축. 이 축과 직각으로 놓인 길에서만 부호가 흔들린다. */
 const SEAM_AXIS = [Math.cos(0.58), Math.sin(0.58)] as const;
-const MAJOR = new Set(["motorway", "trunk", "primary", "secondary", "tertiary", "busway"]);
-const MINOR = new Set(["residential", "unclassified", "living_street", "service", "road"]);
-const WALK = new Set(["footway", "pedestrian", "path", "steps"]);
 
-type Point = [number, number];
 interface Line { ax: number; az: number; dx: number; dz: number; len: number }
 interface Segment extends Line {
   /** 길 시작부터 이 선분 시작까지의 거리와 길 전체 길이. */
@@ -67,40 +61,11 @@ interface Segment extends Line {
   flat0: boolean; flat1: boolean;
   road: number;
 }
-interface Road {
-  lanes: number; back: number; oneway: boolean; band: number; fillet: number;
-  /** 중앙버스전용차로처럼 따로 그려진 버스 길. */
-  bus: boolean;
-  busLeft: boolean; busRight: boolean;
-  /** 이어진 길 묶음의 번호. 같은 묶음끼리는 경계선을 긋지 않는다. */
-  chain: number;
-}
-interface MajorWay {
-  points: Point[]; first: number; last: number; half: number; road: Road;
-  prev?: MajorWay; next?: MajorWay; v0: number; visited: boolean;
-}
 interface Crossing extends Line { s0: number; wide: boolean }
 
-function grounded(tags: Record<string, string>) {
-  // 역사 건물 아래를 지나는 building_passage는 지표 도로다.
-  return tags.tunnel !== "yes" && !tags.bridge && !tags.indoor
-    && Number(tags.layer ?? 0) === 0 && Number(tags.level ?? 0) === 0;
-}
-
-function length(points: Point[]) {
-  let total = 0;
-  for (let i = 1; i < points.length; i++) total += Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
-  return total;
-}
-
-function direction(points: Point[], atEnd: boolean): Point {
-  const a = atEnd ? points[points.length - 2] : points[0], b = atEnd ? points[points.length - 1] : points[1];
-  const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-  return [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
-}
 
 function segments(points: Point[], road: number, half: number, ends = { grow0: 0, grow1: 0, flat0: false, flat1: false }) {
-  const out: Segment[] = [], total = length(points);
+  const out: Segment[] = [], total = pathLength(points);
   let s = 0;
   for (let i = 1; i < points.length; i++) {
     const [ax, az] = points[i - 1], [bx, bz] = points[i], len = Math.hypot(bx - ax, bz - az);
@@ -113,14 +78,14 @@ function segments(points: Point[], road: number, half: number, ends = { grow0: 0
   return out;
 }
 
-function grid<T extends Line>(items: T[], reach: (item: T) => number) {
-  const n = Math.ceil(FIELD_HALF_SPAN * 2 / CELL), cells: number[][] = Array.from({ length: n * n }, () => []);
-  const cell = (v: number) => Math.max(0, Math.min(n - 1, Math.floor((v + FIELD_HALF_SPAN) / CELL)));
+function grid<T extends Line>(items: T[], reach: (item: T) => number, half: number) {
+  const n = Math.ceil(half * 2 / CELL), cells: number[][] = Array.from({ length: n * n }, () => []);
+  const cell = (v: number) => Math.max(0, Math.min(n - 1, Math.floor((v + half) / CELL)));
   items.forEach((item, index) => {
     const bx = item.ax + item.dx * item.len, bz = item.az + item.dz * item.len, r = reach(item);
     const west = Math.min(item.ax, bx) - r, east = Math.max(item.ax, bx) + r;
     const north = Math.min(item.az, bz) - r, south = Math.max(item.az, bz) + r;
-    if (east < -FIELD_HALF_SPAN || west > FIELD_HALF_SPAN || south < -FIELD_HALF_SPAN || north > FIELD_HALF_SPAN) return;
+    if (east < -half || west > half || south < -half || north > half) return;
     for (let z = cell(north); z <= cell(south); z++) for (let x = cell(west); x <= cell(east); x++) cells[z * n + x].push(index);
   });
   return (x: number, z: number) => cells[cell(z) * n + cell(x)];
@@ -211,8 +176,8 @@ function closeRings(parts: Point[][]) {
 }
 
 /** 고리 묶음이 둘러싼 면의 부호 거리를 텍셀마다 넘긴다. 고리가 겹친 곳은 짝수-홀수 규칙으로 구멍이 된다. */
-function stampArea(rings: Point[][], cap: number, write: (index: number, distance: number) => void) {
-  const n = FIELD_SIZE, texel = FIELD_TEXEL, half = FIELD_HALF_SPAN;
+function stampArea(rings: Point[][], cap: number, { size: n, texel }: FieldShape, write: (index: number, distance: number) => void) {
+  const half = n * texel / 2;
   let west = Infinity, east = -Infinity, north = Infinity, south = -Infinity;
   for (const ring of rings) for (const [x, z] of ring) {
     west = Math.min(west, x); east = Math.max(east, x); north = Math.min(north, z); south = Math.max(south, z);
@@ -254,119 +219,7 @@ function stampArea(rings: Point[][], cap: number, write: (index: number, distanc
   }
 }
 
-/** 차로 수 표기. 일방 차도에 7차로 이상이면 양방향 합계를 적은 것으로 보고 절반으로 줄인다. */
-function taggedLanes(tags: Record<string, string>, oneway: boolean) {
-  const lanes = Number.parseInt(tags.lanes ?? "") || 0;
-  return Math.min(15, oneway && lanes > 6 ? Math.ceil(lanes / 2) : lanes);
-}
 
-interface Draft { tags: Record<string, string>; kind: string; line: Point[]; nodes: number[]; lanes: number; oneway: boolean; key: string }
-
-/**
- * 방향별로 나눠 그린 큰길인데 차로 수는 양방향 합계로 적힌 길을 찾아 절반으로 줄인다(노원 동일로의 lanes=6).
- * 표기대로라면 두 차도의 중심선은 차로 폭 합만큼 떨어져 있어야 하는데, 합계를 적은 길은 그 절반쯤만 떨어져 있다.
- * 교차로 어귀처럼 두 선이 잠깐 붙는 토막에 휘둘리지 않게, 이름과 표기가 같은 길을 묶어 길이로 가중한 중앙값으로 판단한다.
- */
-function halveSharedTotals(drafts: Draft[]) {
-  const twins = drafts.filter(draft => draft.oneway && draft.tags.name && !draft.kind.endsWith("_link") && !draft.kind.startsWith("busway"));
-  const groups = new Map<string, { ratio: number; weight: number }[]>();
-  for (const draft of twins) {
-    if (draft.lanes < 2) continue;
-    for (let i = 1; i < draft.line.length; i++) {
-      const [ax, az] = draft.line[i - 1], [bx, bz] = draft.line[i], len = Math.hypot(bx - ax, bz - az);
-      if (len < 1e-3) continue;
-      const dx = (bx - ax) / len, dz = (bz - az) / len, steps = Math.max(1, Math.round(len / 5));
-      for (let step = 0; step < steps; step++) {
-        const t = (step + 0.5) / steps * len, px = ax + dx * t, pz = az + dz * t;
-        let gap = TWIN_REACH, lanes = 0;
-        for (const other of twins) {
-          if (other === draft || other.tags.name !== draft.tags.name) continue;
-          for (let j = 1; j < other.line.length; j++) {
-            const [cx, cz] = other.line[j - 1], [ex, ez] = other.line[j], span = Math.hypot(ex - cx, ez - cz);
-            if (span < 1e-3) continue;
-            const ox = (ex - cx) / span, oz = (ez - cz) / span, u = (px - cx) * ox + (pz - cz) * oz;
-            // 마주 보는 방향이고 이 점이 그 선분 곁에 있어야 짝이다.
-            if (dx * ox + dz * oz > -0.7 || u < 0 || u > span) continue;
-            const qx = cx + ox * u - px, qz = cz + oz * u - pz, distance = Math.hypot(qx, qz);
-            // 우측통행이라 짝 차도는 진행 방향 왼쪽에 있다.
-            if (distance < gap && qx * dz - qz * dx > 0) { gap = distance; lanes = other.lanes; }
-          }
-        }
-        if (gap >= TWIN_REACH) continue;
-        const key = `${draft.tags.name}|${draft.lanes}`, list = groups.get(key);
-        const entry = { ratio: gap / ((draft.lanes + (lanes || draft.lanes)) / 2 * LANE_WIDTH), weight: len / steps };
-        if (list) list.push(entry); else groups.set(key, [entry]);
-      }
-    }
-  }
-  const shared = new Set<string>();
-  for (const [key, list] of groups) {
-    list.sort((p, q) => p.ratio - q.ratio);
-    const middle = list.reduce((sum, entry) => sum + entry.weight, 0) / 2;
-    let run = 0;
-    for (const entry of list) {
-      run += entry.weight;
-      if (run >= middle) { if (entry.ratio < TWIN_FIT) shared.add(key); break; }
-    }
-  }
-  let halved = 0;
-  for (const draft of twins) {
-    if (!shared.has(`${draft.tags.name}|${draft.lanes}`)) continue;
-    draft.lanes = Math.ceil(draft.lanes / 2); halved++;
-  }
-  return halved;
-}
-
-function minorHalf(kind: string, tags: Record<string, string>) {
-  if (kind === "service") return tags.service === "parking_aisle" || tags.service === "driveway" ? 1.7 : 2.1;
-  return Number.parseInt(tags.lanes ?? "") >= 2 ? 3.3 : 2.7;
-}
-
-/** 이어지는 길을 사슬로 묶어 진행 거리와 폭을 잇는다. 길마다 따로 두면 이음매에서 차선이 끊기고 폭 차이가 혹처럼 튀어나온다. */
-function chain(ways: MajorWay[]) {
-  const heads = new Map<number, MajorWay[]>(), tails = new Map<number, MajorWay[]>();
-  const index = (map: Map<number, MajorWay[]>, node: number, way: MajorWay) => {
-    const list = map.get(node);
-    if (list) list.push(way); else map.set(node, [way]);
-  };
-  for (const way of ways) { index(heads, way.first, way); index(tails, way.last, way); }
-  const reverse = (way: MajorWay) => {
-    tails.set(way.last, tails.get(way.last)!.filter(w => w !== way));
-    heads.set(way.first, heads.get(way.first)!.filter(w => w !== way));
-    way.points.reverse(); [way.first, way.last] = [way.last, way.first];
-    way.road = { ...way.road, back: way.road.lanes - way.road.back };
-    index(heads, way.first, way); index(tails, way.last, way);
-  };
-  // 뒤집힌 길은 꼬리가 바뀌므로 다음 길을 다시 찾는다.
-  for (let pass = 0; pass < 3; pass++) for (const way of ways) {
-    if (way.next) continue;
-    const [tx, tz] = direction(way.points, true);
-    let best: MajorWay | undefined, bestDot = Math.cos(40 * Math.PI / 180), flip = false;
-    const consider = (candidate: MajorWay, reversed: boolean) => {
-      // 버스 길과 일반 차도는 한 점에서 갈라져도 서로 다른 길이다.
-      if (candidate === way || candidate.road.bus !== way.road.bus) return;
-      if (reversed ? candidate.next || candidate.prev || candidate.road.oneway : candidate.prev) return;
-      const [cx, cz] = direction(candidate.points, reversed);
-      const dot = (reversed ? -1 : 1) * (tx * cx + tz * cz);
-      if (dot > bestDot) { best = candidate; bestDot = dot; flip = reversed; }
-    };
-    for (const candidate of heads.get(way.last) ?? []) consider(candidate, false);
-    // 양방향 길은 그린 방향이 반대일 수 있다. 차선 좌우가 뒤집히지 않게 방향을 맞춘다.
-    if (!way.road.oneway) for (const candidate of tails.get(way.last) ?? []) consider(candidate, true);
-    if (!best) continue;
-    if (flip) reverse(best);
-    way.next = best; best.prev = way;
-  }
-  let chains = 0;
-  for (const start of [...ways.filter(way => !way.prev), ...ways]) {
-    if (start.visited) continue;
-    let v = 0;
-    for (let way: MajorWay | undefined = start; way && !way.visited; way = way.next) {
-      way.visited = true; way.v0 = v; way.road = { ...way.road, chain: chains }; v += length(way.points);
-    }
-    chains++;
-  }
-}
 
 export interface GroundField {
   size: number;
@@ -388,15 +241,15 @@ export interface GroundField {
   stats: Record<string, number>;
 }
 
-export function bakeGroundField(elements: OsmElement[], project: Project): GroundField {
-  const n = FIELD_SIZE, texel = FIELD_TEXEL, half = FIELD_HALF_SPAN;
+export function bakeGroundField(elements: OsmElement[], project: Project, shape: FieldShape): GroundField {
+  const { size: n, texel } = shape, half = n * texel / 2;
   const vehicleNodes = new Map<number, number>(), crossingNodes = new Set<number>();
   const majors: MajorWay[] = [], minorSegments: Segment[] = [], walkSegments: Segment[] = [], cycleSegments: Segment[] = [];
   const islandSegments: Segment[] = [], islandAreas: Point[][][] = [], plazas: Point[][][] = [], viaductSegments: Segment[] = [];
   const crossings: Crossing[] = [], crossingWays: Point[][] = [];
   /** half는 골목 차도의 반폭. 큰길은 0으로 두고 포장이 끝나는 곳까지 잰다. */
   const vehicleWays: { nodes: number[]; points: Point[]; half: number }[] = [];
-  const drafts: Draft[] = [], footpaths: Point[][] = [];
+  const drafts: Draft[] = [], placed: (PlacedRoad | undefined)[] = [], footpaths: Point[][] = [];
   const toPoints = (geometry: OsmPoint[]) => geometry.map(({ lon, lat }): Point => project(lon, lat));
   const marked = (tags: Record<string, string>) =>
     tags.crossing !== "unmarked" && tags.crossing !== "no" && tags["crossing:markings"] !== "no";
@@ -417,11 +270,8 @@ export function bakeGroundField(elements: OsmElement[], project: Project): Groun
     const line = toPoints(element.geometry), base = kind.replace("_link", "");
     const ring = element.nodes[0] === element.nodes[element.nodes.length - 1] && line.length >= 4;
     if (MAJOR.has(base)) {
-      const nodes = [...element.nodes];
-      if (tags.oneway === "-1") { line.reverse(); nodes.reverse(); }
-      const oneway = tags.oneway === "yes" || tags.oneway === "-1" || tags.junction === "roundabout";
-      const lanes = base === "busway" ? (oneway ? 1 : 2) : taggedLanes(tags, oneway);
-      drafts.push({ tags, kind, line, nodes, lanes, oneway, key: `${base}|${tags.name ?? ""}|${oneway}` });
+      drafts.push(draftOf(tags, line, [...element.nodes]));
+      placed.push(element.road);
     } else if (MINOR.has(kind)) {
       minorSegments.push(...segments(line, -1, minorHalf(kind, tags)));
       vehicleWays.push({ nodes: element.nodes, points: line, half: minorHalf(kind, tags) });
@@ -444,48 +294,23 @@ export function bakeGroundField(elements: OsmElement[], project: Project): Groun
     }
   }
 
-  const halvedWays = halveSharedTotals(drafts);
-  // 차로 수가 없는 길은 같은 이름·같은 방향 구성인 길의 값을 길이로 가중한 중앙값으로 채우고, 그것도 없으면 등급별 기본값을 쓴다.
-  const known = new Map<string, { lanes: number; len: number }[]>();
-  for (const draft of drafts) {
-    if (!draft.lanes || !draft.tags.name) continue;
-    const list = known.get(draft.key), entry = { lanes: draft.lanes, len: length(draft.line) };
-    if (list) list.push(entry); else known.set(draft.key, [entry]);
-  }
-  const inferred = (key: string) => {
-    const list = known.get(key);
-    if (!list) return 0;
-    list.sort((p, q) => p.lanes - q.lanes);
-    let run = 0;
-    const middle = list.reduce((sum, entry) => sum + entry.len, 0) / 2;
-    for (const entry of list) { run += entry.len; if (run >= middle) return entry.lanes; }
-    return 0;
-  };
-  let inferredWays = 0;
-  for (const draft of drafts) {
-    const { tags, kind, oneway } = draft, link = kind.endsWith("_link"), base = kind.replace("_link", ""), bus = base === "busway";
-    let lanes = draft.lanes;
-    if (!lanes) {
-      lanes = inferred(draft.key);
-      if (lanes) inferredWays++;
-      else lanes = link ? 1 : base === "tertiary" ? 2 : oneway ? (base === "secondary" ? 2 : 3) : 4;
-    }
-    const back = oneway ? 0 : Math.min(lanes, Number.parseInt(tags["lanes:backward"] ?? "") || Math.floor(lanes / 2));
-    // 보도 폭은 OSM에 없어 등급별 가정값이다. 건물 레이어가 위에 그려져 실제 건물선에서 잘린다.
-    const band = bus || base === "motorway" ? 0 : link ? 2.5 : base === "primary" || base === "trunk" ? 5 : base === "secondary" ? 4.5 : 3.5;
-    const busLanes = oneway && !bus ? (tags["bus:lanes"] ?? "").split("|") : [];
-    majors.push({
-      points: draft.line, first: draft.nodes[0], last: draft.nodes[draft.nodes.length - 1],
-      half: bus ? BUS_HALF * (oneway ? 1 : 2) : lanes * LANE_WIDTH / 2 + GUTTER,
-      road: { lanes, back, oneway, band, fillet: link ? 3 : FILLET, bus, chain: 0,
-        busLeft: busLanes.length > 1 && busLanes[0] === "designated", busRight: busLanes.length > 1 && busLanes[busLanes.length - 1] === "designated" },
-      v0: 0, visited: false,
-    });
+  // 자료 조각은 차로 수와 길 잇기를 둘레 길과 견줘 미리 정해 싣고 온다. 그런 값이 없는 요소 묶음은 받은 길만으로 여기서 정한다.
+  const ready = placed.length > 0 && placed.every(Boolean);
+  let halvedWays = 0, inferredWays = 0;
+  if (!ready) { halvedWays = halveSharedTotals(drafts); inferredWays = fillLanes(drafts); }
+  drafts.forEach((draft, index) => {
+    const road = ready ? placed[index] : undefined;
+    if (road) draft.lanes = road.lanes;
     vehicleWays.push({ nodes: draft.nodes, points: [...draft.line], half: 0 });
     for (const node of draft.nodes) vehicleNodes.set(node, (vehicleNodes.get(node) ?? 0) + 1);
-  }
-
-  chain(majors);
+    const way = majorWay(draft);
+    if (road) {
+      if (road.flip) flipWay(way);
+      way.v0 = road.v0; way.road = { ...way.road, chain: road.chain };
+    }
+    majors.push(way);
+  });
+  if (!ready) chain(majors);
   const ends = new Map<number, { way: MajorWay; atEnd: boolean }[]>();
   for (const way of majors) for (const atEnd of [false, true]) {
     const node = atEnd ? way.last : way.first, list = ends.get(node);
@@ -516,8 +341,15 @@ export function bakeGroundField(elements: OsmElement[], project: Project): Groun
     }));
   }
 
-  const onMajor = (px: number, pz: number) => majorSegments.some(segment => ribbon(segment, px, pz) < 0);
-  const onMinor = (px: number, pz: number) => minorSegments.some(segment => ribbon(segment, px, pz) < 0);
+  const majorAt = grid(majorSegments, s => s.half + Math.max(s.grow0, s.grow1) + FIELD_CAP.major + 1, half), minorAt = grid(minorSegments, s => s.half + FIELD_CAP.minor + 1, half);
+  // 굽는 범위 밖은 묻지 않는다. 칸 색인이 범위 안의 선분만 담고 있다.
+  const within = (list: Segment[], cells: number[], px: number, pz: number) => {
+    if (px < -half || px > half || pz < -half || pz > half) return false;
+    for (let k = 0; k < cells.length; k++) if (ribbon(list[cells[k]], px, pz) < 0) return true;
+    return false;
+  };
+  const onMajor = (px: number, pz: number) => within(majorSegments, majorAt(px, pz), px, pz);
+  const onMinor = (px: number, pz: number) => within(minorSegments, minorAt(px, pz), px, pz);
   /** (x, z)에서 (dx, dz) 방향으로 포장이 이어지는 거리. bridge(m) 이하의 틈 너머에 큰길 차도가 다시 나오면 이어서 잰다. */
   const pavedRun = (x: number, z: number, dx: number, dz: number, limit: number, bridge: number) => {
     let r = 0, gap = 0;
@@ -535,7 +367,7 @@ export function bakeGroundField(elements: OsmElement[], project: Project): Groun
       const run = pavedRun(x, z, dx * sign, dz * sign, 6, 0);
       if (run > 0) line[atEnd ? line.length - 1 : 0] = [x + dx * sign * (run + 0.4), z + dz * sign * (run + 0.4)];
     }
-    const wide = length(line) > 14;
+    const wide = pathLength(line) > 14;
     let s = 0;
     for (let i = 1; i < line.length; i++) {
       const [ax, az] = line[i - 1], [bx, bz] = line[i], len = Math.hypot(bx - ax, bz - az);
@@ -564,10 +396,9 @@ export function bakeGroundField(elements: OsmElement[], project: Project): Groun
     crossings.push({ ax: cx - nx * left, az: cz - nz * left, dx: nx, dz: nz, len: left + right, s0: 0, wide: left + right > 14 });
   }
 
-  const majorAt = grid(majorSegments, s => s.half + Math.max(s.grow0, s.grow1) + FIELD_CAP.major + 1), minorAt = grid(minorSegments, s => s.half + FIELD_CAP.minor + 1);
-  const walkAt = grid(walkSegments, s => s.half + FIELD_CAP.walk + 1), cycleAt = grid(cycleSegments, s => s.half + FIELD_CAP.cycle + 1);
-  const crossingAt = grid(crossings, () => FIELD_CAP.crossing + 1), islandAt = grid(islandSegments, s => s.half + FIELD_CAP.island + 1);
-  const viaductAt = grid(viaductSegments, () => VIADUCT_REACH + 1);
+  const walkAt = grid(walkSegments, s => s.half + FIELD_CAP.walk + 1, half), cycleAt = grid(cycleSegments, s => s.half + FIELD_CAP.cycle + 1, half);
+  const crossingAt = grid(crossings, () => FIELD_CAP.crossing + 1, half), islandAt = grid(islandSegments, s => s.half + FIELD_CAP.island + 1, half);
+  const viaductAt = grid(viaductSegments, () => VIADUCT_REACH + 1, half);
   // 일반 차로를 비스듬히 가로지르는 버스 길 토막에는 붉은 포장과 파란 선을 두지 않는다. 실제로도 그 구간은 전용차로 표시 없이 차로만 바꾼다.
   const weaving = new Uint8Array(majorSegments.length);
   majorSegments.forEach((segment, index) => {
@@ -723,13 +554,13 @@ export function bakeGroundField(elements: OsmElement[], project: Project): Groun
       if (distance < b[i * 4 + 1]) b[i * 4 + 1] = distance;
     }
   }
-  for (const rings of islandAreas) stampArea(rings, FIELD_CAP.island, (i, distance) => { if (distance < island[i]) island[i] = distance; });
+  for (const rings of islandAreas) stampArea(rings, FIELD_CAP.island, shape, (i, distance) => { if (distance < island[i]) island[i] = distance; });
   for (let i = 0; i < island.length; i++) {
     if (-island[i] > a[i * 4]) a[i * 4] = -island[i];
     // 승강장이 메운 틈 위에 놓이면 보도 띠가 닿지 않는다. 승강장과 그 연석 자리는 보도블록으로 덮는다.
     if (island[i] - 0.25 < b[i * 4 + 1]) b[i * 4 + 1] = island[i] - 0.25;
   }
-  for (const rings of plazas) stampArea(rings, FIELD_CAP.plaza, (i, distance) => { if (distance < e[i * 2]) e[i * 2] = distance; });
+  for (const rings of plazas) stampArea(rings, FIELD_CAP.plaza, shape, (i, distance) => { if (distance < e[i * 2]) e[i * 2] = distance; });
 
   // 방향별로 나뉜 차도가 만나면 겹치는 자리가 여러 조각으로 흩어진다. 조각 사이를 메워 교차로 한 덩어리로 만든다.
   const junctions = close(inside, n, 10 / texel);

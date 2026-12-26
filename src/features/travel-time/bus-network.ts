@@ -74,6 +74,8 @@ export class BusNetwork {
   private north = -Infinity;
   private visits: [Pattern, number][][];
   private patterns: Pattern[] = [];
+  /** 붙인 도로 형상 파일의 신원. 이 형상으로 미리 만든 자료(버스 차로)가 지금 버스망과 짝이 맞는지 견주는 데 쓴다. */
+  shapeSource?: { network: string; shapes: number; vertices: number };
   private nearbyCache = new WeakMap<Coordinate, { stop: number; walk: number }[]>();
 
   constructor(raw: PackedBusNetwork) {
@@ -113,6 +115,9 @@ export class BusNetwork {
       console.warn("버스 형상과 버스망의 버전 또는 패턴 수가 달라 정류장 연결선을 사용합니다.");
       return false;
     }
+    let vertices = 0;
+    for (const shape of raw.shapes) vertices += shape[1].length / 2;
+    this.shapeSource = { network: raw.networkSha256, shapes: raw.shapes.length, vertices };
     for (const [index, deltas, anchors] of raw.shapes) {
       const pattern = this.patterns[index];
       if (!pattern || anchors.length !== pattern.data[5].length) continue;
@@ -138,7 +143,7 @@ export class BusNetwork {
       // 선택 여정의 하차 정류장과 이 방향 차량의 마지막 여객 정류장은 다를 수 있다.
       const lastCall = calls.findLast(call => (call & 2) !== 0) ?? calls.findLast(call => (call & 3) !== 0);
       const destination = lastCall === undefined ? null : this.stops[lastCall >> 2].name;
-      yield { coordinates, animate: Boolean(shape || ride), origin: anchor(0), start: anchor(ride?.boardIndex ?? 0), end: anchor(ride?.alightIndex ?? calls.length - 1),
+      yield { coordinates, animate: Boolean(shape || ride), shaped: Boolean(shape), origin: anchor(0), start: anchor(ride?.boardIndex ?? 0), end: anchor(ride?.alightIndex ?? calls.length - 1),
         days, patternIndex:pattern.index, routeName, destination, routeType, region: region ? "gyeonggi" as const : "seoul" as const,
         speed: pattern.speed, regional: pattern.regional };
     }

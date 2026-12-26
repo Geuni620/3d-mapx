@@ -69,7 +69,7 @@ export function SeoulSubwayMap({mapRef,entry,select,changeReference,travel,xray,
   const [initialStyle]=useState(()=>SEOUL_TRANSIT_STYLES[theme]);
   // 프로덕션 배포본에서도 실측할 수 있도록 DEV 제한 없이 ?debug=1일 때만 오버레이를 동적 로드한다.
   const [debugPerf]=useState(()=>typeof location!=="undefined" && new URLSearchParams(location.search).get("debug")==="1");
-  // 바닥 재질 시험은 ?ground=1일 때만 불러온다. 시험 구역(역 13곳) 둘레에만 그리고, 그 안의 지하 역사 모형과 땅속 열차는 내린다.
+  // 바닥 재질 시험은 ?ground=1일 때만 불러온다. 가까이 본 화면의 땅을 차도와 보도로 깔고, 그동안 지하 역사 모형과 땅속 열차는 내린다.
   const [groundSpike]=useState(()=>typeof location!=="undefined" && new URLSearchParams(location.search).get("ground")==="1");
   const cinematic = Boolean(lighting);
   // 모델 공급원 Map이 바뀌면 시네마틱 레이어가 등록한 모델을 잃는다.

@@ -1,8 +1,11 @@
-// 거리장(ground-field.ts)을 읽어 차도, 연석, 보도, 노면 표시를 사각형 한 장 위에서 계산한다.
+// 거리장(ground-field.ts)을 읽어 차도, 연석, 보도, 노면 표시를 칸마다 사각형 한 장 위에서 계산한다.
 // 경계는 텍셀이 아니라 보간한 거리의 화면 변화량으로 펴므로 가까이 가도 계단이 생기지 않는다.
 uniform sampler2D fieldA, fieldB, fieldC, fieldD, fieldE;
 uniform vec3 eye, sunDirection, sunLight, skyLight, skyColor, lampLight;
-uniform float fade, grain;
+uniform float fade, grain, cellSize;
+// 무늬 좌표: 이 칸 북서 모서리의 자리(xy)와 칸 한 변의 길이(z). 칸이 아니라 지도에 붙은 좌표라 칸 경계에서 무늬가 이어진다.
+uniform vec4 pattern;
+// 칸의 북서 모서리에서 잰 미터.
 varying vec2 ground;
 
 const float TAU = 6.2831853;
@@ -83,8 +86,9 @@ vec3 slabs(vec2 p, float px) {
 }
 
 void main() {
-  float span = 1.0 - smoothstep(HALF_SPAN * 0.80, HALF_SPAN * 0.98, length(ground));
-  vec2 uv = ground / (2.0 * HALF_SPAN) + 0.5;
+  // 텍스처의 바깥 한 줄은 이웃 칸의 자리다. 칸 경계가 그 줄과 첫 줄의 가운데에 온다.
+  vec2 uv = (ground / cellSize * FIELD_INNER + 1.0) / FIELD_SIZE;
+  vec2 world = pattern.xy + ground / cellSize * pattern.z;
   vec4 a = texture2D(fieldA, uv), b = texture2D(fieldB, uv), c = texture2D(fieldC, uv), d = texture2D(fieldD, uv);
   vec2 e = texture2D(fieldE, uv).rg;
   ivec2 texel = ivec2(clamp(uv * FIELD_SIZE, 0.0, FIELD_SIZE - 1.0));
@@ -142,17 +146,17 @@ void main() {
   blue = max(blue, stroke(dBus, 0.15, max(fwidth(dBus), 1e-4)) * cover(dMajor + 0.5) * open
     * mix(1.0, smoothstep(1.0, 2.0, abs(dSeam)), opposing));
 
-  alpha *= fade * span;
+  alpha *= fade;
   if (alpha < 0.004) discard;
 
   // 아래에서 위로: 보도 띠와 보행로, 광장, 자전거길, 골목, 연석, 큰길 차도.
-  vec3 albedo = pavers(ground, px);
+  vec3 albedo = pavers(world, px);
   float gloss = 0.10;
-  if (plaza > 0.0) albedo = mix(albedo, slabs(ground, px), plaza);
-  if (cycle > 0.0) albedo = mix(albedo, asphalt(ground + 91.0, px) * vec3(3.6, 1.15, 0.95), cycle);
+  if (plaza > 0.0) albedo = mix(albedo, slabs(world, px), plaza);
+  if (cycle > 0.0) albedo = mix(albedo, asphalt(world + 91.0, px) * vec3(3.6, 1.15, 0.95), cycle);
   float tar = max(road, alley);
   if (tar > 0.0) {
-    vec3 surface = asphalt(ground, px);
+    vec3 surface = asphalt(world, px);
     // 차로마다 바퀴가 닿는 두 줄은 닳아 밝고, 가운데는 기름때로 어둡다.
     float lane = fract(k), worn = road * step(0.5, lanes) * smoothstep(0.0, 0.8, dZone) * detail(1.2, px);
     float tracks = exp(-pow((abs(lane - 0.5) - 0.24) / 0.10, 2.0)), drip = exp(-pow((lane - 0.5) / 0.11, 2.0));
@@ -164,13 +168,13 @@ void main() {
     // 연석 옆은 먼지와 물때가 모여 어둡고 누렇다.
     surface *= mix(vec3(1.0), vec3(0.80, 0.77, 0.70), smoothstep(-1.1, -0.05, dMajor) * road);
     // 골목은 덧댄 자국이 많아 얼룩이 크고 조금 밝다.
-    surface *= mix(1.0, 1.75 + 0.40 * (noise(ground * 0.6 + 5.0) - 0.5), alley);
+    surface *= mix(1.0, 1.75 + 0.40 * (noise(world * 0.6 + 5.0) - 0.5), alley);
     albedo = mix(albedo, surface, tar);
     gloss = mix(gloss, 0.30 + 0.12 * tracks * worn, tar);
   }
-  albedo = mix(albedo, vec3(0.52, 0.53, 0.54) * (0.92 + 0.16 * noise(ground * 9.0)), curb);
+  albedo = mix(albedo, vec3(0.52, 0.53, 0.54) * (0.92 + 0.16 * noise(world * 9.0)), curb);
   // 칠은 고르게 닳지 않는다.
-  float paint = 0.70 + 0.30 * noise(ground * 2.7 + 13.0) - 0.20 * (1.0 - noise(ground * 31.0)) * detail(0.03, px);
+  float paint = 0.70 + 0.30 * noise(world * 2.7 + 13.0) - 0.20 * (1.0 - noise(world * 31.0)) * detail(0.03, px);
   albedo = mix(albedo, vec3(0.80, 0.82, 0.84), white * paint);
   albedo = mix(albedo, vec3(0.86, 0.52, 0.04), yellow * paint);
   albedo = mix(albedo, vec3(0.05, 0.20, 0.58), blue * paint);
